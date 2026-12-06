@@ -5,7 +5,7 @@ mod parse;
 use crate::hex;
 use crate::vault::write_atomic;
 use aws_lc_rs::digest;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 pub use parse::{parse_csv, parse_rows};
 use rusqlite::{
     Connection, ToSql,
@@ -22,8 +22,8 @@ const MAX_ROWS: usize = 100_000;
 const MAX_RESULT_ROWS: usize = 10_000;
 const QUERY_TIMEOUT: Duration = Duration::from_secs(5);
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 pub struct Datasets {
@@ -48,7 +48,7 @@ impl Datasets {
     fn id(payload: &Value) -> Result<String> {
         match &payload["id"] {
             Value::String(id) if !id.is_empty() && id.len() <= 160 => Ok(id.clone()),
-            _ => Err(invalid("Invalid dataset identifier")),
+            _ => Err(invalid(text!("Invalid dataset identifier"))),
         }
     }
     pub fn import(&self, payload: &Value) -> Result<Value> {
@@ -76,7 +76,7 @@ impl Datasets {
         let text = match std::fs::read(self.path(payload, &Self::id(payload)?)) {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Err(invalid("Dataset not found; import it again"));
+                return Err(invalid(text!("Dataset not found; import it again")));
             }
             Err(error) => return Err(infrastructure(error)),
         };
@@ -100,7 +100,9 @@ pub fn query(rows: &[Map<String, Value>], sql: &str) -> Result<Value> {
         .trim_end_matches(|c: char| c == ';' || c.is_whitespace())
         .contains(';')
     {
-        return Err(invalid("Only a single read-only SELECT query is supported"));
+        return Err(invalid(text!(
+            "Only a single read-only SELECT query is supported"
+        )));
     }
     let mut db = Connection::open_in_memory().map_err(infrastructure)?;
     let quote = |name: &str| format!("\"{}\"", name.replace('"', "\"\""));
@@ -151,13 +153,15 @@ pub fn query(rows: &[Map<String, Value>], sql: &str) -> Result<Value> {
     let mut statement = db.prepare(sql).map_err(|error| {
         let message = error.to_string();
         if message.contains("not authorized") {
-            invalid("Only a single read-only SELECT query is supported")
+            invalid(text!("Only a single read-only SELECT query is supported"))
         } else {
-            invalid(message)
+            invalid(Text::verbatim(message))
         }
     })?;
     if !statement.readonly() {
-        return Err(invalid("Only a single read-only SELECT query is supported"));
+        return Err(invalid(text!(
+            "Only a single read-only SELECT query is supported"
+        )));
     }
     let names: Vec<String> = statement.column_names().map(String::from).collect();
     let mut result = Vec::new();
@@ -185,9 +189,9 @@ pub fn query(rows: &[Map<String, Value>], sql: &str) -> Result<Value> {
 fn sql_error(error: rusqlite::Error) -> Error {
     if matches!(&error, rusqlite::Error::SqliteFailure(code, _) if code.code == rusqlite::ErrorCode::OperationInterrupted)
     {
-        return invalid("Dataset query exceeded the 5 second limit");
+        return invalid(text!("Dataset query exceeded the 5 second limit"));
     }
-    invalid(error.to_string())
+    invalid(Text::verbatim(error.to_string()))
 }
 fn sql_value(value: Option<&Value>) -> Box<dyn ToSql> {
     match value {
@@ -223,7 +227,7 @@ fn columns(rows: &[Map<String, Value>]) -> Vec<String> {
 }
 
 fn infrastructure(error: impl std::fmt::Display) -> Error {
-    Error::Infrastructure(error.to_string())
+    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
 }
 
 #[cfg(test)]

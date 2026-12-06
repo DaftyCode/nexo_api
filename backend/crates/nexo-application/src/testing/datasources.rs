@@ -3,6 +3,7 @@
 //! application keeps it out of the error.
 use super::*;
 use crate::ports::{DataSources, SqlConnection, StatementRequest};
+use nexo_domain::Text;
 
 #[derive(Default)]
 pub(crate) struct FakeSources {
@@ -40,7 +41,7 @@ impl FakeSources {
         *closing -= 1;
         Err(Error::Database {
             code: "closed".into(),
-            message: "The connection closed after a while unused".into(),
+            message: Text::verbatim("The connection closed after a while unused"),
             detail: None,
         })
     }
@@ -67,10 +68,10 @@ impl DataSources for FakeSources {
         if connection.host.as_deref() == Some("down.test") {
             return Err(Error::Database {
                 code: "auth".into(),
-                message: format!(
+                message: Text::verbatim(format!(
                     "password {} refused",
                     connection.password.unwrap_or_default()
-                ),
+                )),
                 detail: None,
             });
         }
@@ -106,7 +107,10 @@ impl DataSources for FakeSources {
             let password = connected.last().and_then(|(_, c)| c.password.clone());
             return Err(Error::Database {
                 code: "syntax".into(),
-                message: format!("near fail (password {})", password.unwrap_or_default()),
+                message: Text::verbatim(format!(
+                    "near fail (password {})",
+                    password.unwrap_or_default()
+                )),
                 detail: Some(json!({"position": 8})),
             });
         }

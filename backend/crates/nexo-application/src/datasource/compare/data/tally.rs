@@ -3,6 +3,7 @@ use super::{Plan, refused};
 use nexo_domain::{
     Result,
     sql::{compare::literal, quote},
+    text,
 };
 use serde_json::{Value, json};
 
@@ -76,8 +77,9 @@ impl Tally {
 
     pub fn script(&self, plan: &Plan) -> Result<Value> {
         if self.statements.len() >= MAX_STATEMENTS {
-            return Err(refused(format!(
-                "The script would have more than {MAX_STATEMENTS} statements: synchronize instead"
+            return Err(refused(text!(
+                "The script would have more than {max_statements} statements: synchronize instead",
+                max_statements = MAX_STATEMENTS
             )));
         }
         let mut statements = self.statements.clone();

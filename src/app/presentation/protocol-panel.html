@@ -280,7 +280,7 @@
       @for (event of events(); track event.sequence) {
         <div class="stream-event">
           <span class="status-pill">{{ event.type }}</span>
-          <pre>{{ json(event.data) }}</pre>
+          <pre>{{ shown(event) | message }}</pre>
         </div>
       }
       @if (!events().length) {

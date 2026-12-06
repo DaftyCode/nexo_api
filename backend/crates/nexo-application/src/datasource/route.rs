@@ -4,7 +4,7 @@
 //! in the form, or a saved one.
 use super::{redact_error, redact_secrets};
 use crate::{Application, payloads::DbRouteTestPayload, ports::DataSources};
-use nexo_domain::{Error, Result, WorkspaceId, sql::validate_connection};
+use nexo_domain::{Error, Result, WorkspaceId, sql::validate_connection, text};
 use serde_json::{Map, Value};
 
 impl Application {
@@ -28,7 +28,7 @@ impl Application {
                     .map_or_else(|| WorkspaceId::parse(""), Ok)?;
                 Ok(self.saved_sql_connection(&workspace, &id).await?.value)
             }
-            (None, None) => Err(Error::Validation("Choose a connection to test".into())),
+            (None, None) => Err(Error::Validation(text!("Choose a connection to test"))),
         }
     }
 
@@ -56,18 +56,15 @@ impl Application {
                 .resolve_sql_connection(workspace.as_ref(), &value, &variables, &mut values)
                 .await?;
             if connection.route.is_direct() {
-                return Err(Error::Validation(
-                    "This connection goes straight to its server: choose a SOCKS5 proxy or an SSH tunnel to test it"
-                        .into(),
-                ));
+                return Err(Error::Validation(text!("This connection goes straight to its server: choose a SOCKS5 proxy or an SSH tunnel to test it")));
             }
             if connection.host.is_none() {
-                return Err(Error::Validation("Write the server of the connection".into()));
+                return Err(Error::Validation(text!("Write the server of the connection")));
             }
             // The engine's usual port, as the form shows it, when the connection has none.
             connection.port = connection.port.or(payload.port);
             if connection.port.is_none() {
-                return Err(Error::Validation("Write the port of the server".into()));
+                return Err(Error::Validation(text!("Write the port of the server")));
             }
             sources.reach(connection).await
         }

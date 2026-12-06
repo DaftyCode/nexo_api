@@ -14,6 +14,7 @@ import { SqlSession } from './sql-session';
 import { ScriptClient } from './sql-client';
 import { prepareTransaction } from './sql-transaction';
 import { errorPlace } from './error-place';
+import { readMessage } from '../../domain/messages';
 
 /** What the tab asks the person before a statement runs or after one fails. */
 export type RunnerDialog =
@@ -173,11 +174,14 @@ export class SqlRunner extends SqlSession {
       );
       if (answer.reconnected)
         this.results.note({ kind: 'warning', text: reconnected(answer.transactionLost) });
-      for (const notice of answer.notices ?? [])
+      for (const notice of answer.notices ?? []) {
+        const said = readMessage(notice.messageText);
         this.results.note({
           kind: notice.severity === 'info' ? 'info' : 'warning',
           text: notice.message,
+          ...(said ? { said } : {}),
         });
+      }
       const took = Date.now() - started;
       if (answer.columns.length) {
         const tab: ResultTab = {

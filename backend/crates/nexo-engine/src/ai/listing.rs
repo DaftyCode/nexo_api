@@ -1,7 +1,7 @@
 //! `ai.models`: the models a provider lists for the key, page after page.
 use super::{Assistant, settings, wire};
 use crate::transport::{parse_url, read_limited};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 
 /// Pages of a list of models read at most.
@@ -23,7 +23,7 @@ impl Assistant {
                 return Err(Error::Validation(wire::failure(status, &body, None)));
             }
             let body: Value = serde_json::from_str(&body).map_err(|_| {
-                Error::Validation("The provider did not answer a list of models".into())
+                Error::Validation(text!("The provider did not answer a list of models"))
             })?;
             let (page, next) = wire::model_page(settings.provider, &body);
             for model in page {

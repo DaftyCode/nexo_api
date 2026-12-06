@@ -5,7 +5,7 @@ use crate::{
     error::{Error, Result},
 };
 use mongodb::Client;
-use nexo_driver_sdk::{document::CollectionSummary, protocol::TreeNode};
+use nexo_driver_sdk::{document::CollectionSummary, protocol::TreeNode, text};
 
 fn node(kind: &str, name: &str, detail: Option<String>, children: bool) -> TreeNode {
     TreeNode {
@@ -59,7 +59,7 @@ pub async fn children(
             .iter()
             .map(collection)
             .collect()),
-        _ => Err(Error::Validation("A collection has no children".into())),
+        _ => Err(Error::Validation(text!("A collection has no children"))),
     }
 }
 

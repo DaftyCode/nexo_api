@@ -9,6 +9,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result, Value, limits,
     statements::{TransactionAction, TransactionState},
+    text,
 };
 use std::{
     collections::{HashMap, VecDeque},
@@ -149,7 +150,7 @@ impl Connection {
         match action {
             TransactionAction::Status => {}
             TransactionAction::Begin if state.open.is_some() => {
-                return Err(DriverError::invalid("A transaction is already open"));
+                return Err(DriverError::invalid(text!("A transaction is already open")));
             }
             TransactionAction::Begin => state.open = Some(sql::begin(&self.client).await?),
             TransactionAction::Commit | TransactionAction::Rollback | TransactionAction::Auto => {

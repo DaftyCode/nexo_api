@@ -25,6 +25,7 @@ use nexo_driver_sdk::{
         ServerInfo, TestReport, TreeNode,
     },
     statements::{CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page},
+    text,
 };
 use scylla::{client::session::Session, response::PagingState, statement::Consistency};
 use statement::{Cursor, answer, page, query, read, trace};
@@ -54,7 +55,7 @@ pub struct CassandraDriver {
 }
 
 fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 
 impl CassandraDriver {
@@ -78,7 +79,7 @@ async fn server(session: &Session, params: &ConnectParams) -> Result<ServerInfo>
     .await?;
     let row = found
         .first()
-        .ok_or_else(|| DriverError::invalid("The node says nothing of itself"))?;
+        .ok_or_else(|| DriverError::invalid(text!("The node says nothing of itself")))?;
     Ok(ServerInfo {
         server_version: text(row, 0),
         product: Some(format!("{} ({})", text(row, 1), text(row, 2))),
@@ -112,9 +113,9 @@ impl Driver for CassandraDriver {
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         let name = params.connection.clone();
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid(
-                "Too many Cassandra connections are open",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many Cassandra connections are open"
+            )));
         }
         let (session, page, consistency) = connection::open(host, &params).await?;
         let info = server(&session, &params).await?;
@@ -196,9 +197,9 @@ impl Driver for CassandraDriver {
             Some(paging) => {
                 let mut cursors = connection.cursors.lock().unwrap();
                 if cursors.len() >= limits::CURSORS {
-                    return Err(DriverError::invalid(
-                        "Too many results are still open: close some",
-                    ));
+                    return Err(DriverError::invalid(text!(
+                        "Too many results are still open: close some"
+                    )));
                 }
                 let id = format!("c{}", self.cursors.fetch_add(1, Ordering::Relaxed) + 1);
                 cursors.insert(id.clone(), Cursor { query, paging });
@@ -218,11 +219,11 @@ impl Driver for CassandraDriver {
             .lock()
             .unwrap()
             .remove(&params.cursor)
-            .ok_or_else(|| DriverError::invalid("The result was closed: run it again"))?;
+            .ok_or_else(|| DriverError::invalid(text!("The result was closed: run it again")))?;
         let rows = limits::page_rows(params.page_rows) as u32;
         let (result, next) = page(&connection.session, &cursor.query, cursor.paging, rows)
             .await
-            .map_err(|error| DriverError::new(error.code, error.message))?;
+            .map_err(|error| DriverError::new(error.code, error.text()))?;
         let (_, rows, _) = read(result)?;
         let cursor = next.map(|paging| {
             let mut cursors = connection.cursors.lock().unwrap();

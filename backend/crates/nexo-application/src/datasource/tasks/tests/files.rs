@@ -3,6 +3,7 @@
 //! file and from a file; only with the files of the desktop app.
 use super::*;
 use crate::ports::TaskFiles;
+use nexo_domain::text;
 use std::{collections::HashMap, sync::Mutex};
 
 /// Files kept in memory, as the desktop app writes and reads them.
@@ -14,7 +15,7 @@ impl TaskFiles for MemoryFiles {
     async fn create(&self, path: &str, overwrite: bool) -> Result<String> {
         let mut files = self.0.lock().unwrap();
         if files.contains_key(path) && !overwrite {
-            return Err(Error::Validation(format!("{path} exists")));
+            return Err(Error::Validation(text!("{path} exists", path)));
         }
         files.insert(path.into(), Vec::new());
         Ok(path.into())
@@ -29,7 +30,7 @@ impl TaskFiles for MemoryFiles {
             .unwrap()
             .get(path)
             .cloned()
-            .ok_or_else(|| Error::Validation(format!("{path} is missing")))
+            .ok_or_else(|| Error::Validation(text!("{path} is missing", path)))
     }
 }
 impl MemoryFiles {

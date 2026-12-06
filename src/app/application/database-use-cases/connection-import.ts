@@ -6,11 +6,14 @@ import {
   readConnectionFile,
 } from '../../domain/db/import';
 import type { DatabasePorts } from './connections';
+import type { Message } from '../../domain/messages';
+import { ApiFailure } from '../ports';
 
 /** What an import saved, and what the backend refused, with its reason. */
 export interface ImportOutcome {
   saved: WorkspaceDocument[];
-  refused: { name: string; error: string }[];
+  /** Each refusal in English, and as the message to translate when Nexo wrote it. */
+  refused: { name: string; error: string; said?: Message }[];
 }
 
 /**
@@ -41,6 +44,7 @@ export class DatabaseConnectionImportCases {
         outcome.refused.push({
           name: document.name,
           error: error instanceof Error ? error.message : String(error),
+          ...(error instanceof ApiFailure && error.said ? { said: error.said } : {}),
         });
       }
     }

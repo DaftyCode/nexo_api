@@ -1,6 +1,7 @@
 //! What scripts queue for the host: requests of `pm.sendRequest`, `nx.mongo` and `nx.sql` calls, and
 //! their answers delivered back to the promises that wait for them.
 use super::*;
+use nexo_domain::text;
 
 impl ScriptSession {
     /// Requests queued by `pm.sendRequest` since the last call.
@@ -91,6 +92,6 @@ impl ScriptSession {
     /// its value in Extended JSON, or the error.
     pub(crate) fn output(&self) -> Result<String> {
         self.evaluate("__shell.output()")?
-            .ok_or_else(|| Error::Infrastructure("The shell gave no output".into()))
+            .ok_or_else(|| Error::Infrastructure(text!("The shell gave no output")))
     }
 }

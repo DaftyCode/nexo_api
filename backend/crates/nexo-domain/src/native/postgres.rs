@@ -6,6 +6,7 @@ use super::{
     Backup, BackupFormat, Content, Invocation, Restore, Script, TEMP, Target, Tool, invalid, plain,
 };
 use crate::Result;
+use crate::text;
 
 /// `value` quoted for a libpq connection string.
 fn conninfo(value: &str) -> String {
@@ -66,7 +67,7 @@ fn database(target: &Target) -> Result<&str> {
         .database
         .as_deref()
         .filter(|name| !name.trim().is_empty())
-        .ok_or_else(|| invalid("Choose the database"))?;
+        .ok_or_else(|| invalid(text!("Choose the database")))?;
     super::object_name(name)
 }
 
@@ -87,7 +88,7 @@ pub(super) fn backup(tool: Tool, target: &Target, backup: &Backup) -> Result<Inv
     invocation.flag("--inserts", backup.inserts);
     if tool == Tool::PgDumpAll {
         if backup.format != BackupFormat::Plain {
-            return Err(invalid("A backup of the whole server is plain SQL"));
+            return Err(invalid(text!("A backup of the whole server is plain SQL")));
         }
         let initial = target.database.as_deref().unwrap_or("postgres");
         invocation.arg(
@@ -99,7 +100,7 @@ pub(super) fn backup(tool: Tool, target: &Target, backup: &Backup) -> Result<Inv
     invocation.arg("--format", backup.format.name());
     if let Some(level) = backup.compress {
         if backup.format == BackupFormat::Tar {
-            return Err(invalid("A tar backup cannot be compressed"));
+            return Err(invalid(text!("A tar backup cannot be compressed")));
         }
         invocation.arg("--compress", &level.to_string());
     }
@@ -123,9 +124,9 @@ pub(super) fn backup(tool: Tool, target: &Target, backup: &Backup) -> Result<Inv
 pub(super) fn restore(tool: Tool, target: &Target, restore: &Restore) -> Result<Invocation> {
     let archive = restore.format != BackupFormat::Plain;
     if archive != (tool == Tool::PgRestore) {
-        return Err(invalid(
-            "Plain SQL is restored with psql, the other formats with pg_restore",
-        ));
+        return Err(invalid(text!(
+            "Plain SQL is restored with psql, the other formats with pg_restore"
+        )));
     }
     let mut invocation = Invocation::new(tool);
     connection(&mut invocation, target)?;
@@ -135,9 +136,9 @@ pub(super) fn restore(tool: Tool, target: &Target, restore: &Restore) -> Result<
     );
     if !archive {
         if restore.clean || restore.data_only || restore.no_owner || restore.no_privileges {
-            return Err(invalid(
-                "A plain SQL backup is restored as it was written: its options were chosen when it was made",
-            ));
+            return Err(invalid(text!(
+                "A plain SQL backup is restored as it was written: its options were chosen when it was made"
+            )));
         }
         invocation.flag("--no-psqlrc", true);
         invocation.flag("--no-password", true);

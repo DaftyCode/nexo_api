@@ -16,7 +16,7 @@ use crate::{
     ports::DataSources,
 };
 use nexo_domain::{
-    Error, Result,
+    Error, Result, Text,
     sql::{Dialect, compare::Options},
 };
 use serde_json::{Value, json};
@@ -27,8 +27,8 @@ const MAX_OBJECTS: usize = 2_000;
 /// Nodes of the tree asked for while looking for them.
 const MAX_LOOKS: usize = 200;
 
-pub(super) fn refused(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+pub(super) fn refused(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// An object of a side: its kind, its name and its path in the tree.

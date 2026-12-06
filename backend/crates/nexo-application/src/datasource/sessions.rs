@@ -2,7 +2,7 @@
 //! each to apply its rules without the client sending the connection again.
 use super::journal::Journal;
 use crate::ports::SqlConnection;
-use nexo_domain::{DocumentId, Error, Result, WorkspaceId, sql::TypeRules};
+use nexo_domain::{DocumentId, Error, Result, WorkspaceId, sql::TypeRules, text};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -53,7 +53,7 @@ pub(crate) fn session_name(name: &str) -> Result<&str> {
     if valid {
         Ok(name)
     } else {
-        Err(Error::Validation("Invalid session name".into()))
+        Err(Error::Validation(text!("Invalid session name")))
     }
 }
 
@@ -77,14 +77,15 @@ impl Sessions {
             .unwrap()
             .get(name)
             .cloned()
-            .ok_or_else(|| Error::Validation("The session is not open: connect first".into()))
+            .ok_or_else(|| Error::Validation(text!("The session is not open: connect first")))
     }
     /// Registers a session; refuses when too many are open.
     pub fn insert(&self, name: &str, session: Session) -> Result<()> {
         let mut sessions = self.open.lock().unwrap();
         if !sessions.contains_key(name) && sessions.len() >= SESSIONS {
-            return Err(Error::Validation(format!(
-                "There are already {SESSIONS} database sessions open; close one first"
+            return Err(Error::Validation(text!(
+                "There are already {sessions} database sessions open; close one first",
+                sessions = SESSIONS
             )));
         }
         sessions.insert(name.to_owned(), Arc::new(session));

@@ -64,7 +64,9 @@ impl SshTarget {
     pub fn from_profile(id: &str, profile: &Value) -> Result<Self> {
         let host = text(&profile["host"]);
         if host.is_empty() {
-            return Err(Error::Validation("Enter the host of the SSH server".into()));
+            return Err(Error::Validation(nexo_domain::text!(
+                "Enter the host of the SSH server"
+            )));
         }
         let port = match text(&profile["port"]).as_str() {
             "" => 22,
@@ -72,19 +74,21 @@ impl SshTarget {
                 .parse::<u16>()
                 .ok()
                 .filter(|port| *port > 0)
-                .ok_or_else(|| Error::Validation("Invalid SSH port".into()))?,
+                .ok_or_else(|| Error::Validation(nexo_domain::text!("Invalid SSH port")))?,
         };
         let username = text(&profile["username"]);
         if username.is_empty() {
-            return Err(Error::Validation("Enter the user of the SSH server".into()));
+            return Err(Error::Validation(nexo_domain::text!(
+                "Enter the user of the SSH server"
+            )));
         }
         let secret = |field: &str| profile[field].as_str().unwrap_or_default().to_string();
         let auth = if text(&profile["auth"]) == "key" {
             let pem = secret("privateKey");
             if pem.trim().is_empty() {
-                return Err(Error::Validation(
-                    "The private key of the SSH profile is not in the vault".into(),
-                ));
+                return Err(Error::Validation(nexo_domain::text!(
+                    "The private key of the SSH profile is not in the vault"
+                )));
             }
             let passphrase = Some(secret("passphrase")).filter(|p| !p.is_empty());
             SshAuth::Key { pem, passphrase }
@@ -208,13 +212,14 @@ impl Tunnels {
             .filter(|key| known::fingerprint(key) == fingerprint.trim())
             .cloned()
             .ok_or_else(|| {
-                Error::Validation(format!(
-                    "Test the SSH profile again: {address} has not shown that key"
+                Error::Validation(nexo_domain::text!(
+                    "Test the SSH profile again: {address} has not shown that key",
+                    address
                 ))
             })?;
-        let path = self
-            .known_hosts()
-            .ok_or_else(|| Error::Infrastructure("Nexo has no known_hosts file to write".into()))?;
+        let path = self.known_hosts().ok_or_else(|| {
+            Error::Infrastructure(nexo_domain::text!("Nexo has no known_hosts file to write"))
+        })?;
         known::learn(&path, host, port, &key)?;
         lock(&self.shown).remove(&address);
         Ok(())
@@ -234,9 +239,9 @@ pub async fn test_profile(
     let id = text(&payload["profile"]);
     let profile = &payload["sshProfiles"][&id];
     if !profile.is_object() {
-        return Err(Error::Validation(
-            "The SSH profile of this connection no longer exists".into(),
-        ));
+        return Err(Error::Validation(nexo_domain::text!(
+            "The SSH profile of this connection no longer exists"
+        )));
     }
     tunnels()
         .test(
@@ -252,7 +257,7 @@ pub fn trust_key(payload: &Value) -> Result<Value> {
     let port = payload["port"]
         .as_u64()
         .and_then(|port| u16::try_from(port).ok())
-        .ok_or_else(|| Error::Validation("Invalid SSH port".into()))?;
+        .ok_or_else(|| Error::Validation(nexo_domain::text!("Invalid SSH port")))?;
     tunnels().trust(
         &text(&payload["host"]),
         port,

@@ -11,9 +11,10 @@ import { CompareStore } from './compare/compare-store';
 import { TableExport } from './table-export';
 import { TableExportOptions } from '../application/workspace-use-cases/table-export';
 import { runReport } from '../domain/reports';
+import { MessagePipe } from './message-pipe';
 
 @Component({
-  imports: [TranslocoPipe, FormField, CodeEditor, TableExport],
+  imports: [MessagePipe, TranslocoPipe, FormField, CodeEditor, TableExport],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-runner-panel',
   styleUrl: './runner-panel.scss',

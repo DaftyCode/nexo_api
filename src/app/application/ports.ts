@@ -1,11 +1,14 @@
 import { Health, Workspace, WorkspaceDocument } from '../domain/models';
 import { SecretSummary } from '../domain/secrets';
+import { Message } from '../domain/messages';
 import { ExecutionOperation, GitOperation } from './operations';
 import { GitPayload, PayloadOf } from './payloads';
 
 /**
  * A failed backend call with the stable error code the backend reported. A database's error
- * (`database.syntax`, `database.cancelled`…) brings its `detail`, such as where it failed.
+ * (`database.syntax`, `database.cancelled`…) brings its `detail`, such as where it failed. Its
+ * `message` is the English text; `said` is the message to translate, with its template and
+ * values, when Nexo wrote it.
  */
 export class ApiFailure extends Error {
   constructor(
@@ -13,6 +16,7 @@ export class ApiFailure extends Error {
     readonly code: string,
     readonly status: number,
     readonly detail?: unknown,
+    readonly said?: Message,
   ) {
     super(message);
     this.name = 'ApiFailure';

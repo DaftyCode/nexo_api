@@ -2,7 +2,7 @@
 //! (`allowed_paths`, external access off, no extension installed or loaded, its settings
 //! locked); on top of that, files are never written, and no statement installs, loads,
 //! attaches, copies or changes a setting.
-use nexo_driver_sdk::{DriverError, Result};
+use nexo_driver_sdk::{DriverError, Result, text};
 
 /// What reads, in a connection of files.
 const READS: [&str; 9] = [
@@ -54,15 +54,15 @@ fn first_word(sql: &str) -> String {
 pub fn check(sql: &str, files: bool) -> Result<()> {
     let word = first_word(sql);
     if NEVER.contains(&word.as_str()) {
-        return Err(DriverError::permission(format!(
-            "{} is not run here: Nexo reads only the files of the connection",
-            word.to_uppercase()
+        return Err(DriverError::permission(text!(
+            "{to_uppercase} is not run here: Nexo reads only the files of the connection",
+            to_uppercase = word.to_uppercase()
         )));
     }
     if files && !READS.contains(&word.as_str()) {
-        return Err(DriverError::permission(
-            "The files of a connection are only read: export a result to write a file",
-        ));
+        return Err(DriverError::permission(text!(
+            "The files of a connection are only read: export a result to write a file"
+        )));
     }
     Ok(())
 }

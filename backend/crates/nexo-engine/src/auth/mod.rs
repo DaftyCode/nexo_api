@@ -5,7 +5,7 @@
 //! options Insomnia and Bruno add, so exported collections behave the same. Each type has its
 //! own file; [`sign`] adds credentials before sending and [`answer_challenge`] lets a type
 //! answer a `401`/`403` challenge once (Digest).
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value};
 use url::Url;
 
@@ -119,8 +119,9 @@ pub fn sign(auth: &Map<String, Value>, request: &mut Outgoing) -> Result<()> {
         "wsse" => wsse::sign(auth, request),
         "netrc" => netrc::sign(auth, request),
         "" | "noauth" | "inherit" => Ok(()),
-        other => Err(Error::Validation(format!(
-            "Unsupported authentication helper: {other}"
+        other => Err(Error::Validation(text!(
+            "Unsupported authentication helper: {other}",
+            other
         ))),
     }
 }

@@ -18,7 +18,7 @@ pub use databases::ScriptDatabases;
 use execute::execute;
 pub use job::{Cursor, Job};
 use job::{JobState, Outcome, finish};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value, json};
 use std::{
     collections::HashMap,
@@ -146,12 +146,12 @@ impl Runs {
         {
             let mut jobs = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
             if jobs.values().filter(|job| job.running()).count() >= MAX_ACTIVE_RUNS {
-                return Err(Error::Validation("Maximum of eight active runs".into()));
+                return Err(Error::Validation(text!("Maximum of eight active runs")));
             }
             if jobs.contains_key(&id) {
-                return Err(Error::Validation(
-                    "This execution identifier already exists".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "This execution identifier already exists"
+                )));
             }
             jobs.insert(id, job.clone());
         }
@@ -164,13 +164,17 @@ impl Runs {
                     .build();
                 let outcome = match runtime {
                     Ok(runtime) => runtime.block_on(execute(&payload, &worker, &jars, &context)),
-                    Err(error) => Err(Error::Infrastructure(error.to_string())),
+                    Err(error) => Err(Error::Infrastructure(nexo_domain::Text::verbatim(
+                        error.to_string(),
+                    ))),
                 };
                 // Saved before it reports the end, so a restart right after keeps the cookies.
                 jars.save(&cookie_scope(&payload));
                 finish(&worker, outcome);
             })
-            .map_err(|error| Error::Infrastructure(error.to_string()))?;
+            .map_err(|error| {
+                Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+            })?;
         Ok(job)
     }
     fn job(&self, id: &str) -> Result<Arc<Job>> {
@@ -179,7 +183,7 @@ impl Runs {
             .unwrap_or_else(|e| e.into_inner())
             .get(id)
             .cloned()
-            .ok_or_else(|| Error::Validation("Execution not found".into()))
+            .ok_or_else(|| Error::Validation(text!("Execution not found")))
     }
     pub fn status(&self, id: &str, cursor: &Cursor) -> Result<Value> {
         Ok(self.job(id)?.view_since(cursor))
@@ -245,7 +249,9 @@ impl Runs {
         if results.is_empty()
             && let Some(error) = view["error"].as_str()
         {
-            return Err(Error::Validation(error.to_string()));
+            return Err(Error::Validation(nexo_domain::Text::verbatim(
+                error.to_string(),
+            )));
         }
         let mut result = results.last().cloned().unwrap_or_else(|| json!({}));
         result["assertions"] = view["assertions"].clone();

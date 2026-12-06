@@ -1,7 +1,7 @@
 //! Server keys: Nexo's own `known_hosts`, where the keys the person trusts are written, and
 //! the user's OpenSSH one, read only. A key either file has is known; a different key of the
 //! same kind for that server means it changed.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use russh::keys::{HashAlg, PublicKey, known_hosts};
 use std::path::{Path, PathBuf};
 
@@ -43,5 +43,5 @@ pub(super) fn fingerprint(key: &PublicKey) -> String {
 /// Writes the key in Nexo's file, so the next sessions trust it.
 pub(super) fn learn(path: &Path, host: &str, port: u16, key: &PublicKey) -> Result<()> {
     known_hosts::learn_known_hosts_path(host, port, key, path)
-        .map_err(|error| Error::Infrastructure(format!("The key could not be kept: {error}")))
+        .map_err(|error| Error::Infrastructure(text!("The key could not be kept: {error}", error)))
 }

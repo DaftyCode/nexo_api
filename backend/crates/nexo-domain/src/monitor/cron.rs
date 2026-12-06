@@ -3,6 +3,7 @@
 //! of months and days (`jan`, `mon`). Seconds, years and `L`, `W` or `#` are not supported.
 use super::LocalTime;
 use crate::{Error, Result};
+use crate::{Text, text};
 
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
@@ -22,9 +23,10 @@ pub struct Cron {
     any_weekday: bool,
 }
 
-fn invalid(detail: &str) -> Error {
-    Error::Validation(format!(
-        "Write the cron expression as five fields, minute hour day month weekday: {detail}"
+fn invalid(detail: Text) -> Error {
+    Error::Validation(text!(
+        "Write the cron expression as five fields, minute hour day month weekday: {detail}",
+        detail
     ))
 }
 
@@ -38,7 +40,7 @@ fn number(text: &str, names: &[&str], first: u32) -> Result<u32> {
         .iter()
         .position(|name| *name == lower)
         .map(|index| index as u32 + first)
-        .ok_or_else(|| invalid(&format!("«{text}» is not a value")))
+        .ok_or_else(|| invalid(text!("«{text}» is not a value", text)))
 }
 
 /// The bits of one field. `max` is the largest value; a weekday also accepts 7 for Sunday.
@@ -52,7 +54,7 @@ fn field(text: &str, min: u32, max: u32, names: &[&str]) -> Result<u64> {
                     .parse()
                     .ok()
                     .filter(|step| (1..=top).contains(step))
-                    .ok_or_else(|| invalid(&format!("«{item}» has an invalid step")))?;
+                    .ok_or_else(|| invalid(text!("«{item}» has an invalid step", item)))?;
                 (range, step)
             }
             None => (item, 1),
@@ -67,8 +69,11 @@ fn field(text: &str, min: u32, max: u32, names: &[&str]) -> Result<u64> {
             (from, if item.contains('/') { top } else { from })
         };
         if from < min || to > top || from > to {
-            return Err(invalid(&format!(
-                "«{item}» is outside {min}-{top} or runs backwards"
+            return Err(invalid(text!(
+                "«{item}» is outside {min}-{top} or runs backwards",
+                item,
+                min,
+                top
             )));
         }
         for value in (from..=to).step_by(step as usize) {
@@ -83,7 +88,10 @@ impl Cron {
     pub fn parse(text: &str) -> Result<Self> {
         let fields: Vec<&str> = text.split_whitespace().collect();
         let [minute, hour, day, month, weekday] = fields[..] else {
-            return Err(invalid(&format!("it has {} fields", fields.len())));
+            return Err(invalid(text!(
+                "it has {fields_count} fields",
+                fields_count = fields.len()
+            )));
         };
         Ok(Self {
             minutes: field(minute, 0, 59, &[])?,

@@ -2,7 +2,7 @@
 //! reason the authorizer refused a statement, and where a syntax error is, as a line and a
 //! column of the statement.
 use crate::guard::Guard;
-use nexo_driver_sdk::{DriverError, ErrorCode};
+use nexo_driver_sdk::{DriverError, ErrorCode, text};
 use rusqlite::{Error, ErrorCode as Code, ffi};
 use serde_json::{Map, json};
 use std::path::Path;
@@ -47,28 +47,30 @@ pub(crate) fn database(
             error, msg, offset, ..
         } => (error, Some(msg), usize::try_from(offset).ok()),
         Error::MultipleStatement => {
-            return DriverError::invalid("Run one statement at a time");
+            return DriverError::invalid(text!("Run one statement at a time"));
         }
         Error::InvalidParameterCount(given, wanted) => {
-            return DriverError::invalid(format!(
-                "The statement takes {wanted} parameters and was given {given}"
+            return DriverError::invalid(text!(
+                "The statement takes {wanted} parameters and was given {given}",
+                wanted,
+                given
             ));
         }
-        other => return DriverError::internal(other.to_string()),
+        other => return DriverError::internal(nexo_driver_sdk::Text::verbatim(other.to_string())),
     };
     let mut code = code_of(failure.code, prepared);
-    let mut text = message.unwrap_or_else(|| failure.to_string());
+    let mut text = nexo_driver_sdk::Text::verbatim(message.unwrap_or_else(|| failure.to_string()));
     if failure.code == Code::OperationInterrupted && guard.timed_out() {
         code = ErrorCode::Timeout;
-        text = "The statement ran past its time limit".into();
+        text = text!("The statement ran past its time limit");
     } else if failure.code == Code::OperationInterrupted {
-        text = "The statement was cancelled".into();
+        text = text!("The statement was cancelled");
     }
     // The authorizer refused what the statement does (a function is refused as a plain
     // error): its reason says why.
     if let Some(reason) = guard.refused() {
         code = ErrorCode::Permission;
-        text = reason.into();
+        text = reason;
     }
     let mut detail = Map::new();
     detail.insert("code".into(), json!(failure.extended_code));
@@ -85,23 +87,23 @@ pub(crate) fn opening(error: Error, path: &Path, guard: Option<&Guard>) -> Drive
     let shown = path.display();
     match &error {
         Error::SqliteFailure(failure, _) if failure.code == Code::NotADatabase => {
-            DriverError::invalid(format!("{shown} is not a SQLite database"))
+            DriverError::invalid(text!("{shown} is not a SQLite database", shown))
         }
         Error::SqliteFailure(failure, _) if failure.code == Code::CannotOpen => {
-            DriverError::invalid(format!("{shown} cannot be opened: {error}"))
+            DriverError::invalid(text!("{shown} cannot be opened: {error}", shown, error))
         }
         Error::SqliteFailure(failure, _) if failure.extended_code == ffi::SQLITE_READONLY => {
-            DriverError::permission(format!("{shown} can only be read: {error}"))
+            DriverError::permission(text!("{shown} can only be read: {error}", shown, error))
         }
         _ => match guard {
             Some(guard) => database(error, None, guard, false),
-            None => DriverError::invalid(format!("{shown}: {error}")),
+            None => DriverError::invalid(text!("{shown}: {error}", shown, error)),
         },
     }
 }
 
 pub(crate) fn no_cursor() -> DriverError {
-    DriverError::invalid("The cursor is closed or does not exist")
+    DriverError::invalid(text!("The cursor is closed or does not exist"))
 }
 
 #[cfg(test)]

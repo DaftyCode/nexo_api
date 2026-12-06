@@ -1,5 +1,6 @@
 //! MQTT connections over TCP, TLS or WebSocket.
 use super::*;
+use nexo_domain::{Text, text};
 
 pub(super) fn qos(value: &Value) -> QoS {
     match value
@@ -20,7 +21,7 @@ impl Task {
         };
         let mut connection = match opened {
             Ok(connection) => connection,
-            Err(error) => return self.fail(error.to_string()),
+            Err(error) => return self.fail(error.text()),
         };
         let client_id = self.payload["clientId"]
             .as_str()
@@ -34,7 +35,7 @@ impl Task {
             connect.set_login(username, self.payload["password"].as_str().unwrap_or(""));
         }
         if let Err(error) = connection.send(&Packet::Connect(connect)).await {
-            return self.fail(error);
+            return self.fail(Text::verbatim(error));
         }
         let topic = self.payload["topic"]
             .as_str()
@@ -70,7 +71,7 @@ impl Task {
                     let _ = connection.send(&Packet::Disconnect).await;
                     return;
                 }
-                Step::Timeout => return self.fail("connack timeout".into()),
+                Step::Timeout => return self.fail(text!("connack timeout")),
                 Step::Command(None) => continue,
                 Step::Command(Some(command)) => match command {
                     Command::Publish {
@@ -102,7 +103,7 @@ impl Task {
                 Step::Received(Ok(Some(packet))) => match packet {
                     Packet::ConnAck(ack) if ack.code == ConnectReturnCode::Success => {
                         self.events.set("connected");
-                        self.events.emit("open", json!("Connected"));
+                        self.events.emit_text("open", &text!("Connected"));
                         topic.clone().map(|topic| {
                             let mut subscribe = Subscribe::new(topic, subscribe_qos);
                             subscribe.pkid = next_id();
@@ -110,8 +111,10 @@ impl Task {
                         })
                     }
                     Packet::ConnAck(ack) => {
-                        return self
-                            .fail(format!("The broker refused the connection: {:?}", ack.code));
+                        return self.fail(text!(
+                            "The broker refused the connection: {code}",
+                            code = format!("{:?}", ack.code)
+                        ));
                     }
                     Packet::Publish(publish) => {
                         self.events.emit(
@@ -138,12 +141,12 @@ impl Task {
                             .any(|code| matches!(code, SubscribeReasonCode::Failure))
                         {
                             self.events
-                                .emit("error", json!("Subscription rejected by the broker"));
+                                .emit_text("error", &text!("Subscription rejected by the broker"));
                         }
                         None
                     }
                     Packet::Disconnect => {
-                        self.events.emit("close", json!("Disconnected"));
+                        self.events.emit_text("close", &text!("Disconnected"));
                         self.events.set("closed");
                         return;
                     }
@@ -151,15 +154,15 @@ impl Task {
                 },
                 Step::Received(Ok(None)) => {
                     if self.events.state() == "connecting" {
-                        return self.fail("The broker closed the connection".into());
+                        return self.fail(text!("The broker closed the connection"));
                     }
-                    self.events.emit("close", json!("Disconnected"));
+                    self.events.emit_text("close", &text!("Disconnected"));
                     self.events.set("closed");
                     return;
                 }
                 Step::Received(Err(error)) => {
                     self.events.emit("error", json!(error));
-                    self.events.emit("close", json!("Disconnected"));
+                    self.events.emit_text("close", &text!("Disconnected"));
                     self.events.set(if self.events.state() == "connecting" {
                         "error"
                     } else {
@@ -172,7 +175,7 @@ impl Task {
                 && let Err(error) = connection.send(&packet).await
             {
                 self.events.emit("error", json!(error));
-                self.events.emit("close", json!("Disconnected"));
+                self.events.emit_text("close", &text!("Disconnected"));
                 self.events.set("closed");
                 return;
             }
@@ -191,16 +194,16 @@ impl Task {
             };
             let host = self.url.host_str().unwrap_or_default().to_string();
             let name = rustls_pki_types::ServerName::try_from(host)
-                .map_err(|error| invalid(error.to_string()))?;
+                .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
             let secured = tokio_rustls::TlsConnector::from(config)
                 .connect(name, stream)
                 .await
-                .map_err(|error| invalid(error.to_string()))?;
+                .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
             Ok(mqtt::Link::Stream(Box::new(secured)))
         };
         let link = tokio::time::timeout(CONNECT_TIMEOUT, connect)
             .await
-            .map_err(|_| invalid("Connection timed out"))??;
+            .map_err(|_| invalid(text!("Connection timed out")))??;
         Ok(mqtt::Connection::new(link))
     }
 }

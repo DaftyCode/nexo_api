@@ -7,6 +7,7 @@ use crate::{Application, payloads::DbMockRowsPayload, ports::DataSources};
 use nexo_domain::{
     Error, Result,
     mock::{self, MAX_BATCH, MAX_ROWS, MockColumn},
+    text,
 };
 use serde_json::{Value, json};
 
@@ -18,9 +19,9 @@ impl Application {
     ) -> Result<Value> {
         let session = self.sql_sessions.get(session_name(&payload.session)?)?;
         if session.read_only || session.rules.confirm_writes {
-            return Err(Error::Validation(format!(
-                "The connection {} does not take test data: it is read-only or asks to confirm each change",
-                session.name
+            return Err(Error::Validation(text!(
+                "The connection {name} does not take test data: it is read-only or asks to confirm each change",
+                name = session.name
             )));
         }
         let columns: Vec<MockColumn> = payload
@@ -28,11 +29,14 @@ impl Application {
             .into_iter()
             .map(serde_json::from_value)
             .collect::<std::result::Result<_, _>>()
-            .map_err(|error| Error::Validation(format!("The test data is not valid: {error}")))?;
+            .map_err(|error| {
+                Error::Validation(text!("The test data is not valid: {error}", error))
+            })?;
         mock::validate(&columns)?;
         if payload.first >= MAX_ROWS {
-            return Err(Error::Validation(format!(
-                "A run makes {MAX_ROWS} rows at most"
+            return Err(Error::Validation(text!(
+                "A run makes {max_rows} rows at most",
+                max_rows = MAX_ROWS
             )));
         }
         let count = u64::from(payload.count.min(MAX_BATCH)).min(MAX_ROWS - payload.first) as u32;

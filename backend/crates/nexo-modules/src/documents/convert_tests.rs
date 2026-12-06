@@ -178,10 +178,15 @@ fn answers_become_the_application_types() {
             role: "primary".into(),
             allowed: false,
             reason: Some("no".into()),
+            reason_text: Some(nexo_driver_sdk::text!("no")),
         }],
         ..wire::ConnectionReport::default()
     });
     assert_eq!(report.hosts[0].reason.as_deref(), Some("no"));
+    assert_eq!(
+        report.hosts[0].reason_text.as_ref().unwrap()["template"],
+        "no"
+    );
     assert!(
         answers::database(wire::DatabaseSummary::default())
             .name
@@ -222,5 +227,37 @@ fn answers_become_the_application_types() {
         answers::watching(wire::WatchSummary::default())
             .id
             .is_empty()
+    );
+}
+
+#[test]
+fn a_driver_error_keeps_its_message_on_the_way_to_the_application() {
+    let module = "mongodb";
+    let refused = nexo_driver_sdk::DriverError::unsupported(nexo_driver_sdk::text!(
+        "The {module} module is not installed",
+        module
+    ));
+    let text = crate::driver_text(&refused);
+    assert_eq!(text, "The mongodb module is not installed");
+    assert_eq!(
+        text.template(),
+        Some("The {module} module is not installed")
+    );
+    assert_eq!(text.params_json()["module"], "mongodb");
+    let server = nexo_driver_sdk::DriverError::syntax(nexo_driver_sdk::Text::verbatim("near x"));
+    assert_eq!(crate::driver_text(&server).template(), None);
+    assert!(
+        matches!(crate::documents::error(server), nexo_domain::Error::Validation(message) if message == "near x")
+    );
+    let back = crate::sdk_text(&text);
+    assert_eq!(
+        back.template.as_deref(),
+        Some("The {module} module is not installed")
+    );
+    assert_eq!(back.params["module"], "mongodb");
+    let installed = crate::documents::error(refused);
+    assert!(
+        matches!(&installed, nexo_domain::Error::Validation(message) if message.as_str().starts_with("MongoDB is now a downloadable module")),
+        "{installed}"
     );
 }

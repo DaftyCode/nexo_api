@@ -39,26 +39,29 @@ pub(super) fn check(module: &str, params: &ConnectParams, protected: &[PathBuf])
         .map(str::trim)
         .unwrap_or_default();
     if text.is_empty() {
-        return Err(DriverError::invalid(
-            "Choose the database file of the connection",
-        ));
+        return Err(DriverError::invalid(nexo_driver_sdk::text!(
+            "Choose the database file of the connection"
+        )));
     }
     let path = Path::new(text);
     if !local(path) {
-        return Err(DriverError::invalid(
+        return Err(DriverError::invalid(nexo_driver_sdk::text!(
             "The database file must be a full path on this computer, such as \
-             C:\\data\\shop.db or /home/ana/shop.db",
-        ));
+             C:\\data\\shop.db or /home/ana/shop.db"
+        )));
     }
     let file = resolved(path).ok_or_else(|| {
-        DriverError::invalid(format!("The folder of {} does not exist", path.display()))
+        DriverError::invalid(nexo_driver_sdk::text!(
+            "The folder of {path} does not exist",
+            path = path.display()
+        ))
     })?;
     for folder in protected {
         let folder = folder.canonicalize().unwrap_or_else(|_| folder.clone());
         if file.starts_with(&folder) {
-            return Err(DriverError::permission(
-                "Nexo does not open the files of its own data folder as a database",
-            ));
+            return Err(DriverError::permission(nexo_driver_sdk::text!(
+                "Nexo does not open the files of its own data folder as a database"
+            )));
         }
     }
     Ok(())

@@ -2,7 +2,7 @@
 //! know: `CONSISTENCY [level]` and `TRACING ON|OFF`. They change the session of the editor
 //! and answer with a notice, as cqlsh does.
 use crate::connection::consistency;
-use nexo_driver_sdk::{Result, statements::Notice};
+use nexo_driver_sdk::{Result, statements::Notice, text};
 use scylla::statement::Consistency;
 use std::sync::Mutex;
 
@@ -40,27 +40,24 @@ pub(crate) fn command(sql: &str) -> Result<Option<Command>> {
 pub(crate) fn apply(settings: &Mutex<Settings>, default: Consistency, command: Command) -> Notice {
     let mut settings = settings.lock().unwrap();
     let message = match command {
-        Command::ShowConsistency => format!(
-            "Current consistency level is {}.",
-            name(settings.consistency.unwrap_or(default))
+        Command::ShowConsistency => text!(
+            "Current consistency level is {level}.",
+            level = name(settings.consistency.unwrap_or(default))
         ),
         Command::Consistency(level) => {
             settings.consistency = Some(level);
-            format!("Consistency level set to {}.", name(level))
+            text!("Consistency level set to {level}.", level = name(level))
         }
         Command::Tracing(true) => {
             settings.tracing = true;
-            "Now tracing requests.".to_owned()
+            text!("Now tracing requests.")
         }
         Command::Tracing(false) => {
             settings.tracing = false;
-            "Disabled tracing.".to_owned()
+            text!("Disabled tracing.")
         }
     };
-    Notice {
-        severity: "info".into(),
-        message,
-    }
+    Notice::new("info", message)
 }
 
 /// A level as CQL writes it: `LOCAL_QUORUM`.

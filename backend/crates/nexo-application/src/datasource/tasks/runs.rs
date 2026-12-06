@@ -3,7 +3,7 @@
 //! backup with the local client, followed until it ends; and other tasks, in order.
 use super::{Authorized, Report};
 use crate::{Application, operations::Operation};
-use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId};
+use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
@@ -30,9 +30,9 @@ impl Application {
             "mongo-compare" => self.run_mongo_compare(workspace, value, report).await,
             "composite" => {
                 if depth >= DEPTH {
-                    return Err(Error::Validation(
-                        "The tasks inside this task go too deep".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "The tasks inside this task go too deep"
+                    )));
                 }
                 let go_on = value["onError"] == "continue";
                 let mut failure = None;
@@ -40,12 +40,13 @@ impl Application {
                     let id = DocumentId::parse(id.as_str().unwrap_or_default())?;
                     let step = self.workspaces.document(&id).await?;
                     if step.kind != DocumentKind::DbTask || &step.workspace_id != workspace {
-                        return Err(Error::Validation(
-                            "A task of this one no longer exists".into(),
-                        ));
+                        return Err(Error::Validation(text!(
+                            "A task of this one no longer exists"
+                        )));
                     }
                     if let Err(error) = Box::pin(self.task_steps(&step, report, depth + 1)).await {
-                        let error = Error::Validation(format!("{}: {error}", step.name));
+                        let error =
+                            Error::Validation(text!("{name}: {error}", name = step.name, error));
                         if !go_on {
                             return Err(error);
                         }
@@ -54,7 +55,7 @@ impl Application {
                 }
                 failure.map_or(Ok(()), Err)
             }
-            other => Err(Error::Validation(format!("Unknown task {other}"))),
+            other => Err(Error::Validation(text!("Unknown task {other}", other))),
         }
     }
 
@@ -98,9 +99,9 @@ impl Application {
                     + answer["upserted"].as_u64().unwrap_or(0);
                 report.statements += 1;
                 if answer["failed"].as_u64().unwrap_or(0) > 0 {
-                    return Err(Error::Validation(format!(
-                        "{} rows were refused by the target",
-                        answer["failed"]
+                    return Err(Error::Validation(text!(
+                        "{value} rows were refused by the target",
+                        value = answer["failed"]
                     )));
                 }
                 let Some(cursor) = answer["cursor"].as_str() else {
@@ -208,10 +209,10 @@ impl Application {
                             .collect::<Vec<_>>()
                             .join(" / ")
                     });
-                    return Err(Error::Validation(format!(
-                        "The backup failed{}",
-                        lines.map(|l| format!(": {l}")).unwrap_or_default()
-                    )));
+                    return Err(Error::Validation(match lines {
+                        Some(lines) => text!("The backup failed: {lines}", lines),
+                        None => text!("The backup failed"),
+                    }));
                 }
             }
         }

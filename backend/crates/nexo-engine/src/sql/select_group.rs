@@ -5,6 +5,7 @@ use super::filter::condition;
 use super::names::{Scope, unsupported};
 use super::select::SelectOutput as Output;
 use nexo_domain::Result;
+use nexo_domain::text;
 use serde_json::{Map, Value, json};
 use sqlparser::ast::Expr;
 
@@ -28,7 +29,10 @@ pub(super) fn pipeline(
     let mut keys: Vec<(String, String)> = Vec::new();
     for group in &groups {
         if !Scope::is_column(group) {
-            return Err(unsupported(format!("GROUP BY {group}: group by columns")));
+            return Err(unsupported(text!(
+                "GROUP BY {group}: group by columns",
+                group
+            )));
         }
         let field = scope.field(group)?;
         let alias = outputs.iter().find_map(|output| match output {
@@ -68,8 +72,9 @@ pub(super) fn pipeline(
                     .iter()
                     .find(|(_, grouped)| grouped == field)
                     .ok_or_else(|| {
-                        unsupported(format!(
-                            "{field} is neither in GROUP BY nor in an aggregate"
+                        unsupported(text!(
+                            "{field} is neither in GROUP BY nor in an aggregate",
+                            field
                         ))
                     })?;
                 project.insert(key.clone(), json!(format!("$_id.{key}")));
@@ -109,8 +114,9 @@ pub(super) fn pipeline(
                 return Ok(key.clone());
             }
         }
-        Err(unsupported(format!(
-            "{expr}: add it to the SELECT to filter or sort by it"
+        Err(unsupported(text!(
+            "{expr}: add it to the SELECT to filter or sort by it",
+            expr
         )))
     };
     if let Some(having) = having {

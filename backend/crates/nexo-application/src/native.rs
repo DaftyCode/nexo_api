@@ -10,18 +10,20 @@ use crate::{
     vault::redact_error,
 };
 use nexo_domain::{
-    DocumentKind, Error, Result, WorkspaceId,
+    DocumentKind, Error, Result, Text, WorkspaceId,
     native::{self, Backup, BackupFormat, Need, Restore, Script, Target},
+    text,
 };
 use serde_json::{Map, Value, json};
 use std::time::Duration;
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 fn parse<T: serde::de::DeserializeOwned>(payload: Map<String, Value>) -> Result<T> {
-    serde_json::from_value(Value::Object(payload)).map_err(|error| invalid(error.to_string()))
+    serde_json::from_value(Value::Object(payload))
+        .map_err(|error| invalid(Text::verbatim(error.to_string())))
 }
 
 fn need(text: Option<&str>) -> Result<Need> {
@@ -31,7 +33,7 @@ fn need(text: Option<&str>) -> Result<Need> {
         "archive" => Need::RestoreArchive,
         "plain" => Need::RestorePlain,
         "script" => Need::Script,
-        _ => return Err(invalid("Unknown local client action")),
+        _ => return Err(invalid(text!("Unknown local client action"))),
     })
 }
 
@@ -54,7 +56,9 @@ enum Action {
 impl Application {
     fn native_tools(&self) -> Result<&dyn NativeTools> {
         self.native.as_deref().ok_or_else(|| {
-            invalid("Backups, restores and scripts with the local client are in the desktop app")
+            invalid(text!(
+                "Backups, restores and scripts with the local client are in the desktop app"
+            ))
         })
     }
 
@@ -138,16 +142,16 @@ impl Application {
         )
         .await
         .map_err(|error| match error {
-            Error::Database { code, .. } if code == "password" => {
-                invalid("Open a session of the connection and type its password first")
-            }
+            Error::Database { code, .. } if code == "password" => invalid(text!(
+                "Open a session of the connection and type its password first"
+            )),
             other => redact_error(other, &values),
         })?;
         // The client tools connect on their own: they cannot take the host's forwarded port.
         if !connection.route.is_direct() {
-            return Err(invalid(
-                "The local client tools cannot go through a SOCKS5 proxy or an SSH tunnel: use a direct connection",
-            ));
+            return Err(invalid(text!(
+                "The local client tools cannot go through a SOCKS5 proxy or an SSH tunnel: use a direct connection"
+            )));
         }
         let database = payload
             .database
@@ -158,29 +162,29 @@ impl Application {
         let rules = self.type_rules(&workspace, &stored.value).await?;
         if !matches!(action, Action::Backup(_)) {
             if connection.read_only || rules.read_only {
-                return Err(invalid(format!(
-                    "The connection {} is read-only: it restores and runs nothing",
-                    stored.name
+                return Err(invalid(text!(
+                    "The connection {name} is read-only: it restores and runs nothing",
+                    name = stored.name
                 )));
             }
             if rules.confirm_writes && payload.confirm != Some(true) {
-                return Err(invalid(format!(
-                    "The connection {} asks to confirm each change: confirm it before it changes anything",
-                    stored.name
+                return Err(invalid(text!(
+                    "The connection {name} asks to confirm each change: confirm it before it changes anything",
+                    name = stored.name
                 )));
             }
         }
         if matches!(action, Action::Restore(_))
             && payload.confirm_name.as_deref().map(str::trim) != database.as_deref()
         {
-            return Err(invalid(
-                "Type the name of the database the backup is restored into",
-            ));
+            return Err(invalid(text!(
+                "Type the name of the database the backup is restored into"
+            )));
         }
         if connection.tls.cert_pem.is_some() || connection.tls.key_pem.is_some() {
-            return Err(invalid(
-                "The local client does not use the client certificate of a connection yet",
-            ));
+            return Err(invalid(text!(
+                "The local client does not use the client certificate of a connection yet"
+            )));
         }
         let driver = connection.driver.as_str();
         let located = tools
@@ -192,7 +196,7 @@ impl Application {
         let host = connection
             .host
             .clone()
-            .ok_or_else(|| invalid("The connection has no server"))?;
+            .ok_or_else(|| invalid(text!("The connection has no server")))?;
         let port = connection
             .port
             .unwrap_or(if driver == "postgres" { 5432 } else { 3306 });

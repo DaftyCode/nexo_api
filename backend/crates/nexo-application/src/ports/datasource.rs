@@ -2,7 +2,7 @@
 //! driver of a module. Results come as the driver answers them, already in the shape the
 //! interface reads; the application only checks what is asked and what may run.
 use async_trait::async_trait;
-use nexo_domain::{Result, hosts::AllowedHosts};
+use nexo_domain::{Result, hosts::AllowedHosts, text};
 use serde_json::Value;
 use std::{collections::BTreeMap, time::Duration};
 
@@ -100,9 +100,9 @@ pub trait DataSources: Send + Sync {
     /// Reaches the server of a connection through its route (SOCKS5 proxy or SSH tunnel)
     /// without opening a session: `{host, port, via, ms}`.
     async fn reach(&self, _connection: SqlConnection) -> Result<Value> {
-        Err(nexo_domain::Error::Unavailable(
-            "Database connections are not available here".into(),
-        ))
+        Err(nexo_domain::Error::Unavailable(text!(
+            "Database connections are not available here"
+        )))
     }
     /// Opens a session named `session`; answers what the server said about itself.
     async fn connect(&self, session: &str, connection: SqlConnection) -> Result<Value>;
@@ -154,8 +154,9 @@ pub trait DataSources: Send + Sync {
     /// a key-value store's (DB-35: `kv.scan`, `kv.get`, `kv.write`, `kv.command`,
     /// `kv.subscribe`, `kv.events`, `kv.unsubscribe`) or a REST API's (DB-36: `rest.request`).
     async fn extension(&self, _session: &str, method: &str, _request: Value) -> Result<Value> {
-        Err(nexo_domain::Error::Validation(format!(
-            "This connection does not answer {method}"
+        Err(nexo_domain::Error::Validation(text!(
+            "This connection does not answer {method}",
+            method
         )))
     }
 }

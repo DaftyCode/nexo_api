@@ -9,7 +9,7 @@ pub(crate) use call::status_error;
 pub(crate) use codec::DynamicCodec;
 use codec::{from_json, to_json};
 use hyper_util::rt::TokioIo;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use prost::Message as _;
 use prost_reflect::{
     DescriptorPool, DynamicMessage, MessageDescriptor, MethodDescriptor, SerializeOptions,
@@ -30,8 +30,8 @@ const MAX_PROTO: usize = 2 * 1024 * 1024;
 const MAX_STREAM_MESSAGES: usize = 1000;
 const SOURCE: &str = "request.proto";
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// Resolves the user's source and the bundled `google/protobuf/*` files, nothing else.
@@ -53,11 +53,12 @@ pub fn compile(source: &str) -> Result<DescriptorPool> {
     compiler.include_imports(true);
     compiler.open_file(SOURCE).map_err(|error| {
         if error.is_file_not_found() {
-            invalid(format!(
-                "{error}; inline it into the definition (only google/protobuf types are built in)"
+            invalid(text!(
+                "{error}; inline it into the definition (only google/protobuf types are built in)",
+                error
             ))
         } else {
-            invalid(error.to_string())
+            invalid(Text::verbatim(error.to_string()))
         }
     })?;
     Ok(compiler.descriptor_pool())
@@ -70,9 +71,9 @@ fn method_of(service: &ServiceDescriptor, payload: &Value) -> Result<MethodDescr
         .methods()
         .find(|method| method.name() == name)
         .ok_or_else(|| {
-            invalid(format!(
-                "gRPC method not found. Available: {}",
-                service
+            invalid(text!(
+                "gRPC method not found. Available: {value}",
+                value = service
                     .methods()
                     .map(|m| m.name().to_string())
                     .collect::<Vec<_>>()

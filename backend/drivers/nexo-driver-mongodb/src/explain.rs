@@ -11,6 +11,7 @@ use crate::{
 use bson::{Bson, Document, doc};
 use mongodb::Client;
 use nexo_driver_sdk::document::{ExplainRequest, Explained, WRITING_STAGES};
+use nexo_driver_sdk::text;
 use serde_json::Value;
 
 pub async fn explain(
@@ -75,13 +76,14 @@ fn command(collection: &str, explained: Explained) -> Result<Document> {
             let mut stages = Vec::with_capacity(pipeline.len());
             for stage in pipeline {
                 let stage = document(Some(stage), "pipeline stage")?
-                    .ok_or_else(|| Error::Validation("A pipeline stage is a document".into()))?;
+                    .ok_or_else(|| Error::Validation(text!("A pipeline stage is a document")))?;
                 if let Some(writing) = stage
                     .keys()
                     .find(|key| WRITING_STAGES.contains(&key.as_str()))
                 {
-                    return Err(Error::Validation(format!(
-                        "A pipeline with {writing} is not explained: running it to measure it would write"
+                    return Err(Error::Validation(text!(
+                        "A pipeline with {writing} is not explained: running it to measure it would write",
+                        writing
                     )));
                 }
                 stages.push(Bson::Document(stage));
@@ -105,9 +107,9 @@ fn hint(value: Option<Value>) -> Result<Option<Bson>> {
         Some(Value::String(name)) if name.trim().is_empty() => Ok(None),
         Some(Value::String(name)) => Ok(Some(Bson::String(name))),
         Some(keys @ Value::Object(_)) => Ok(document(Some(keys), "hint")?.map(Bson::Document)),
-        Some(_) => Err(Error::Validation(
-            "The hint is an index name or its keys".into(),
-        )),
+        Some(_) => Err(Error::Validation(text!(
+            "The hint is an index name or its keys"
+        ))),
     }
 }
 

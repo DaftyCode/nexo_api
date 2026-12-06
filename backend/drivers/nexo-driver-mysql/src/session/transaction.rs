@@ -6,6 +6,7 @@ use mysql_async::{Conn, prelude::Queryable};
 use nexo_driver_sdk::{
     DriverError, Result,
     statements::{TransactionAction, TransactionState},
+    text,
 };
 
 const ISOLATIONS: [&str; 4] = [
@@ -33,8 +34,9 @@ pub(super) async fn run(
         TransactionAction::Begin => {
             if let Some(level) = isolation.map(|level| level.to_ascii_lowercase()) {
                 if !ISOLATIONS.contains(&level.as_str()) {
-                    return Err(DriverError::invalid(format!(
-                        "MySQL has no isolation level {level}"
+                    return Err(DriverError::invalid(text!(
+                        "MySQL has no isolation level {level}",
+                        level
                     )));
                 }
                 run_sql(conn, &format!("SET TRANSACTION ISOLATION LEVEL {level}")).await?;

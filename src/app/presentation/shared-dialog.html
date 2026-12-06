@@ -38,7 +38,7 @@
             <dd>{{ (link.encrypted ? 'Yes' : 'No') | transloco }}</dd>
           </dl>
           @if (link.error) {
-            <p class="global-alert" role="alert">{{ link.error | transloco }}</p>
+            <p class="global-alert" role="alert">{{ link.error | message: link.errorText }}</p>
           }
           @for (conflict of link.conflicts; track conflict.id) {
             <div class="row shared-conflict">

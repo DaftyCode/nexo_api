@@ -1,5 +1,6 @@
 //! The HTTP client of a transport (TLS, proxy and the guarded resolver), and streamed posts.
 use super::*;
+use nexo_domain::text;
 
 impl Transport {
     pub fn new(options: Options, jar: CookieJar) -> Result<Self> {
@@ -13,8 +14,10 @@ impl Transport {
                 loopback_ports: options.loopback_ports.clone(),
             }));
         if let Some(pem) = settings["caPem"].as_str().filter(|p| !p.trim().is_empty()) {
-            for certificate in reqwest::Certificate::from_pem_bundle(pem.as_bytes())
-                .map_err(|error| Error::Validation(format!("Invalid CA certificate: {error}")))?
+            for certificate in
+                reqwest::Certificate::from_pem_bundle(pem.as_bytes()).map_err(|error| {
+                    Error::Validation(text!("Invalid CA certificate: {error}", error))
+                })?
             {
                 builder = builder.add_root_certificate(certificate);
             }
@@ -25,7 +28,7 @@ impl Transport {
         ) {
             let identity = reqwest::Identity::from_pem(format!("{cert}\n{key}").as_bytes())
                 .map_err(|error| {
-                    Error::Validation(format!("Invalid client certificate: {error}"))
+                    Error::Validation(text!("Invalid client certificate: {error}", error))
                 })?;
             builder = builder.identity(identity);
         }
@@ -39,7 +42,7 @@ impl Transport {
         match dialer.http_proxy()? {
             Some((url, credentials)) => {
                 let mut configured = reqwest::Proxy::all(&url)
-                    .map_err(|error| Error::Validation(format!("Invalid proxy: {error}")))?;
+                    .map_err(|error| Error::Validation(text!("Invalid proxy: {error}", error)))?;
                 if let Some(credentials) = credentials {
                     configured =
                         configured.basic_auth(&credentials.username, &credentials.password);
@@ -49,9 +52,9 @@ impl Transport {
             None => builder = builder.no_proxy(),
         }
         Ok(Self {
-            client: builder
-                .build()
-                .map_err(|error| Error::Infrastructure(error.to_string()))?,
+            client: builder.build().map_err(|error| {
+                Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+            })?,
             options,
             jar,
             dialer,

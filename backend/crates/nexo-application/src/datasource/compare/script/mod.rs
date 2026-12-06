@@ -10,6 +10,7 @@ use crate::{datasource::redacted, payloads::DbCompareSchemaPayload, ports::DataS
 use nexo_domain::{
     Result,
     sql::{Dialect, compare::Status},
+    text,
 };
 use serde_json::{Value, json};
 
@@ -24,15 +25,15 @@ impl Application {
     ) -> Result<Value> {
         let target = self.compared_side(&payload.target.session)?;
         if target.session.read_only {
-            return Err(refused(format!(
-                "The connection {} is read-only: its structure cannot change",
-                target.session.name
+            return Err(refused(text!(
+                "The connection {name} is read-only: its structure cannot change",
+                name = target.session.name
             )));
         }
         if payload.source.session == payload.target.session
             && payload.source.path == payload.target.path
         {
-            return Err(refused("The source and the target are the same"));
+            return Err(refused(text!("The source and the target are the same")));
         }
         let comparison: Comparison = self.compared(sources, &payload).await?;
         let wanted = |entry: &&Entry| {
@@ -187,13 +188,17 @@ impl Application {
                 .flatten()
                 .filter_map(|s| s.as_str().map(String::from)),
         );
-        // The driver's warnings are texts of the catalogs, as the structure editor shows them.
+        // The driver's warnings are messages (`{text, template, params}`), as the structure
+        // editor shows them; a driver of protocol 1 sent their English text.
         warnings.extend(
             plan["warnings"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|s| s.as_str().map(|text| json!({"text": text}))),
+                .map(|warning| match warning.as_str() {
+                    Some(text) => json!({"text": text}),
+                    None => warning.clone(),
+                }),
         );
         Ok(())
     }

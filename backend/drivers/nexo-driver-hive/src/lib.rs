@@ -22,6 +22,7 @@ use nexo_driver_sdk::{
         ObjectParams, ServerInfo, TestReport, TreeNode,
     },
     statements::{CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page},
+    text,
 };
 use operations::Operation;
 use session::Session;
@@ -57,10 +58,10 @@ pub struct HiveDriver {
 }
 
 fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 fn closed_result() -> DriverError {
-    DriverError::invalid("The result was closed: run it again")
+    DriverError::invalid(text!("The result was closed: run it again"))
 }
 
 impl HiveDriver {
@@ -75,9 +76,9 @@ impl HiveDriver {
     fn keep(&self, connection: &HiveConnection, cursor: Cursor) -> Result<String> {
         let mut cursors = connection.cursors.lock().unwrap();
         if cursors.len() >= limits::CURSORS {
-            return Err(DriverError::invalid(
-                "Too many results are still open: close some",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many results are still open: close some"
+            )));
         }
         let id = format!("c{}", self.cursors.fetch_add(1, Ordering::Relaxed) + 1);
         cursors.insert(id.clone(), cursor);
@@ -112,7 +113,9 @@ impl Driver for HiveDriver {
 
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid("Too many Hive connections are open"));
+            return Err(DriverError::invalid(text!(
+                "Too many Hive connections are open"
+            )));
         }
         let session =
             limits::opening(params.connect_timeout_ms, Session::open(host, &params)).await?;
@@ -161,9 +164,9 @@ impl Driver for HiveDriver {
     async fn execute(&self, params: ExecuteParams) -> Result<ExecuteResult> {
         let connection = self.connection(&params.connection)?;
         if !params.params.is_empty() {
-            return Err(DriverError::invalid(
-                "HiveServer2 takes no parameters: write the values in the statement",
-            ));
+            return Err(DriverError::invalid(text!(
+                "HiveServer2 takes no parameters: write the values in the statement"
+            )));
         }
         let started = Instant::now();
         let sql = params.sql.trim().trim_end_matches(';').to_owned();

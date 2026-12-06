@@ -11,6 +11,7 @@ use nexo_driver_sdk::{
     DriverError, Result, Value,
     explain::{ExplainMode, ExplainParams, PlanRead, PlanReader, Steps, text_of},
     statements::ExecuteResult,
+    text,
 };
 
 pub struct SqlServerPlans;
@@ -75,9 +76,9 @@ impl PlanReader for SqlServerPlans {
             .map(|(columns, rows)| text_of(columns, rows, None))
             .collect();
         if plans.is_empty() && answer.cursor.is_some() {
-            return Err(DriverError::invalid(
-                "SQL Server sends the measured plan after every row, and the query returns too many: limit it with TOP or explain it estimated",
-            ));
+            return Err(DriverError::invalid(text!(
+                "SQL Server sends the measured plan after every row, and the query returns too many: limit it with TOP or explain it estimated"
+            )));
         }
         read(&plans.join("\n"))
     }
@@ -85,7 +86,7 @@ impl PlanReader for SqlServerPlans {
 
 /// The plan of one or more XML showplans, one per line.
 pub fn read(original: &str) -> Result<PlanRead> {
-    let unreadable = || DriverError::internal("SQL Server answered a plan Nexo cannot read");
+    let unreadable = || DriverError::internal(text!("SQL Server answered a plan Nexo cannot read"));
     let mut nodes = Vec::new();
     let mut total_ms = None;
     for document in original.lines().filter(|line| !line.trim().is_empty()) {

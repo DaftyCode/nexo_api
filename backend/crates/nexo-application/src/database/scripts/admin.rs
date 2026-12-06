@@ -2,6 +2,7 @@
 //! indexes, creating an index and dropping a collection or a database, the last two only with
 //! the name repeated, as in the interface.
 use super::*;
+use nexo_domain::text;
 
 impl Application {
     pub(super) async fn script_admin(
@@ -60,8 +61,9 @@ impl Application {
                             .await?;
                         Ok(json!(true))
                     }
-                    other => Err(Error::Validation(format!(
-                        "nx.mongo collections have no method {other}"
+                    other => Err(Error::Validation(text!(
+                        "nx.mongo collections have no method {other}",
+                        other
                     ))),
                 }
             }

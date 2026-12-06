@@ -6,6 +6,7 @@ use super::{
 use crate::{
     Driver, DriverError, Result, Value,
     statements::{CursorParams, ExecuteParams},
+    text,
 };
 
 /// The rows of a query of the catalog, at most [`MAX_ROWS`]; its cursor is closed.
@@ -156,9 +157,9 @@ pub async fn kill<D: Driver + ?Sized>(
     let target = params.session.trim();
     let own = rows(driver, &asking, catalog.own(), Vec::new()).await?;
     if own.first().and_then(|row| text(row, 0)).as_deref() == Some(target) {
-        return Err(DriverError::invalid(
-            "This is Nexo's own session: it cannot be cancelled or ended from here",
-        ));
+        return Err(DriverError::invalid(text!(
+            "This is Nexo's own session: it cannot be cancelled or ended from here"
+        )));
     }
     let statement = catalog.kill(target, params.mode)?;
     let answer = rows(driver, &asking, statement.sql, statement.params).await?;

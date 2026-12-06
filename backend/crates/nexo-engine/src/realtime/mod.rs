@@ -19,7 +19,7 @@ use events::{Events, Log};
 use futures_util::{SinkExt, StreamExt};
 use kafka::{KafkaCommand, kafka_command, kafka_session};
 use mqtt_client::qos;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use rumqttc::{
     ConnectReturnCode, Packet, PubAck, PubComp, PubRec, PubRel, Publish, QoS, Subscribe,
     SubscribeReasonCode, Unsubscribe, mqttbytes::v4::Connect,
@@ -52,8 +52,8 @@ const MAX_MESSAGE: usize = 8 * 1024 * 1024;
 /// How long a GraphQL server has to acknowledge `connection_init`, as `graphql-ws` waits.
 const ACK_TIMEOUT: Duration = Duration::from_secs(10);
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 enum Command {
@@ -111,9 +111,9 @@ impl Realtime {
             .filter(|s| s.events.open())
             .count();
         if open >= MAX_OPEN_SESSIONS {
-            return Err(invalid(
-                "Connection limit reached; close a connection first",
-            ));
+            return Err(invalid(text!(
+                "Connection limit reached; close a connection first"
+            )));
         }
         let protocol = payload["protocol"].as_str().unwrap_or("");
         if protocol == "kafka" {
@@ -128,9 +128,9 @@ impl Realtime {
             // GraphQL endpoints are often written with http(s): they are reached over ws(s).
             "graphql-subscription" => &["ws", "wss", "http", "https"],
             _ => {
-                return Err(invalid(
-                    "Select WebSocket, Socket.IO, MQTT, Kafka or GraphQL subscription",
-                ));
+                return Err(invalid(text!(
+                    "Select WebSocket, Socket.IO, MQTT, Kafka or GraphQL subscription"
+                )));
             }
         };
         if protocol == "graphql-subscription" {
@@ -142,16 +142,16 @@ impl Realtime {
             crate::graphql_ws::Operation::from_payload(payload)?;
         }
         let text = payload["url"].as_str().unwrap_or("");
-        let url = Url::parse(text).map_err(|_| invalid("A complete URL is required"))?;
+        let url = Url::parse(text).map_err(|_| invalid(text!("A complete URL is required")))?;
         if !allowed.contains(&url.scheme()) {
-            return Err(invalid(format!(
-                "Unsupported URL protocol {}:",
-                url.scheme()
+            return Err(invalid(text!(
+                "Unsupported URL protocol {scheme}:",
+                scheme = url.scheme()
             )));
         }
         let host = url
             .host_str()
-            .ok_or_else(|| invalid("A complete URL is required"))?
+            .ok_or_else(|| invalid(text!("A complete URL is required")))?
             .to_string();
         let port = url.port_or_known_default().unwrap_or(match url.scheme() {
             "mqtts" => 8883,

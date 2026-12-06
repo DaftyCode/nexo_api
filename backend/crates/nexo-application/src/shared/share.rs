@@ -117,9 +117,9 @@ impl Application {
             return Err(Error::NotFound);
         }
         if self.link_of(workspace, id.as_str()).await.is_ok() {
-            return Err(Error::Validation(
-                "This collection is already shared".into(),
-            ));
+            return Err(Error::Validation(nexo_domain::text!(
+                "This collection is already shared"
+            )));
         }
         let mut where_to = location(payload)?;
         let given = given_auth(payload);
@@ -132,7 +132,9 @@ impl Application {
             .await?["found"]
             == true
         {
-            return Err(Error::Validation("A shared collection is already there: bring it in with Import → From a shared location".into()));
+            return Err(Error::Validation(nexo_domain::text!(
+                "A shared collection is already there: bring it in with Import → From a shared location"
+            )));
         }
         if shared::ensure_ids(&mut collection.value, || uuid::Uuid::new_v4().to_string()) {
             collection = self.workspaces.save(collection).await?;
@@ -192,9 +194,9 @@ impl Application {
             .iter()
             .any(|link| place(&link.value["location"]) == wanted)
         {
-            return Err(Error::Validation(
-                "This shared collection is already in this workspace".into(),
-            ));
+            return Err(Error::Validation(nexo_domain::text!(
+                "This shared collection is already in this workspace"
+            )));
         }
         let key = Some(text(payload, "key")).filter(|key| !key.is_empty());
         if let Some(key) = &key {
@@ -208,9 +210,9 @@ impl Application {
             )
             .await?;
         if read["found"] != true {
-            return Err(Error::Validation(
-                "There is no shared collection at that path".into(),
-            ));
+            return Err(Error::Validation(nexo_domain::text!(
+                "There is no shared collection at that path"
+            )));
         }
         if read["locked"] == true {
             return Err(locked());

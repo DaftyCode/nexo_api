@@ -16,7 +16,7 @@ mod tests;
 mod uri;
 
 use crate::{Application, operations::Operation};
-use nexo_domain::Error;
+use nexo_domain::{Error, text};
 use serde_json::{Value, json};
 
 #[cfg(test)]
@@ -37,12 +37,27 @@ impl Reader<'_> {
     /// Why the connection `name` of an `engine` cannot be read.
     pub(crate) fn refused(self, engine: &str, name: &str) -> Error {
         Error::Validation(match self {
-            Reader::Agent => format!("No {engine} connection named {name} is exposed to MCP"),
-            Reader::Assistant(_) => format!(
-                "{name} is neither the {engine} connection open beside the assistant nor one exposed to MCP"
+            Reader::Agent => text!(
+                "No {engine} connection named {name} is exposed to MCP",
+                engine,
+                name
+            ),
+            Reader::Assistant(_) => text!(
+                "{name} is neither the {engine} connection open beside the assistant nor one exposed to MCP",
+                name,
+                engine
             ),
         })
     }
+}
+
+/// The text an MCP tool needs in `arguments[key]`, or why it is refused.
+pub(crate) fn argument(arguments: &Value, key: &str) -> nexo_domain::Result<String> {
+    arguments[key]
+        .as_str()
+        .filter(|value| !value.trim().is_empty())
+        .map(String::from)
+        .ok_or_else(|| Error::Validation(text!("arguments.{key} is required", key)))
 }
 
 /// The MongoDB tools, which the AI assistant offers too.
@@ -200,14 +215,15 @@ impl Application {
                         if arguments["request"]["url"].is_string() {
                             self.mcp_send(arguments).await
                         } else {
-                            Err(Error::Validation(
-                                "arguments.request.url is required".into(),
-                            ))
+                            Err(Error::Validation(text!(
+                                "arguments.request.url is required"
+                            )))
                         }
                     }
                     "list_workspaces" => self.workspaces().await.and_then(|workspaces| {
-                        serde_json::to_value(workspaces)
-                            .map_err(|error| Error::Infrastructure(error.to_string()))
+                        serde_json::to_value(workspaces).map_err(|error| {
+                            Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+                        })
                     }),
                     name => match self
                         .mongo_tool(name, &params["arguments"], Reader::Agent)

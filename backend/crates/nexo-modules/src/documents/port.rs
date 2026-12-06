@@ -8,7 +8,7 @@ use nexo_application::ports::{
     IndexChange, IndexDetail, ProfileEntry, ProfileStatus, WatchEvents, WatchRequest, WatchSummary,
     WriteResult, WriteTarget,
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use nexo_driver_sdk::document::{self as wire, methods};
 use serde_json::{Value, json};
 
@@ -51,7 +51,9 @@ impl Documents {
 
 /// What the driver answers for a cursor it no longer has.
 fn closed_cursor() -> Error {
-    Error::Validation("These results are no longer open: run the query again".into())
+    Error::Validation(text!(
+        "These results are no longer open: run the query again"
+    ))
 }
 
 #[async_trait]
@@ -246,7 +248,7 @@ impl DocumentDatabase for Documents {
         let session = self
             .holder(id)
             .await
-            .ok_or_else(|| Error::Validation("Connection not found".into()))?;
+            .ok_or_else(|| Error::Validation(text!("Connection not found")))?;
         let request = wire::EventsRequest {
             id: id.to_owned(),
             after,
@@ -258,7 +260,7 @@ impl DocumentDatabase for Documents {
         let session = self
             .holder(id)
             .await
-            .ok_or_else(|| Error::Validation("Connection not found".into()))?;
+            .ok_or_else(|| Error::Validation(text!("Connection not found")))?;
         let closed = self
             .call(&session, methods::WATCH_CLOSE, json!({"id": id}))
             .await;

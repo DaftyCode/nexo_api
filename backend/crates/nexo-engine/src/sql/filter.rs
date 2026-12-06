@@ -2,6 +2,7 @@
 //! `IS NULL` and `BETWEEN`; two columns compared become an `$expr`.
 use super::names::{is_literal, like, literal, unsupported};
 use nexo_domain::Result;
+use nexo_domain::text;
 use serde_json::{Map, Value, json};
 use sqlparser::ast::{BinaryOperator, Expr, InTarget, UnaryOperator};
 
@@ -78,14 +79,14 @@ pub(super) fn condition(expr: &Expr, field: Field) -> Result<Value> {
         )),
         Expr::BinaryOp { left, op, right } => {
             let operator =
-                comparison(op).ok_or_else(|| unsupported(format!("the operator {op}")))?;
+                comparison(op).ok_or_else(|| unsupported(text!("the operator {op}", op)))?;
             match (is_literal(left), is_literal(right)) {
                 (false, true) => compare(field(left)?, operator, literal(right)?),
                 (true, false) => compare(field(right)?, flipped(operator), literal(left)?),
                 (false, false) => Ok(json!({ "$expr": {
                     operator: [format!("${}", field(left)?), format!("${}", field(right)?)]
                 }})),
-                (true, true) => Err(unsupported(format!("{expr} compares two values"))),
+                (true, true) => Err(unsupported(text!("{expr} compares two values", expr))),
             }
         }
         Expr::UnaryOp {
@@ -135,7 +136,10 @@ pub(super) fn condition(expr: &Expr, field: Field) -> Result<Value> {
             escape_char: None,
         } => {
             let Value::String(text) = literal(pattern)? else {
-                return Err(unsupported(format!("{pattern} is not a LIKE pattern")));
+                return Err(unsupported(text!(
+                    "{pattern} is not a LIKE pattern",
+                    pattern
+                )));
             };
             let mut regex = json!({ "$regex": like(&text) });
             if matches!(expr, Expr::ILike { .. }) {
@@ -151,7 +155,7 @@ pub(super) fn condition(expr: &Expr, field: Field) -> Result<Value> {
             ))
         }
         Expr::Identifier(_) | Expr::CompoundIdentifier(_) => Ok(single(field(expr)?, json!(true))),
-        other => Err(unsupported(format!("the condition {other}"))),
+        other => Err(unsupported(text!("the condition {other}", other))),
     }
 }
 

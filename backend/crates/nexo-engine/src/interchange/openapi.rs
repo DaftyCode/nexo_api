@@ -1,5 +1,6 @@
 //! Importing OpenAPI 3 and Swagger 2 definitions as collections.
 use super::*;
+use nexo_domain::text;
 
 pub(super) struct OpenApi<'a> {
     pub(super) spec: &'a Value,
@@ -10,9 +11,9 @@ impl OpenApi<'_> {
         let mut current = value.clone();
         while let Some(reference) = current.get("$ref").and_then(Value::as_str) {
             let Some(pointer) = reference.strip_prefix("#/") else {
-                return Err(invalid(
-                    "External references must be bundled into the specification before import",
-                ));
+                return Err(invalid(text!(
+                    "External references must be bundled into the specification before import"
+                )));
             };
             if !seen.insert(reference.to_string()) {
                 return Ok(json!({}));
@@ -22,7 +23,7 @@ impl OpenApi<'_> {
                 target = &target[key.replace("~1", "/").replace("~0", "~")];
             }
             if target.is_null() {
-                return Err(invalid("Unresolved specification reference"));
+                return Err(invalid(text!("Unresolved specification reference")));
             }
             current = target.clone();
         }

@@ -3,7 +3,7 @@
 //! host refuses as well anything inside Nexo's own data folder.
 //!
 //! A name is only a name: `file:` URIs are not read, so no setting comes in through it.
-use nexo_driver_sdk::{DriverError, Result};
+use nexo_driver_sdk::{DriverError, Result, text};
 use rusqlite::OpenFlags;
 use std::path::{Component, Path, PathBuf, Prefix};
 
@@ -29,38 +29,42 @@ pub(crate) fn target(database: Option<&str>, create: bool, read_only: bool) -> R
     let text = database
         .map(str::trim)
         .filter(|text| !text.is_empty())
-        .ok_or_else(|| DriverError::invalid("Choose the database file of the connection"))?;
+        .ok_or_else(|| DriverError::invalid(text!("Choose the database file of the connection")))?;
     let path = PathBuf::from(text);
     if !local(&path) {
-        return Err(DriverError::invalid(
+        return Err(DriverError::invalid(text!(
             "The database file must be a full path on this computer, such as \
-             C:\\data\\shop.db or /home/ana/shop.db",
-        ));
+             C:\\data\\shop.db or /home/ana/shop.db"
+        )));
     }
     match std::fs::metadata(&path) {
         Ok(found) if found.is_file() => {}
         Ok(_) => {
-            return Err(DriverError::invalid(format!(
-                "{} is not a file",
-                path.display()
+            return Err(DriverError::invalid(text!(
+                "{path} is not a file",
+                path = path.display()
             )));
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             if read_only || !create {
-                return Err(DriverError::invalid(format!(
-                    "{} does not exist. To make a new database, set create to true",
-                    path.display()
+                return Err(DriverError::invalid(text!(
+                    "{path} does not exist. To make a new database, set create to true",
+                    path = path.display()
                 )));
             }
             if !path.parent().is_some_and(Path::is_dir) {
-                return Err(DriverError::invalid(format!(
-                    "The folder of {} does not exist",
-                    path.display()
+                return Err(DriverError::invalid(text!(
+                    "The folder of {path} does not exist",
+                    path = path.display()
                 )));
             }
         }
         Err(error) => {
-            return Err(DriverError::invalid(format!("{}: {error}", path.display())));
+            return Err(DriverError::invalid(text!(
+                "{path}: {error}",
+                path = path.display(),
+                error
+            )));
         }
     }
     // One thread owns each connection: SQLite needs no mutex of its own.

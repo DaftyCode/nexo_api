@@ -6,6 +6,7 @@ use nexo_domain::{
     Error, Result,
     ai::{Message, Provider, Role},
 };
+use nexo_domain::{Text, text};
 use serde_json::{Value, json};
 
 /// The version of Anthropic's API.
@@ -159,7 +160,7 @@ pub fn request(
         body["tools"] = offered;
     }
     if settings.model.trim().is_empty() {
-        return Err(Error::Validation("Choose the model to ask".into()));
+        return Err(Error::Validation(text!("Choose the model to ask")));
     }
     Ok(Call {
         url,
@@ -181,7 +182,7 @@ fn encode(text: &str) -> String {
 }
 
 /// What a refused call means to the person, from its status and the provider's message.
-pub fn failure(status: u16, body: &str, retry_after: Option<&str>) -> String {
+pub fn failure(status: u16, body: &str, retry_after: Option<&str>) -> Text {
     let said = match serde_json::from_str::<Value>(body) {
         Ok(value) => value["error"]["message"]
             .as_str()
@@ -194,20 +195,20 @@ pub fn failure(status: u16, body: &str, retry_after: Option<&str>) -> String {
         Err(_) => body.trim().chars().take(300).collect::<String>(),
     };
     let reason = match status {
-        401 | 403 => "The provider refused the API key: check it in Settings".to_owned(),
-        404 => "The provider does not know this model or address".to_owned(),
+        401 | 403 => text!("The provider refused the API key: check it in Settings"),
+        404 => text!("The provider does not know this model or address"),
         429 => match retry_after {
-            Some(seconds) => format!("Too many requests: try again in {seconds} s"),
-            None => "Too many requests: try again in a moment".to_owned(),
+            Some(seconds) => text!("Too many requests: try again in {seconds} s", seconds),
+            None => text!("Too many requests: try again in a moment"),
         },
-        529 => "The provider is overloaded: try again in a moment".to_owned(),
-        500..=599 => "The provider failed: try again in a moment".to_owned(),
-        _ => format!("The provider answered HTTP {status}"),
+        529 => text!("The provider is overloaded: try again in a moment"),
+        500..=599 => text!("The provider failed: try again in a moment"),
+        _ => text!("The provider answered HTTP {status}", status),
     };
     if said.is_empty() {
         reason
     } else {
-        format!("{reason} ({said})")
+        text!("{reason} ({said})", reason, said)
     }
 }
 

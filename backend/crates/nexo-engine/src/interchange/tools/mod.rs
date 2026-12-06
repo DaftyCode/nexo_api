@@ -14,7 +14,7 @@ mod report;
 mod thunder;
 mod vars;
 
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use report::{Report, Row};
 use serde_json::{Value, json};
 
@@ -76,7 +76,7 @@ fn finish(source: &str, documents: Vec<Document>, report: Report) -> Result<Valu
     let mut documents = documents.into_iter();
     let first = documents
         .next()
-        .ok_or_else(|| Error::Validation("There is nothing to import in this file".into()))?;
+        .ok_or_else(|| Error::Validation(text!("There is nothing to import in this file")))?;
     let more: Vec<Value> = documents
         .map(|document| json!({"kind": document.kind, "name": document.name, "value": document.value}))
         .collect();

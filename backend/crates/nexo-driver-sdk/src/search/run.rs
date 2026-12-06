@@ -1,6 +1,6 @@
 //! A search with a driver's own `execute`: see [`super`].
 use super::{SearchCatalog, SearchMode, SearchParams, SearchResult, data, metadata};
-use crate::{Driver, DriverError, Result};
+use crate::{Driver, DriverError, Result, text};
 
 /// Searches a connection: its objects, or the data of the tables asked for, table by table.
 /// A cancelled table stops the search with what it found so far said as an error.
@@ -10,7 +10,7 @@ pub async fn run<D: Driver + ?Sized>(
     catalog: &dyn SearchCatalog,
 ) -> Result<SearchResult> {
     if params.text.trim().is_empty() {
-        return Err(DriverError::invalid("Say what to look for"));
+        return Err(DriverError::invalid(text!("Say what to look for")));
     }
     match params.mode {
         SearchMode::Metadata => metadata::objects(driver, &params, catalog).await,

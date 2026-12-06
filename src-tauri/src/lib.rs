@@ -1,3 +1,4 @@
+use nexo_domain::{Text, text};
 use nexo_server::{
     Config, Mode, Running,
     log_file::{LOG_LIMIT, RotatingLog},
@@ -17,20 +18,31 @@ struct DesktopInfo {
     base_url: String,
     token: String,
 }
+/// What a command answers when it fails: the message (`{text, template, params}`) the
+/// interface says in the person's language.
+pub(crate) type Failure = serde_json::Value;
+pub(crate) fn failure(text: Text) -> Failure {
+    text.json()
+}
+/// A failure of the system or a library, said as it came.
+pub(crate) fn io(error: impl std::fmt::Display) -> Failure {
+    failure(Text::verbatim(error.to_string()))
+}
+
 /// Backend status shared with the interface through `desktop_info`.
 struct Backend {
-    info: Result<DesktopInfo, String>,
+    info: Result<DesktopInfo, Failure>,
     running: Mutex<Option<Running>>,
 }
 /// Opens the system print dialog for the page, where "Save as PDF" is one of the printers.
 /// `window.print()` does nothing in some system webviews (WKWebView on macOS).
 #[tauri::command]
-fn print_page(webview: tauri::Webview) -> Result<(), String> {
-    webview.print().map_err(|error| error.to_string())
+fn print_page(webview: tauri::Webview) -> Result<(), Failure> {
+    webview.print().map_err(io)
 }
 
 #[tauri::command]
-fn desktop_info(state: tauri::State<'_, Backend>) -> Result<DesktopInfo, String> {
+fn desktop_info(state: tauri::State<'_, Backend>) -> Result<DesktopInfo, Failure> {
     state.info.clone()
 }
 
@@ -53,7 +65,7 @@ fn start_logging(app: &tauri::App) {
         .try_init();
 }
 
-fn start_backend(app: &tauri::App) -> Result<(DesktopInfo, Running), String> {
+fn start_backend(app: &tauri::App) -> Result<(DesktopInfo, Running), Failure> {
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let token = random_token();
     let mut origins = vec![
@@ -72,8 +84,13 @@ fn start_backend(app: &tauri::App) -> Result<(DesktopInfo, Running), String> {
         web_root: None,
         master_key: None,
     };
-    let running = tauri::async_runtime::block_on(serve(config, "127.0.0.1:0"))
-        .map_err(|error| format!("Nexo could not start its local service: {error}"))?;
+    let running =
+        tauri::async_runtime::block_on(serve(config, "127.0.0.1:0")).map_err(|error| {
+            failure(text!(
+                "Nexo could not start its local service: {error}",
+                error
+            ))
+        })?;
     Ok((
         DesktopInfo {
             base_url: format!("http://127.0.0.1:{}", running.port),
@@ -96,8 +113,9 @@ pub fn run() {
                     running: Mutex::new(Some(running)),
                 },
                 Err(error) => {
-                    eprintln!("{error}");
-                    tracing::error!(%error, "Nexo API could not start its local service");
+                    let said = error["text"].as_str().unwrap_or_default().to_owned();
+                    eprintln!("{said}");
+                    tracing::error!(error = %said, "Nexo API could not start its local service");
                     Backend {
                         info: Err(error),
                         running: Mutex::new(None),

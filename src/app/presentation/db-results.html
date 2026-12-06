@@ -227,7 +227,11 @@
       @for (message of results().messages(); track message.id) {
         <li [class]="'db-message db-message-' + message.kind">
           <time>{{ message.at | date: 'mediumTime' }}</time>
-          <span class="grow">{{ message.text | transloco: message.params }}</span>
+          <span class="grow">{{
+            message.said
+              ? (message.text | message: message.said)
+              : (message.text | transloco: message.params)
+          }}</span>
           @if (message.offset !== undefined) {
             <button type="button" class="button small subtle" (click)="goTo.emit(message.offset)">
               {{ 'db.goToLine' | transloco: { v0: message.line, v1: message.column } }}

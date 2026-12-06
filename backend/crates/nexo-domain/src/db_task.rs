@@ -2,7 +2,7 @@
 //! connections, a copy of a query into a table of another connection, a comparison of two
 //! schemas or tables, a backup with the local client, or other tasks in order), what it
 //! authorizes when nobody is there to confirm, and when it runs on its own.
-use crate::{Error, Result, monitor::Schedule};
+use crate::{Error, Result, Text, monitor::Schedule, text};
 use serde_json::Value;
 
 pub const TASK_TYPES: [&str; 9] = [
@@ -27,8 +27,8 @@ pub const AUTHORIZATIONS: [&str; 3] = ["writes", "everyRow", "drop"];
 /// Scripts, connections and tasks a task names at most.
 pub const MAX_ITEMS: usize = 50;
 
-fn invalid(message: &str) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 fn text<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
     value
@@ -38,11 +38,11 @@ fn text<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
         .filter(|t| !t.is_empty())
 }
 /// A list of ids, from one to `MAX_ITEMS`.
-fn ids(value: &Value, field: &str, what: &str) -> Result<usize> {
+fn ids(value: &Value, field: &str, what: Text) -> Result<usize> {
     let list = value
         .get(field)
         .and_then(Value::as_array)
-        .ok_or_else(|| invalid(what))?;
+        .ok_or_else(|| invalid(what.clone()))?;
     if list.is_empty()
         || list.len() > MAX_ITEMS
         || list
@@ -57,11 +57,11 @@ fn ids(value: &Value, field: &str, what: &str) -> Result<usize> {
 fn side(value: &Value, field: &str) -> Result<()> {
     let side = value
         .get(field)
-        .ok_or_else(|| invalid("A comparison names its two sides"))?;
+        .ok_or_else(|| invalid(text!("A comparison names its two sides")))?;
     if text(side, "connection").is_none() || !side.get("path").is_some_and(Value::is_array) {
-        return Err(invalid(
-            "Each side of a comparison names its connection and its object",
-        ));
+        return Err(invalid(text!(
+            "Each side of a comparison names its connection and its object"
+        )));
     }
     Ok(())
 }
@@ -70,61 +70,65 @@ fn side(value: &Value, field: &str) -> Result<()> {
 pub fn validate(value: &Value) -> Result<()> {
     let kind = text(value, "type").unwrap_or_default();
     if !TASK_TYPES.contains(&kind) {
-        return Err(invalid(
-            "A task runs scripts, a copy, a comparison, a backup, a transfer or other tasks",
-        ));
+        return Err(invalid(text!(
+            "A task runs scripts, a copy, a comparison, a backup, a transfer or other tasks"
+        )));
     }
     if let Some(on_error) = text(value, "onError")
         && !["stop", "continue"].contains(&on_error)
     {
-        return Err(invalid("After a failure a task stops or goes on"));
+        return Err(invalid(text!("After a failure a task stops or goes on")));
     }
     match kind {
         "script" => {
-            ids(value, "scripts", "Choose the scripts the task runs")?;
+            ids(value, "scripts", text!("Choose the scripts the task runs"))?;
             ids(
                 value,
                 "connections",
-                "Choose the connections the scripts run on",
+                text!("Choose the connections the scripts run on"),
             )?;
         }
         "copy" => {
             if text(value, "source").is_none() || text(value, "target").is_none() {
-                return Err(invalid(
-                    "A copy names the connection it reads and the one it writes",
-                ));
+                return Err(invalid(text!(
+                    "A copy names the connection it reads and the one it writes"
+                )));
             }
             if text(value, "sql").is_none() || text(value, "table").is_none() {
-                return Err(invalid(
-                    "A copy names the query it reads and the table it writes",
-                ));
+                return Err(invalid(text!(
+                    "A copy names the query it reads and the table it writes"
+                )));
             }
         }
         "compare" => {
             if !["schema", "data"].contains(&text(value, "mode").unwrap_or_default()) {
-                return Err(invalid("A comparison compares structure or data"));
+                return Err(invalid(text!("A comparison compares structure or data")));
             }
             side(value, "source")?;
             side(value, "target")?;
         }
         "backup" => {
             if text(value, "connection").is_none() || text(value, "file").is_none() {
-                return Err(invalid(
-                    "A backup names its connection and the file it writes",
-                ));
+                return Err(invalid(text!(
+                    "A backup names its connection and the file it writes"
+                )));
             }
         }
         "export" | "import" => {
             if text(value, "connection").is_none() || text(value, "file").is_none() {
-                return Err(invalid("A transfer names its connection and its file"));
+                return Err(invalid(text!(
+                    "A transfer names its connection and its file"
+                )));
             }
             if !FILE_FORMATS.contains(&text(value, "format").unwrap_or_default()) {
-                return Err(invalid("A file of a task is CSV, JSON or JSON Lines"));
+                return Err(invalid(text!(
+                    "A file of a task is CSV, JSON or JSON Lines"
+                )));
             }
             let (field, what) = if kind == "export" {
-                ("sql", "An export names the query it writes")
+                ("sql", text!("An export names the query it writes"))
             } else {
-                ("table", "An import names the table it writes")
+                ("table", text!("An import names the table it writes"))
             };
             if text(value, field).is_none() {
                 return Err(invalid(what));
@@ -132,29 +136,35 @@ pub fn validate(value: &Value) -> Result<()> {
         }
         "mongo-transfer" => {
             if text(value, "transfer").is_none() {
-                return Err(invalid("Choose the saved MongoDB transfer the task runs"));
+                return Err(invalid(text!(
+                    "Choose the saved MongoDB transfer the task runs"
+                )));
             }
         }
         "mongo-compare" => {
             if text(value, "comparison").is_none() {
-                return Err(invalid("Choose the saved MongoDB comparison the task runs"));
+                return Err(invalid(text!(
+                    "Choose the saved MongoDB comparison the task runs"
+                )));
             }
         }
         _ => {
-            ids(value, "tasks", "Choose the tasks it runs, in order")?;
+            ids(value, "tasks", text!("Choose the tasks it runs, in order"))?;
         }
     }
     if let Some(authorize) = value.get("authorize").filter(|v| !v.is_null()) {
         let Some(map) = authorize.as_object() else {
-            return Err(invalid("What a task authorizes is a list of yes or no"));
+            return Err(invalid(text!(
+                "What a task authorizes is a list of yes or no"
+            )));
         };
         if map
             .iter()
             .any(|(key, flag)| !AUTHORIZATIONS.contains(&key.as_str()) || !flag.is_boolean())
         {
-            return Err(invalid(
-                "A task authorizes changes, statements on every row and DROP",
-            ));
+            return Err(invalid(text!(
+                "A task authorizes changes, statements on every row and DROP"
+            )));
         }
     }
     if let Some(schedule) = value.get("schedule").filter(|v| !v.is_null()) {

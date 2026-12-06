@@ -13,6 +13,7 @@ import { NATIVE_FILES } from '../composition/providers';
 import { SharedPlace, sharedFileName, sharedPath } from '../domain/shared';
 import { SharedState } from './shared-state';
 import { WorkspaceState, success } from './workspace-state';
+import { MessagePipe } from './message-pipe';
 
 /** What the dialog's fields hold. */
 interface SharedForm {
@@ -47,7 +48,7 @@ const empty = (): SharedForm => ({
  * mode says how sharing works.
  */
 @Component({
-  imports: [TranslocoPipe, FormField],
+  imports: [MessagePipe, TranslocoPipe, FormField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-shared-dialog',
   templateUrl: './shared-dialog.html',

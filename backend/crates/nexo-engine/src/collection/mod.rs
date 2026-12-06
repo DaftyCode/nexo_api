@@ -4,7 +4,7 @@ mod item;
 mod url;
 
 pub use item::request_item;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value, json};
 pub use url::{encode_component, encode_query_part, fill_path_variables, request_url};
 
@@ -29,7 +29,10 @@ pub fn http_method(value: &str) -> Result<String> {
     if valid {
         Ok(method)
     } else {
-        Err(Error::Validation(format!("Invalid HTTP method: {value}")))
+        Err(Error::Validation(text!(
+            "Invalid HTTP method: {value}",
+            value
+        )))
     }
 }
 

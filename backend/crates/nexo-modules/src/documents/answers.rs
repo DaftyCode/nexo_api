@@ -16,6 +16,9 @@ pub(super) fn report(r: wire::ConnectionReport) -> app::ConnectionReport {
                 role: host.role,
                 allowed: host.allowed,
                 reason: host.reason,
+                reason_text: host
+                    .reason_text
+                    .and_then(|text| serde_json::to_value(text).ok()),
             })
             .collect(),
         ping_ms: r.ping_ms,

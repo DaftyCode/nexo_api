@@ -1,6 +1,7 @@
 //! Finding vault references and encoding their values.
 use crate::testing::*;
-use crate::vault::{replace_vault, vault_references};
+use crate::vault::{redact_error, replace_vault, vault_references};
+use nexo_domain::{Error, Text, text};
 
 #[test]
 fn vault_references_skip_script_fields() {
@@ -28,4 +29,32 @@ fn vault_values_are_encoded_inside_uris() {
         replace_vault("{{vault:u}} {{x", &values, false),
         "ana@corp:1/x {{x"
     );
+}
+
+#[test]
+fn secrets_leave_the_text_and_the_values_of_an_error() {
+    let values = vec![("token".to_string(), "s3cret-value".to_string())];
+    let url = "https://api.test/?key=s3cret-value";
+    let inner = text!("Cannot reach {url}", url);
+    let error = Error::Validation(text!("The request failed: {inner}", inner));
+    let hidden = redact_error(error, &values);
+    let Error::Validation(message) = &hidden else {
+        panic!("{hidden}");
+    };
+    assert!(!message.as_str().contains("s3cret"));
+    assert!(!message.json().to_string().contains("s3cret"));
+    assert_eq!(message.template(), Some("The request failed: {inner}"));
+    let database = Error::Database {
+        code: "auth".into(),
+        message: Text::verbatim("password s3cret-value refused"),
+        detail: Some(json!({"sql": "s3cret-value"})),
+    };
+    let Error::Database {
+        message, detail, ..
+    } = redact_error(database, &values)
+    else {
+        panic!("not a database error");
+    };
+    assert_eq!(message, "password [redacted] refused");
+    assert_eq!(detail.unwrap()["sql"], "[redacted]");
 }

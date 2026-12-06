@@ -2,7 +2,7 @@
 //! a folder (every CSV, TSV, JSON, Parquet and Excel file in it) or files separated by `;`.
 //! Each file becomes a table named after it (`ventas.csv` → `ventas`). The settings of the
 //! readers come from a closed list.
-use nexo_driver_sdk::{DriverError, Result};
+use nexo_driver_sdk::{DriverError, Result, text};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -89,9 +89,9 @@ fn table_name(path: &Path, taken: &[DataFile]) -> String {
 
 fn file(path: PathBuf, files: &[DataFile]) -> Result<DataFile> {
     let format = format_of(&path).ok_or_else(|| {
-        DriverError::invalid(format!(
-            "{} is not a CSV, JSON, Parquet or Excel file",
-            path.display()
+        DriverError::invalid(text!(
+            "{path} is not a CSV, JSON, Parquet or Excel file",
+            path = path.display()
         ))
     })?;
     let table = table_name(&path, files);
@@ -108,7 +108,9 @@ pub fn target(database: Option<&str>) -> Result<Target> {
         .map(str::trim)
         .filter(|text| !text.is_empty())
         .ok_or_else(|| {
-            DriverError::invalid("Write the folder, the files or the DuckDB database to open")
+            DriverError::invalid(text!(
+                "Write the folder, the files or the DuckDB database to open"
+            ))
         })?;
     let paths: Vec<PathBuf> = text
         .split(';')
@@ -122,16 +124,22 @@ pub fn target(database: Option<&str>) -> Result<Target> {
             .map(|e| e.to_string_lossy().to_ascii_lowercase());
         if matches!(extension.as_deref(), Some("duckdb" | "ddb")) {
             if !single.is_file() {
-                return Err(DriverError::invalid(format!(
-                    "{} does not exist",
-                    single.display()
+                return Err(DriverError::invalid(text!(
+                    "{single} does not exist",
+                    single = single.display()
                 )));
             }
             return Ok(Target::Database(single.clone()));
         }
         if single.is_dir() {
             let mut found: Vec<PathBuf> = std::fs::read_dir(single)
-                .map_err(|error| DriverError::invalid(format!("{}: {error}", single.display())))?
+                .map_err(|error| {
+                    DriverError::invalid(text!(
+                        "{single}: {error}",
+                        single = single.display(),
+                        error
+                    ))
+                })?
                 .filter_map(|entry| entry.ok().map(|entry| entry.path()))
                 .filter(|path| path.is_file() && format_of(path).is_some())
                 .collect();
@@ -147,9 +155,9 @@ pub fn target(database: Option<&str>) -> Result<Target> {
     let mut files = Vec::new();
     for path in paths.into_iter().take(MAX_FILES) {
         if !path.is_file() {
-            return Err(DriverError::invalid(format!(
-                "{} does not exist",
-                path.display()
+            return Err(DriverError::invalid(text!(
+                "{path} does not exist",
+                path = path.display()
             )));
         }
         let read = file(path, &files)?;
@@ -174,8 +182,10 @@ fn flag(name: &str, value: &str) -> Result<bool> {
     match value.trim().to_ascii_lowercase().as_str() {
         "true" | "1" | "yes" | "on" => Ok(true),
         "false" | "0" | "no" | "off" => Ok(false),
-        _ => Err(DriverError::invalid(format!(
-            "{name} is true or false, not {value}"
+        _ => Err(DriverError::invalid(text!(
+            "{name} is true or false, not {value}",
+            name,
+            value
         ))),
     }
 }
@@ -186,7 +196,7 @@ pub fn readers(options: &BTreeMap<String, String>) -> Result<Readers> {
         let text = value.trim();
         match name.as_str() {
             "delimiter" | "quote" if text.chars().count() != 1 && text != "\\t" => {
-                return Err(DriverError::invalid(format!("{name} is one character")));
+                return Err(DriverError::invalid(text!("{name} is one character", name)));
             }
             "delimiter" => found.delimiter = Some(text.replace("\\t", "\t")),
             "quote" => found.quote = Some(text.to_owned()),
@@ -194,24 +204,27 @@ pub fn readers(options: &BTreeMap<String, String>) -> Result<Readers> {
             "encoding" => {
                 let encoding = text.to_ascii_lowercase().replace('_', "-");
                 if !["utf-8", "utf-16", "latin-1"].contains(&encoding.as_str()) {
-                    return Err(DriverError::invalid("encoding is utf-8, utf-16 or latin-1"));
+                    return Err(DriverError::invalid(text!(
+                        "encoding is utf-8, utf-16 or latin-1"
+                    )));
                 }
                 found.encoding = Some(encoding);
             }
             "sheet" => found.sheet = Some(text.to_owned()),
             "json_format" => {
                 if !["auto", "array", "newline_delimited"].contains(&text) {
-                    return Err(DriverError::invalid(
-                        "json_format is auto, array or newline_delimited",
-                    ));
+                    return Err(DriverError::invalid(text!(
+                        "json_format is auto, array or newline_delimited"
+                    )));
                 }
                 found.json_format = Some(text.to_owned());
             }
             "all_varchar" => found.all_varchar = flag(name, text)?,
             other => {
-                return Err(DriverError::invalid(format!(
-                    "Files do not take the setting {other}: use {}",
-                    SETTINGS.join(", ")
+                return Err(DriverError::invalid(text!(
+                    "Files do not take the setting {other}: use {value}",
+                    other,
+                    value = SETTINGS.join(", ")
                 )));
             }
         }

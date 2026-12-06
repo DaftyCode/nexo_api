@@ -6,7 +6,7 @@
 //! address, password or certificates, and its parameters are always bound.
 use super::sessions::session_name;
 use crate::{Application, operations::Operation, ports::SqlCall};
-use nexo_domain::{DocumentKind, Error, Result, WorkspaceId};
+use nexo_domain::{DocumentKind, Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -21,7 +21,7 @@ fn prefix(run: &str) -> Result<String> {
     if valid {
         Ok(format!("script-{run}-"))
     } else {
-        Err(Error::Validation("Invalid script run".into()))
+        Err(Error::Validation(text!("Invalid script run")))
     }
 }
 
@@ -53,7 +53,10 @@ impl Application {
                 Ok(json!({}))
             }
             "query" | "execute" => self.script_statement(&session, call).await,
-            other => Err(Error::Validation(format!("Unknown nx.sql call {other}"))),
+            other => Err(Error::Validation(text!(
+                "Unknown nx.sql call {other}",
+                other
+            ))),
         }
     }
 
@@ -78,9 +81,9 @@ impl Application {
                 document.id.as_str() == call.connection || document.name == call.connection
             })
             .ok_or_else(|| {
-                Error::Validation(format!(
-                    "No saved SQL connection is named {}",
-                    call.connection
+                Error::Validation(text!(
+                    "No saved SQL connection is named {connection}",
+                    connection = call.connection
                 ))
             })?;
         let session = format!("{}{}", prefix(&call.run)?, saved.id.as_str());
@@ -102,10 +105,9 @@ impl Application {
         match opened {
             Ok(_) => {}
             Err(Error::Database { code, .. }) if code == "password" => {
-                return Err(Error::Validation(
+                return Err(Error::Validation(text!(
                     "The connection asks for its password each time: a script cannot type it"
-                        .into(),
-                ));
+                )));
             }
             Err(error) => return Err(error),
         }
@@ -126,9 +128,9 @@ impl Application {
     async fn script_statement(&self, session: &str, call: SqlCall) -> Result<Value> {
         let open = self.sql_sessions.get(session)?;
         if call.method == "execute" && (open.read_only || open.rules.read_only) {
-            return Err(Error::Validation(
-                "The connection is read-only: a script can only query it".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "The connection is read-only: a script can only query it"
+            )));
         }
         let (confirm, name) = match &call.confirm {
             Value::String(name) => (true, Some(name.clone())),

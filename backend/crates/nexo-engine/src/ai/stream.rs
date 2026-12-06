@@ -8,7 +8,7 @@ use crate::{
     graphql_sse::{Event, Parser},
     transport::{read_limited, request_error},
 };
-use nexo_domain::ai::Provider;
+use nexo_domain::{Text, ai::Provider, text};
 use serde_json::Value;
 use std::{sync::Arc, time::Instant};
 
@@ -18,7 +18,7 @@ pub(super) async fn run(chat: Arc<Chat>, call: Call) {
     let outcome = tokio::select! {
         _ = chat.stop.cancelled() => Ok(Some("stopped".to_owned())),
         streamed = tokio::time::timeout(TIMEOUT, stream(&chat, &call, provider, &mut turn)) => {
-            streamed.unwrap_or_else(|_| Err("The answer took too long".to_owned()))
+            streamed.unwrap_or_else(|_| Err(text!("The answer took too long")))
         }
     };
     let (native, calls) = turn.finish(provider);
@@ -47,7 +47,7 @@ fn apply(
     provider: Provider,
     event: &Event,
     turn: &mut Turn,
-) -> std::result::Result<Option<String>, String> {
+) -> std::result::Result<Option<String>, Text> {
     if let Ok(data) = serde_json::from_str::<Value>(&event.data) {
         turn.push(provider, &data);
     }
@@ -94,13 +94,13 @@ async fn stream(
     call: &Call,
     provider: Provider,
     turn: &mut Turn,
-) -> std::result::Result<Option<String>, String> {
+) -> std::result::Result<Option<String>, Text> {
     let body = call.body.clone().unwrap_or_default();
     let mut response = chat
         .transport
         .stream(&chat.url, &call.headers, body)
         .await
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.text())?;
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
         let retry = response
@@ -115,7 +115,7 @@ async fn stream(
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|error| request_error(error).to_string())?
+        .map_err(|error| request_error(error).text())?
     {
         for event in parser.push(&chunk) {
             if let Some(stop) = apply(chat, provider, &event, turn)? {

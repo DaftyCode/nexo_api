@@ -3,6 +3,8 @@
 use super::{SshAuth, SshTarget, Tunnels, known, lock};
 use crate::egress::Policy;
 use nexo_domain::Error;
+use nexo_domain::Text;
+use nexo_domain::text;
 use russh::{
     client::{self, Handle},
     keys::{PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate},
@@ -52,15 +54,17 @@ pub(super) enum Failure {
 impl From<Failure> for Error {
     fn from(failure: Failure) -> Self {
         match failure {
-            Failure::Unknown(key, address) => Error::Validation(format!(
-                "The SSH server {address} is not trusted yet. Its key is {} {}: check it and trust it in the SSH profile",
-                key.algorithm(),
-                known::fingerprint(&key)
+            Failure::Unknown(key, address) => Error::Validation(text!(
+                "The SSH server {address} is not trusted yet. Its key is {algorithm} {value}: check it and trust it in the SSH profile",
+                address,
+                algorithm = key.algorithm(),
+                value = known::fingerprint(&key)
             )),
-            Failure::Changed(key, address) => Error::Validation(format!(
-                "The key of the SSH server {address} changed to {} {}: the connection is blocked in case someone is in between. If the server's key really changed, remove the old one from known_hosts",
-                key.algorithm(),
-                known::fingerprint(&key)
+            Failure::Changed(key, address) => Error::Validation(text!(
+                "The key of the SSH server {address} changed to {algorithm} {value}: the connection is blocked in case someone is in between. If the server's key really changed, remove the old one from known_hosts",
+                address,
+                algorithm = key.algorithm(),
+                value = known::fingerprint(&key)
             )),
             Failure::Other(error) => error,
         }
@@ -72,7 +76,7 @@ pub(super) struct Opened {
     pub key: PublicKey,
 }
 
-fn refused(message: String) -> Failure {
+fn refused(message: Text) -> Failure {
     Failure::Other(Error::Validation(message))
 }
 
@@ -89,10 +93,17 @@ pub(super) async fn open(
         .map_err(Failure::Other)?;
     let tcp = tokio::time::timeout(CONNECT, tokio::net::TcpStream::connect(&addresses[..]))
         .await
-        .map_err(|_| refused(format!("Connecting to the SSH server {address} timed out")))?
+        .map_err(|_| {
+            refused(text!(
+                "Connecting to the SSH server {address} timed out",
+                address
+            ))
+        })?
         .map_err(|error| {
-            refused(format!(
-                "Cannot connect to the SSH server {address}: {error}"
+            refused(text!(
+                "Cannot connect to the SSH server {address}: {error}",
+                address,
+                error
             ))
         })?;
     let _ = tcp.set_nodelay(true);
@@ -119,18 +130,23 @@ pub(super) async fn open(
                     Failure::Unknown(Box::new(key), address)
                 }
                 Some((known::Verdict::Changed, key)) => Failure::Changed(Box::new(key), address),
-                _ => refused(format!("The SSH connection to {address} failed: {error}")),
+                _ => refused(text!(
+                    "The SSH connection to {address} failed: {error}",
+                    address,
+                    error
+                )),
             });
         }
         Err(_) => {
-            return Err(refused(format!(
-                "The SSH server {address} did not answer in time"
+            return Err(refused(text!(
+                "The SSH server {address} did not answer in time",
+                address
             )));
         }
     };
     let key = shown
         .map(|(_, key)| key)
-        .ok_or_else(|| refused(format!("The SSH server {address} showed no key")))?;
+        .ok_or_else(|| refused(text!("The SSH server {address} showed no key", address)))?;
     authenticate(&mut handle, target).await?;
     Ok(Opened { handle, key })
 }
@@ -147,8 +163,9 @@ async fn authenticate(handle: &mut Handle<Client>, target: &SshTarget) -> Result
         SshAuth::Key { pem, passphrase } => {
             let key =
                 russh::keys::decode_secret_key(pem, passphrase.as_deref()).map_err(|error| {
-                    refused(format!(
-                        "The private key of the SSH profile cannot be read: {error}"
+                    refused(text!(
+                        "The private key of the SSH profile cannot be read: {error}",
+                        error
                     ))
                 })?;
             let hash = handle
@@ -167,16 +184,27 @@ async fn authenticate(handle: &mut Handle<Client>, target: &SshTarget) -> Result
         }
     };
     let result = result.map_err(|error| {
-        refused(format!(
-            "Signing in to the SSH server {address} failed: {error}"
+        refused(text!(
+            "Signing in to the SSH server {address} failed: {error}",
+            address,
+            error
         ))
     })?;
     if result.success() {
         Ok(())
     } else {
-        Err(refused(format!(
-            "The SSH server {address} refused the user {} with that {what}",
-            target.username
-        )))
+        Err(refused(if what == "key" {
+            text!(
+                "The SSH server {address} refused the user {username} with that key",
+                address,
+                username = target.username
+            )
+        } else {
+            text!(
+                "The SSH server {address} refused the user {username} with that password",
+                address,
+                username = target.username
+            )
+        }))
     }
 }

@@ -70,7 +70,7 @@ fn adds_and_renames_in_place_and_rebuilds_for_a_new_type() {
         rebuilt
             .warnings
             .iter()
-            .any(|warning| warning.contains("created again"))
+            .any(|warning| warning.as_str().contains("created again"))
     );
 }
 

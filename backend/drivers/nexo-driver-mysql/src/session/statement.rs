@@ -10,6 +10,7 @@ use mysql_async::{Column as MyColumn, Conn, prelude::Queryable};
 use nexo_driver_sdk::{
     Result, Value, limits,
     statements::{ExecuteParams, ExecuteResult, Notice, Page},
+    text,
 };
 use std::{sync::Arc, time::Instant};
 use tokio::sync::{mpsc, oneshot};
@@ -53,14 +54,13 @@ async fn warnings(conn: &mut Conn) -> Vec<Notice> {
     let found: Vec<(String, u32, String)> = conn.query("SHOW WARNINGS").await.unwrap_or_default();
     found
         .into_iter()
-        .map(|(level, code, message)| Notice {
-            severity: match level.as_str() {
+        .map(|(level, code, message)| {
+            let severity = match level.as_str() {
                 "Error" => "error",
                 "Warning" => "warning",
                 _ => "info",
-            }
-            .into(),
-            message: format!("{message} ({code})"),
+            };
+            Notice::server(severity, format!("{message} ({code})"))
         })
         .collect()
 }
@@ -130,10 +130,7 @@ pub(super) async fn run(
         drop(opened);
         let mut notices = Vec::new();
         if let Some(id) = inserted {
-            notices.push(Notice {
-                severity: "info".into(),
-                message: format!("Last inserted id: {id}"),
-            });
+            notices.push(Notice::new("info", text!("Last inserted id: {id}", id)));
         }
         notices.extend(warnings(conn).await);
         let _ = reply.send(Ok(ExecuteResult {

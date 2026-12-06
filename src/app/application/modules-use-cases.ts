@@ -1,5 +1,7 @@
 import { ExecutionPort, FilePort, PreferencePort } from './ports';
 import { InstallProgress, ModuleSummary, isInstalling, isReady } from '../domain/modules';
+import { ApiFailure } from './ports';
+import { readMessage } from '../domain/messages';
 
 /** The preference that installs a newer module by itself when an outdated one is needed. */
 const AUTO_UPDATE = 'modules.autoUpdate';
@@ -35,7 +37,14 @@ export class ModulesUseCases {
       state = await this.api.execute<InstallProgress>('modules.progress', { id });
       progress?.(state);
     }
-    if (state.state === 'failed') throw new Error(state.error || 'The module was not installed');
+    if (state.state === 'failed')
+      throw new ApiFailure(
+        state.error || 'The module was not installed',
+        'module',
+        0,
+        undefined,
+        readMessage(state.errorText),
+      );
   }
 
   /** Installs a module from a file the person chose: a release file or the driver. */

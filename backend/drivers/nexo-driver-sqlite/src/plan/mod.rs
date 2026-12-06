@@ -7,6 +7,7 @@ use nexo_driver_sdk::{
     DriverError, Result,
     explain::{ExplainMode, ExplainParams, PlanNode, PlanRead, PlanReader, Steps, flags, text_of},
     statements::ExecuteResult,
+    text,
 };
 
 pub struct SqlitePlans;
@@ -14,9 +15,9 @@ pub struct SqlitePlans;
 impl PlanReader for SqlitePlans {
     fn steps(&self, params: &ExplainParams) -> Result<Steps> {
         if params.mode == ExplainMode::Actual {
-            return Err(DriverError::unsupported(
-                "SQLite only estimates plans: it has no actual mode",
-            ));
+            return Err(DriverError::unsupported(text!(
+                "SQLite only estimates plans: it has no actual mode"
+            )));
         }
         let sql = params.sql.trim().trim_end_matches(';').trim_end();
         Ok(Steps {
@@ -54,9 +55,9 @@ pub fn read(rows: &str) -> Result<PlanRead> {
             let mut parts = line.splitn(3, '|');
             match (parts.next(), parts.next(), parts.next()) {
                 (Some(id), Some(parent), Some(detail)) => Ok(Line { id, parent, detail }),
-                _ => Err(DriverError::internal(
-                    "SQLite answered a plan Nexo cannot read",
-                )),
+                _ => Err(DriverError::internal(text!(
+                    "SQLite answered a plan Nexo cannot read"
+                ))),
             }
         })
         .collect::<Result<_>>()?;

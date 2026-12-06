@@ -18,7 +18,7 @@ fn sent(jars: &Jars, scope: &str, url: &str) -> String {
 }
 fn error(input: Value) -> String {
     match parse(&input, 1_000) {
-        Err(Error::Validation(message)) => message,
+        Err(Error::Validation(message)) => message.into_string(),
         other => panic!("expected a validation error, got {other:?}"),
     }
 }

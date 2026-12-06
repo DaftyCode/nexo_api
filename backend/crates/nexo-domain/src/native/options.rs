@@ -1,6 +1,7 @@
 //! The options of a backup, a restore and a script, read from closed lists.
 use super::{file_path, invalid, object_name};
 use crate::Result;
+use crate::text;
 use serde_json::Value;
 
 /// How a PostgreSQL backup is written; MySQL and MariaDB write SQL only.
@@ -19,7 +20,11 @@ impl BackupFormat {
             "custom" => Self::Custom,
             "directory" => Self::Directory,
             "tar" => Self::Tar,
-            _ => return Err(invalid("A backup is plain SQL, custom, directory or tar")),
+            _ => {
+                return Err(invalid(text!(
+                    "A backup is plain SQL, custom, directory or tar"
+                )));
+            }
         })
     }
     pub fn name(self) -> &'static str {
@@ -87,7 +92,9 @@ fn names(options: &Value, key: &str) -> Result<Vec<String>> {
         .map(Vec::as_slice)
         .unwrap_or_default();
     if names.len() > 1000 {
-        return Err(invalid("A backup names at most 1000 schemas or tables"));
+        return Err(invalid(text!(
+            "A backup names at most 1000 schemas or tables"
+        )));
     }
     names
         .iter()
@@ -106,9 +113,9 @@ impl Backup {
             "schema" => Content::Schema,
             "data" => Content::Data,
             _ => {
-                return Err(invalid(
-                    "A backup keeps everything, the structure or the data",
-                ));
+                return Err(invalid(text!(
+                    "A backup keeps everything, the structure or the data"
+                )));
             }
         };
         let compress = match &options["compress"] {
@@ -117,7 +124,7 @@ impl Backup {
                 level
                     .as_u64()
                     .filter(|level| *level <= 9)
-                    .ok_or_else(|| invalid("The compression is a level from 0 to 9"))?
+                    .ok_or_else(|| invalid(text!("The compression is a level from 0 to 9")))?
                     as u8,
             ),
         };
@@ -126,7 +133,9 @@ impl Backup {
             .map(Vec::as_slice)
             .unwrap_or_default();
         if listed.len() > 1000 {
-            return Err(invalid("A backup names at most 1000 schemas or tables"));
+            return Err(invalid(text!(
+                "A backup names at most 1000 schemas or tables"
+            )));
         }
         // A table is its name, or `{schema, name}`: a name may have dots of its own.
         let tables = listed

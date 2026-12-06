@@ -4,6 +4,7 @@ use crate::connection::FilesConnection;
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Ddl, ObjectDescription, Property, Section, TreeNode},
+    text,
 };
 
 fn node(
@@ -163,7 +164,7 @@ pub async fn describe(connection: &FilesConnection, path: &[String]) -> Result<O
 
 pub async fn ddl(connection: &FilesConnection, path: &[String]) -> Result<Ddl> {
     let (schema, table) = table_of(connection, path)
-        .ok_or_else(|| DriverError::invalid("Choose a table or a view"))?;
+        .ok_or_else(|| DriverError::invalid(text!("Choose a table or a view")))?;
     let rows = connection
         .query(
             "SELECT sql FROM duckdb_views() WHERE schema_name = ? AND view_name = ? \

@@ -28,6 +28,7 @@ use nexo_driver_sdk::{
         TestReport, TreeNode,
     },
     statements::{CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page},
+    text,
 };
 use pubsub::Subscription;
 use serde::{Serialize, de::DeserializeOwned};
@@ -55,15 +56,16 @@ pub struct RedisDriver {
 }
 
 fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 
 fn read<T: DeserializeOwned>(params: Json) -> Result<T> {
     serde_json::from_value(params)
-        .map_err(|error| DriverError::invalid(format!("Invalid request: {error}")))
+        .map_err(|error| DriverError::invalid(text!("Invalid request: {error}", error)))
 }
 fn answer<T: Serialize>(value: T) -> Result<Json> {
-    serde_json::to_value(value).map_err(|error| DriverError::internal(error.to_string()))
+    serde_json::to_value(value)
+        .map_err(|error| DriverError::internal(nexo_driver_sdk::Text::verbatim(error.to_string())))
 }
 
 /// Commands that would take the shared connection for themselves.
@@ -96,10 +98,11 @@ impl RedisDriver {
         let name = args
             .first()
             .map(|name| String::from_utf8_lossy(name).to_ascii_uppercase())
-            .ok_or_else(|| DriverError::invalid("Write a command"))?;
+            .ok_or_else(|| DriverError::invalid(text!("Write a command")))?;
         if REFUSED.contains(&name.as_str()) {
-            return Err(DriverError::invalid(format!(
-                "{name} is not run in the console: follow channels in the realtime panel"
+            return Err(DriverError::invalid(text!(
+                "{name} is not run in the console: follow channels in the realtime panel",
+                name
             )));
         }
         let mut command = redis::cmd(&name);
@@ -124,9 +127,9 @@ impl RedisDriver {
     async fn subscribe(&self, params: SubscribeParams) -> Result<Subscribed> {
         let connection = self.connection(&params.connection)?;
         if connection.subscriptions.lock().unwrap().len() >= pubsub::MAX {
-            return Err(DriverError::invalid(
-                "Too many subscriptions are open: close one",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many subscriptions are open: close one"
+            )));
         }
         let subscription =
             pubsub::subscribe(&connection.target, params.channels, params.patterns).await?;
@@ -149,7 +152,7 @@ impl RedisDriver {
             .unwrap()
             .get(id)
             .cloned()
-            .ok_or_else(|| DriverError::invalid("The subscription was closed"))
+            .ok_or_else(|| DriverError::invalid(text!("The subscription was closed")))
     }
 }
 
@@ -176,7 +179,9 @@ impl Driver for RedisDriver {
 
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid("Too many Redis connections are open"));
+            return Err(DriverError::invalid(text!(
+                "Too many Redis connections are open"
+            )));
         }
         let (conn, target, db) = connection::open(host, &params).await?;
         let info = server::info(&conn, &params, db).await?;
@@ -224,13 +229,15 @@ impl Driver for RedisDriver {
 
     /// Redis has no SQL: a line written in the editor runs as a command of the console.
     async fn execute(&self, params: ExecuteParams) -> Result<ExecuteResult> {
-        Err(DriverError::invalid(format!(
-            "Redis runs commands in its console, not SQL ({})",
-            params.sql.split_whitespace().next().unwrap_or_default()
+        Err(DriverError::invalid(text!(
+            "Redis runs commands in its console, not SQL ({value})",
+            value = params.sql.split_whitespace().next().unwrap_or_default()
         )))
     }
     async fn fetch(&self, _params: FetchParams) -> Result<Page> {
-        Err(DriverError::invalid("Redis has no results to read on"))
+        Err(DriverError::invalid(text!(
+            "Redis has no results to read on"
+        )))
     }
     async fn close(&self, _params: CursorParams) -> Result<()> {
         Ok(())
@@ -271,7 +278,7 @@ impl Driver for RedisDriver {
                     .remove(&params.subscription);
                 answer(serde_json::json!({}))
             }
-            other => Err(DriverError::invalid(format!("Unknown method {other}"))),
+            other => Err(DriverError::invalid(text!("Unknown method {other}", other))),
         }
     }
 }

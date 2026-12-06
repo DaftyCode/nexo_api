@@ -17,7 +17,7 @@ mod outline;
 #[cfg(test)]
 mod tests;
 
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value, json};
 use serde_saphyr::Spanned;
@@ -55,9 +55,9 @@ pub struct Spec {
 impl Spec {
     pub fn parse(source: &str) -> Result<Spec> {
         if source.len() > MAX_SOURCE {
-            return Err(Error::Validation(
-                "The definition is larger than 8 MB".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "The definition is larger than 8 MB"
+            )));
         }
         match serde_saphyr::from_str::<Spanned<Node>>(source) {
             Ok(root) => {
@@ -71,7 +71,7 @@ impl Spec {
                     root,
                     lines: HashMap::new(),
                 })
-                .map_err(|_| Error::Validation(format!("{yaml}"))),
+                .map_err(|_| Error::Validation(text!("{yaml}", yaml))),
         }
     }
     #[cfg(test)]
@@ -190,10 +190,10 @@ pub fn inspect(payload: &Value) -> Result<Value> {
             let mut finding = json!({
                 "severity": "error",
                 "rule": "parse",
-                "params": [message],
+                "params": [message.as_str()],
                 "pointer": "",
             });
-            if let Some(line) = error_line(&message) {
+            if let Some(line) = error_line(message.as_str()) {
                 finding["line"] = json!(line);
             }
             return Ok(json!({"version": "", "findings": [finding], "outline": Value::Null}));
@@ -213,14 +213,11 @@ pub fn inspect(payload: &Value) -> Result<Value> {
 pub fn compare(payload: &Value) -> Result<Value> {
     let parse = |field: &str| {
         Spec::parse(payload[field].as_str().unwrap_or("")).map_err(|error| match error {
-            Error::Validation(message) => Error::Validation(format!(
-                "The {} definition cannot be read: {message}",
-                if field == "base" {
-                    "earlier"
-                } else {
-                    "current"
-                }
-            )),
+            Error::Validation(message) => Error::Validation(if field == "base" {
+                text!("The earlier definition cannot be read: {message}", message)
+            } else {
+                text!("The current definition cannot be read: {message}", message)
+            }),
             other => other,
         })
     };

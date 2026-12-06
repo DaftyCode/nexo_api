@@ -32,8 +32,9 @@ pub trait Executables: Send + Sync {
 pub struct NoModules;
 impl Executables for NoModules {
     fn executable(&self, module: &str) -> Result<PathBuf> {
-        Err(DriverError::unsupported(format!(
-            "The {module} module is not installed"
+        Err(DriverError::unsupported(nexo_driver_sdk::text!(
+            "The {module} module is not installed",
+            module
         )))
     }
 }
@@ -45,7 +46,10 @@ impl Executables for Folder {
         Some(self.0.join(crate::catalog::executable_name(module)))
             .filter(|path| path.is_file())
             .ok_or_else(|| {
-                DriverError::unsupported(format!("The {module} module is not installed"))
+                DriverError::unsupported(nexo_driver_sdk::text!(
+                    "The {module} module is not installed",
+                    module
+                ))
             })
     }
 }
@@ -84,8 +88,9 @@ pub struct DriverHost {
 }
 
 fn stopped(module: &str) -> DriverError {
-    DriverError::closed(format!(
-        "The connection is closed: the {module} driver stopped. Connect again."
+    DriverError::closed(nexo_driver_sdk::text!(
+        "The connection is closed: the {module} driver stopped. Connect again.",
+        module
     ))
 }
 
@@ -207,9 +212,11 @@ impl DriverHost {
         let shared = &self.shared;
         let (module, generation) = shared.connections.touch(connection).ok_or_else(|| {
             if shared.connections.was_closed(connection) {
-                DriverError::closed("The connection closed after a while unused")
+                DriverError::closed(nexo_driver_sdk::text!(
+                    "The connection closed after a while unused"
+                ))
             } else {
-                DriverError::invalid("The connection is not open")
+                DriverError::invalid(nexo_driver_sdk::text!("The connection is not open"))
             }
         })?;
         // Never starts a process here: a new one would not have this connection.

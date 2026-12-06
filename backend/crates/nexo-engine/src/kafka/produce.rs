@@ -1,5 +1,6 @@
 //! Producing records: the partition of a key (murmur2, as the Java client) and the request.
 use super::*;
+use nexo_domain::text;
 
 impl Cluster {
     /// Produces a message and returns where it was written.
@@ -9,9 +10,10 @@ impl Cluster {
             let partition = match message.partition {
                 Some(partition) if topic.leaders.contains_key(&partition) => partition,
                 Some(partition) => {
-                    return Err(invalid(format!(
-                        "Topic {} has no partition {partition}",
-                        topic.name
+                    return Err(invalid(text!(
+                        "Topic {name} has no partition {partition}",
+                        name = topic.name,
+                        partition
                     )));
                 }
                 None => self.partition_for(&topic, message.key.as_deref()),
@@ -38,7 +40,7 @@ impl Cluster {
                 .iter()
                 .flat_map(|topic| topic.partition_responses.iter())
                 .find(|response| response.index == partition)
-                .ok_or_else(|| invalid("The broker did not answer for the partition"))?;
+                .ok_or_else(|| invalid(text!("The broker did not answer for the partition")))?;
             if STALE_LEADER.contains(&result.error_code) && attempt == 0 {
                 self.forget(leader, &topic.name);
                 continue;
@@ -55,7 +57,7 @@ impl Cluster {
                 "offset": result.base_offset,
             }));
         }
-        Err(invalid("The partition leader kept changing"))
+        Err(invalid(text!("The partition leader kept changing")))
     }
     /// Java's default partitioner: the murmur2 hash of the key, or each partition in turn.
     pub(super) fn partition_for(&mut self, topic: &Topic, key: Option<&[u8]>) -> i32 {
@@ -104,7 +106,7 @@ pub(super) fn produce_request(message: &Outgoing, partition: i32) -> Result<Prod
             compression: Compression::None,
         },
     )
-    .map_err(|error| invalid(format!("Cannot encode the message: {error}")))?;
+    .map_err(|error| invalid(text!("Cannot encode the message: {error}", error)))?;
     let mut data = PartitionProduceData::default();
     data.index = partition;
     data.records = Some(batch.freeze());

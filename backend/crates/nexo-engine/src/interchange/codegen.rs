@@ -1,5 +1,6 @@
 //! Code that sends a request, in the languages of `LANGUAGES`.
 use super::*;
+use nexo_domain::text;
 
 pub(super) const LANGUAGES: [(&str, &str); 9] = [
     ("cURL", "cURL"),
@@ -118,7 +119,7 @@ pub fn generate(payload: &Value) -> Result<Value> {
                 .filter(|v| !v.is_empty())
                 .unwrap_or("{}");
             let variables: Value = serde_json::from_str(variables)
-                .map_err(|_| invalid("GraphQL variables must be valid JSON"))?;
+                .map_err(|_| invalid(text!("GraphQL variables must be valid JSON")))?;
             body =
                 json!({"query": body_spec["graphql"]["query"], "variables": variables}).to_string();
             headers.set_default("Content-Type", "application/json");
@@ -171,7 +172,7 @@ pub fn generate(payload: &Value) -> Result<Value> {
             )
         }
         "python" => {
-            let parsed = url::Url::parse(&url).map_err(|_| invalid("Invalid URL"))?;
+            let parsed = url::Url::parse(&url).map_err(|_| invalid(text!("Invalid URL")))?;
             let host = match parsed.port() {
                 Some(port) => format!("{}:{port}", parsed.host_str().unwrap_or("")),
                 None => parsed.host_str().unwrap_or("").to_string(),
@@ -231,7 +232,7 @@ pub fn generate(payload: &Value) -> Result<Value> {
             pairs.iter().map(|(k, v)| format!("'{}'='{}'", powershell(k), powershell(v))).collect::<Vec<_>>().join("; "),
             if body.is_empty() { String::new() } else { format!(" -Body '{}'", powershell(&body)) }
         ),
-        _ => return Err(invalid("Unsupported code generation language")),
+        _ => return Err(invalid(text!("Unsupported code generation language"))),
     };
     Ok(json!({"code": code}))
 }

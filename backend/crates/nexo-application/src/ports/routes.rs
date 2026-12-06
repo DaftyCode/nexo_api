@@ -1,7 +1,7 @@
 //! How a connection of an adapter reaches its servers: directly, or through a SOCKS5 proxy
 //! that is either the route's own or the local end of an SSH tunnel. The engine opens the
 //! tunnels; adapters that connect on their own (MongoDB, database drivers) ask for them here.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::Value;
 
 /// A SOCKS5 proxy a connection goes through. Its host is an address already allowed by the
@@ -82,5 +82,7 @@ pub fn unrouted(route: &ConnectionRoute) -> Result<Option<SocksProxy>> {
 
 /// Why a policy that cannot route connections refuses one that has a route.
 pub fn no_routes() -> Error {
-    Error::Validation("Connections cannot go through a proxy or an SSH tunnel here".into())
+    Error::Validation(text!(
+        "Connections cannot go through a proxy or an SSH tunnel here"
+    ))
 }

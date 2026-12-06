@@ -23,7 +23,7 @@ use nexo_application::{
     Application,
     operations::{GitOperation, Operation},
 };
-use nexo_domain::{Document, DocumentId, DocumentKind, Error, WorkspaceId};
+use nexo_domain::{Document, DocumentId, DocumentKind, Error, Text, WorkspaceId, text};
 use routes::{
     create_workspace, delete_document, delete_workspace, document, documents, execute, git, health,
     mcp, mcp_stream, put_secret, remove_secret, rename_workspace, revisions, save_document,
@@ -100,41 +100,72 @@ impl From<Error> for ApiError {
 }
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        if let Error::Database {
-            code,
-            message,
-            detail,
-        } = &self.0
-        {
+        let (status, code, message, detail) = match &self.0 {
             // What the database said, with a code the interface can tell apart.
-            let mut body = json!({"error": message, "code": format!("database.{code}")});
-            if let Some(detail) = detail {
-                body["detail"] = detail.clone();
-            }
-            return (StatusCode::BAD_REQUEST, Json(body)).into_response();
-        }
-        let (status, code, message) = match &self.0 {
-            Error::Validation(message) => (StatusCode::BAD_REQUEST, "validation", message.clone()),
-            Error::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized", self.0.to_string()),
-            Error::NotFound => (StatusCode::NOT_FOUND, "not_found", self.0.to_string()),
-            Error::Conflict => (StatusCode::CONFLICT, "conflict", self.0.to_string()),
+            Error::Database {
+                code,
+                message,
+                detail,
+            } => (
+                StatusCode::BAD_REQUEST,
+                format!("database.{code}"),
+                message.clone(),
+                detail.clone(),
+            ),
+            Error::Validation(message) => (
+                StatusCode::BAD_REQUEST,
+                "validation".into(),
+                message.clone(),
+                None,
+            ),
+            Error::Unauthorized => (
+                StatusCode::UNAUTHORIZED,
+                "unauthorized".into(),
+                self.0.text(),
+                None,
+            ),
+            Error::NotFound => (
+                StatusCode::NOT_FOUND,
+                "not_found".into(),
+                self.0.text(),
+                None,
+            ),
+            Error::Conflict => (StatusCode::CONFLICT, "conflict".into(), self.0.text(), None),
             Error::Unavailable(message) => (
                 StatusCode::SERVICE_UNAVAILABLE,
-                "unavailable",
+                "unavailable".into(),
                 message.clone(),
+                None,
             ),
             Error::Infrastructure(error) => {
                 tracing::error!(%error, "Adapter failure");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    "internal",
-                    "An internal operation failed".into(),
+                    "internal".into(),
+                    text!("An internal operation failed"),
+                    None,
                 )
             }
-            Error::Database { .. } => unreachable!("answered above"),
         };
-        (status, Json(json!({"error":message,"code":code}))).into_response()
+        let mut body = error_body(&code, &message);
+        if let Some(detail) = detail {
+            body["detail"] = detail;
+        }
+        (status, Json(body)).into_response()
     }
+}
+/// `{"error", "code", "template", "params"}`: the English message for the CLI, the logs and
+/// MCP clients, its stable code, and the template and values the interface translates.
+fn error_body(code: &str, message: &Text) -> Value {
+    let mut body = json!({"error": message.as_str(), "code": code});
+    if let Some(template) = message.template() {
+        body["template"] = json!(template);
+        let params = message.params_json();
+        if !params.is_empty() {
+            body["params"] = Value::Object(params);
+        }
+    }
+    body
 }
 type ApiResult<T> = std::result::Result<Json<T>, ApiError>;
 

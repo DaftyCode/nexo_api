@@ -11,13 +11,13 @@ use crate::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 pub use codegen::generate;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use openapi::OpenApi;
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
-fn invalid(message: &str) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 /// `String(value)` as JavaScript writes it, for the scalars found in specifications.
 fn js_string(value: &Value) -> String {
@@ -37,15 +37,16 @@ pub fn import(payload: &Value) -> Result<Value> {
         .unwrap_or_default();
     if !files.is_empty() {
         return tools::import(None, files)
-            .unwrap_or_else(|| Err(invalid("Unsupported import format")));
+            .unwrap_or_else(|| Err(invalid(text!("Unsupported import format"))));
     }
     if text.trim_start().starts_with("curl ") {
         return import_curl(text.trim());
     }
     let document: Value = match serde_json::from_str(text) {
         Ok(value) => value,
-        Err(_) => serde_saphyr::from_str::<Value>(text)
-            .map_err(|error| Error::Validation(format!("Unsupported import format: {error}")))?,
+        Err(_) => serde_saphyr::from_str::<Value>(text).map_err(|error| {
+            Error::Validation(text!("Unsupported import format: {error}", error))
+        })?,
     };
     if document.get("info").is_some_and(|info| !info.is_null()) && document["item"].is_array() {
         return Ok(
@@ -83,19 +84,22 @@ pub fn import(payload: &Value) -> Result<Value> {
     if document.get("openapi").is_some_and(|v| !v.is_null()) || document["swagger"] == "2.0" {
         return OpenApi { spec: &document }.import();
     }
-    tools::import(Some(&document), &[]).unwrap_or_else(|| Err(invalid("Unsupported import format")))
+    tools::import(Some(&document), &[])
+        .unwrap_or_else(|| Err(invalid(text!("Unsupported import format"))))
 }
 
 fn import_curl(text: &str) -> Result<Value> {
     let joined = text.replace("\\\r\n", " ").replace("\\\n", " ");
-    let args = shell_words::split(&joined).map_err(|_| invalid("Invalid cURL command"))?;
+    let args = shell_words::split(&joined).map_err(|_| invalid(text!("Invalid cURL command")))?;
     if args.iter().any(|arg| {
         matches!(
             arg.as_str(),
             "|" | "||" | "&&" | ";" | "&" | ">" | ">>" | "<" | "(" | ")"
         )
     }) {
-        return Err(invalid("Shell operators are not accepted in cURL imports"));
+        return Err(invalid(text!(
+            "Shell operators are not accepted in cURL imports"
+        )));
     }
     let (mut method, mut url, mut body) = ("GET".to_string(), String::new(), String::new());
     let mut headers = Vec::new();
@@ -104,7 +108,7 @@ fn import_curl(text: &str) -> Result<Value> {
     let next = |index: usize| {
         args.get(index)
             .cloned()
-            .ok_or_else(|| invalid("Missing cURL option value"))
+            .ok_or_else(|| invalid(text!("Missing cURL option value")))
     };
     while index < args.len() {
         let arg = args[index].as_str();
@@ -119,16 +123,16 @@ fn import_curl(text: &str) -> Result<Value> {
                 let split = value
                     .find(':')
                     .filter(|&split| split > 0)
-                    .ok_or_else(|| invalid("Invalid cURL header"))?;
+                    .ok_or_else(|| invalid(text!("Invalid cURL header")))?;
                 headers.push(json!({"key": &value[..split], "value": value[split + 1..].trim()}));
             }
             "-d" | "--data" | "--data-raw" | "--data-binary" | "--data-urlencode" | "--json" => {
                 index += 1;
                 body = next(index)?;
                 if body.starts_with('@') {
-                    return Err(invalid(
-                        "Import the file contents explicitly; cURL file paths are not read",
-                    ));
+                    return Err(invalid(text!(
+                        "Import the file contents explicitly; cURL file paths are not read"
+                    )));
                 }
                 if method == "GET" {
                     method = "POST".into();
@@ -154,7 +158,7 @@ fn import_curl(text: &str) -> Result<Value> {
         index += 1;
     }
     if url.is_empty() {
-        return Err(invalid("No HTTP URL found in cURL command"));
+        return Err(invalid(text!("No HTTP URL found in cURL command")));
     }
     let item = request_item(
         &json!({"name": url, "method": method, "url": url, "headers": headers, "body": body, "auth": auth}),

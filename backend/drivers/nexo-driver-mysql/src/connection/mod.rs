@@ -12,6 +12,7 @@ use nexo_driver_sdk::{
     DriverError, HostLink, Result, Value, limits,
     protocol::{ConnectParams, ServerInfo, TlsMode},
     statements::{ExecuteParams, ExecuteResult, Page, TransactionAction, TransactionState},
+    text,
 };
 use options::{setup, text, tls};
 use std::{
@@ -59,11 +60,11 @@ impl Opener {
         let host = params
             .host
             .as_deref()
-            .ok_or_else(|| DriverError::invalid("A MySQL connection needs a server"))?;
+            .ok_or_else(|| DriverError::invalid(text!("A MySQL connection needs a server")))?;
         let port = params.port.unwrap_or(PORT);
         let addresses = self.link.resolve(&params.connection, host, port).await?;
         if addresses.is_empty() {
-            return Err(DriverError::network(format!("{host} has no address")));
+            return Err(DriverError::network(text!("{host} has no address", host)));
         }
         let ips: Vec<_> = addresses.iter().map(|address| address.ip()).collect();
         let base = OptsBuilder::default()
@@ -84,7 +85,9 @@ impl Opener {
             async move {
                 tokio::time::timeout(limits::connect(), Conn::new(opts))
                     .await
-                    .map_err(|_| DriverError::timeout(format!("{host} did not answer in time")))?
+                    .map_err(|_| {
+                        DriverError::timeout(text!("{host} did not answer in time", host))
+                    })?
                     .map_err(|error| database(error, None))
             }
         };
@@ -189,7 +192,7 @@ impl MyConnection {
         if self.cancelled.lock().unwrap().remove(&name) {
             return Err(DriverError::new(
                 nexo_driver_sdk::ErrorCode::Cancelled,
-                "The statement was cancelled",
+                text!("The statement was cancelled"),
             ));
         }
         outcome
@@ -236,9 +239,9 @@ impl MyConnection {
 }
 
 fn closed() -> DriverError {
-    DriverError::closed("The server closed the connection: connect again")
+    DriverError::closed(text!("The server closed the connection: connect again"))
 }
 
 pub(crate) fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }

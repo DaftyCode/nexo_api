@@ -4,6 +4,7 @@
  */
 
 import { StoredRoute, readRoute, storedRoute } from './route';
+import { Message } from './messages';
 
 export { formatMongoUri, parseMongoUri } from './mongo/uri';
 export type { ParsedUri } from './mongo/uri';
@@ -40,6 +41,8 @@ export interface DatabaseHost {
   role: string;
   allowed: boolean;
   reason?: string;
+  /** The same, as the message to translate. */
+  reasonText?: Message;
 }
 /** What "Test connection" found. */
 export interface ConnectionReport {

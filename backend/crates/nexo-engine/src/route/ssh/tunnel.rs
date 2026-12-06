@@ -5,7 +5,7 @@ use crate::{
     egress::Policy,
     route::{Credentials, Endpoint, dialer::loopback},
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::{
     net::Ipv4Addr,
     sync::{
@@ -38,9 +38,12 @@ impl Tunnel {
         loopback_ports: Vec<u16>,
     ) -> Result<Arc<Self>> {
         let runtime = tokio::runtime::Handle::try_current()
-            .map_err(|_| Error::Infrastructure("SSH tunnels need the engine's runtime".into()))?;
+            .map_err(|_| Error::Infrastructure(text!("SSH tunnels need the engine's runtime")))?;
         let failed = |error: std::io::Error| {
-            Error::Infrastructure(format!("The SSH tunnel cannot listen on loopback: {error}"))
+            Error::Infrastructure(text!(
+                "The SSH tunnel cannot listen on loopback: {error}",
+                error
+            ))
         };
         let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(failed)?;
         listener.set_nonblocking(true).map_err(failed)?;
@@ -102,14 +105,17 @@ impl Tunnel {
         let session = self.session.lock().await;
         let handle = session
             .as_ref()
-            .ok_or_else(|| Error::Validation("The SSH session closed".into()))?;
+            .ok_or_else(|| Error::Validation(text!("The SSH session closed")))?;
         let channel = handle
             .channel_open_direct_tcpip(host, u32::from(port), "127.0.0.1", 0)
             .await
             .map_err(|error| {
-                Error::Validation(format!(
-                    "The SSH server {} could not reach {host}:{port}: {error}",
-                    self.target.address()
+                Error::Validation(text!(
+                    "The SSH server {address} could not reach {host}:{port}: {error}",
+                    address = self.target.address(),
+                    host,
+                    port,
+                    error
                 ))
             })?;
         Ok(channel.into_stream())

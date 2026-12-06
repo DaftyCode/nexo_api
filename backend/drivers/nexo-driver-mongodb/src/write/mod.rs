@@ -25,6 +25,7 @@ use mongodb::{
 use nexo_driver_sdk::document::{
     CollectionChange, DocumentChange, DocumentWrite, WriteResult, WriteTarget,
 };
+use nexo_driver_sdk::text;
 use serde_json::Value;
 use std::time::Duration;
 
@@ -37,37 +38,36 @@ fn write_concern(value: Option<Value>) -> Result<Option<WriteConcern>> {
     let Some(value) = value else { return Ok(None) };
     let fields = value
         .as_object()
-        .ok_or_else(|| Error::Validation("The write concern is a document".into()))?;
+        .ok_or_else(|| Error::Validation(text!("The write concern is a document")))?;
     let mut concern = WriteConcern::default();
     match fields.get("w") {
         None | Some(Value::Null) => {}
         Some(Value::Number(number)) => match number.as_u64() {
             Some(0) => {
-                return Err(Error::Validation(
+                return Err(Error::Validation(text!(
                     "Unacknowledged writes (w: 0) are not supported: Nexo needs to know what changed"
-                        .into(),
-                ));
+                )));
             }
             Some(nodes) => concern.w = Some(Acknowledgment::Nodes(nodes as u32)),
-            None => return Err(Error::Validation("Invalid write concern w".into())),
+            None => return Err(Error::Validation(text!("Invalid write concern w"))),
         },
         Some(Value::String(text)) if text == "majority" => {
             concern.w = Some(Acknowledgment::Majority)
         }
         Some(Value::String(text)) => concern.w = Some(Acknowledgment::Custom(text.clone())),
-        Some(_) => return Err(Error::Validation("Invalid write concern w".into())),
+        Some(_) => return Err(Error::Validation(text!("Invalid write concern w"))),
     }
     if let Some(journal) = fields.get("j") {
         concern.journal = Some(
             journal
                 .as_bool()
-                .ok_or_else(|| Error::Validation("Invalid write concern j".into()))?,
+                .ok_or_else(|| Error::Validation(text!("Invalid write concern j")))?,
         );
     }
     if let Some(timeout) = fields.get("wtimeout") {
         let millis = timeout
             .as_u64()
-            .ok_or_else(|| Error::Validation("Invalid write concern wtimeout".into()))?;
+            .ok_or_else(|| Error::Validation(text!("Invalid write concern wtimeout")))?;
         concern.w_timeout = Some(Duration::from_millis(millis));
     }
     Ok(Some(concern))
@@ -75,7 +75,7 @@ fn write_concern(value: Option<Value>) -> Result<Option<WriteConcern>> {
 
 fn required(value: Value, what: &str) -> Result<Document> {
     document(Some(value), what)?
-        .ok_or_else(|| Error::Validation(format!("The {what} must be a document")))
+        .ok_or_else(|| Error::Validation(text!("The {what} must be a document", what)))
 }
 
 /// A filter that matches a document only while it is exactly as it was: no field changed,
@@ -93,7 +93,7 @@ fn unchanged(document: &Document) -> Result<Document> {
 fn by_id(document: &Document) -> Result<Document> {
     let id = document
         .get("_id")
-        .ok_or_else(|| Error::Validation("The document has no _id".into()))?;
+        .ok_or_else(|| Error::Validation(text!("The document has no _id")))?;
     Ok(doc! {"_id": id.clone()})
 }
 
@@ -201,8 +201,10 @@ async fn check_count(
         .await
         .map_err(errors::driver)?;
     if count != expected {
-        return Err(Error::Validation(format!(
-            "The filter now matches {count} documents, not the {expected} confirmed: nothing was changed. Count again."
+        return Err(Error::Validation(text!(
+            "The filter now matches {count} documents, not the {expected} confirmed: nothing was changed. Count again.",
+            count,
+            expected
         )));
     }
     Ok(())

@@ -1,7 +1,7 @@
 //! Paths in a JSON document, as JSONPath writes them (`$.items[2].name`,
 //! `$["content-type"]`), and the patterns that name some of them to leave them out of a
 //! comparison.
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 
 /// A step of a path: a field of an object or an item of an array.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,7 +60,7 @@ pub struct Pattern(Vec<Step>);
 
 impl Pattern {
     pub fn parse(text: &str) -> Result<Self> {
-        let invalid = || Error::Validation(format!("Invalid path to ignore: {text}"));
+        let invalid = || Error::Validation(text!("Invalid path to ignore: {text}", text));
         let trimmed = text.trim();
         if trimmed.is_empty() {
             return Err(invalid());

@@ -6,6 +6,7 @@ use crate::connection::Connection;
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Ddl, ObjectDescription, Property, Section, TreeNode},
+    text,
 };
 
 pub mod ddl;
@@ -45,9 +46,9 @@ pub fn quote(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
-fn checked<'a>(path: &'a [String], depth: usize, what: &str) -> Result<&'a [String]> {
+fn checked(path: &[String], depth: usize) -> Result<&[String]> {
     if path.len() != depth || path.iter().any(|part| part.is_empty()) {
-        return Err(DriverError::invalid(format!("Only {what} has this")));
+        return Err(DriverError::invalid(text!("Only a table has this")));
     }
     Ok(path)
 }
@@ -154,7 +155,7 @@ fn number(value: Option<&Value>) -> Option<i64> {
 }
 
 pub async fn columns(connection: &Connection, path: &[String]) -> Result<Vec<TableColumn>> {
-    let path = checked(path, 2, "a table")?;
+    let path = checked(path, 2)?;
     let sql = if is_view(connection, path).await? {
         // 3.1 writes the column's name in `VIEW_NAME`: `NAME` (a reserved word) has it.
         "SELECT c.\"NAME\", c.COLUMN_TYPE, c.IS_NULLABLE_COLUMN, c.COLUMN_PRECISION, \
@@ -183,7 +184,7 @@ pub async fn columns(connection: &Connection, path: &[String]) -> Result<Vec<Tab
 }
 
 pub async fn describe(connection: &Connection, path: &[String]) -> Result<ObjectDescription> {
-    let path = checked(path, 2, "a table")?;
+    let path = checked(path, 2)?;
     let columns = columns(connection, path).await?;
     let column_rows = columns
         .iter()
@@ -239,11 +240,11 @@ pub async fn describe(connection: &Connection, path: &[String]) -> Result<Object
 }
 
 pub async fn ddl(connection: &Connection, path: &[String]) -> Result<Ddl> {
-    let path = checked(path, 2, "a table")?;
+    let path = checked(path, 2)?;
     let columns = columns(connection, path).await?;
     let table = ddl::table(connection, path)
         .await?
-        .ok_or_else(|| DriverError::unsupported("A system view has no DDL"))?;
+        .ok_or_else(|| DriverError::unsupported(text!("A system view has no DDL")))?;
     Ok(Ddl {
         sql: ddl::create(path, &columns, &table),
     })

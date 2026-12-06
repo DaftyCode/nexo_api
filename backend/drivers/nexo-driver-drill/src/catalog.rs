@@ -5,6 +5,7 @@ use crate::{rest::Drill, values::rows};
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Ddl, ObjectDescription, Property, Section, TreeNode},
+    text,
 };
 use serde_json::Value as Json;
 
@@ -197,7 +198,9 @@ fn without_url_password(text: &str) -> String {
 
 async fn plugin(drill: &Drill, name: &str) -> Result<Json> {
     if name.contains(['/', '?', '#', '.']) {
-        return Err(DriverError::invalid("A storage plugin is a single name"));
+        return Err(DriverError::invalid(text!(
+            "A storage plugin is a single name"
+        )));
     }
     drill
         .send("GET", &format!("/storage/{name}.json"), None)
@@ -206,7 +209,9 @@ async fn plugin(drill: &Drill, name: &str) -> Result<Json> {
 
 pub(crate) async fn describe(drill: &Drill, path: &[String]) -> Result<ObjectDescription> {
     let [name] = path else {
-        return Err(DriverError::invalid("Only a storage plugin has a sheet"));
+        return Err(DriverError::invalid(text!(
+            "Only a storage plugin has a sheet"
+        )));
     };
     let found = plugin(drill, name).await?;
     let config = redacted(&found["config"]);
@@ -246,9 +251,9 @@ pub(crate) async fn describe(drill: &Drill, path: &[String]) -> Result<ObjectDes
 
 pub(crate) async fn ddl(drill: &Drill, path: &[String]) -> Result<Ddl> {
     let [name] = path else {
-        return Err(DriverError::invalid(
-            "Only a storage plugin has a configuration",
-        ));
+        return Err(DriverError::invalid(text!(
+            "Only a storage plugin has a configuration"
+        )));
     };
     let found = plugin(drill, name).await?;
     Ok(Ddl {

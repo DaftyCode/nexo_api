@@ -14,6 +14,7 @@ use crate::{connection::MyConnection, session::Rows};
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Property, Section, TreeNode},
+    text,
 };
 
 /// The databases MySQL and MariaDB keep for themselves: the simple view hides them.
@@ -50,7 +51,7 @@ pub(crate) fn folders(list: &[(&str, &str)], system: &[&str]) -> Vec<TreeNode> {
 }
 
 pub(crate) fn unknown() -> DriverError {
-    DriverError::invalid("There is no such object")
+    DriverError::invalid(text!("There is no such object"))
 }
 
 /// The text of a cell; `NULL` as empty, numbers as text, for names and details.

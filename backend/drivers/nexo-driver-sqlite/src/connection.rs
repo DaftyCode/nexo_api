@@ -10,6 +10,7 @@ use nexo_driver_sdk::{
     DriverError, Result, Value, limits,
     protocol::{ConnectParams, ServerInfo},
     statements::{ExecuteParams, ExecuteResult, Page, TransactionAction, TransactionState},
+    text,
 };
 use rusqlite::{Connection, InterruptHandle};
 use std::{
@@ -37,8 +38,10 @@ fn flag(name: &str, value: &str) -> Result<bool> {
     match value.trim().to_ascii_lowercase().as_str() {
         "true" | "1" | "on" | "yes" => Ok(true),
         "false" | "0" | "off" | "no" => Ok(false),
-        _ => Err(DriverError::invalid(format!(
-            "{name} is true or false, not {value}"
+        _ => Err(DriverError::invalid(text!(
+            "{name} is true or false, not {value}",
+            name,
+            value
         ))),
     }
 }
@@ -58,15 +61,15 @@ fn settings(options: &BTreeMap<String, String>, read_only: bool) -> Result<Setti
             "journal_mode" => {
                 let mode = value.trim().to_ascii_lowercase();
                 if !JOURNAL_MODES.contains(&mode.as_str()) {
-                    return Err(DriverError::invalid(format!(
-                        "journal_mode is one of {}",
-                        JOURNAL_MODES.join(", ")
+                    return Err(DriverError::invalid(text!(
+                        "journal_mode is one of {value}",
+                        value = JOURNAL_MODES.join(", ")
                     )));
                 }
                 if read_only {
-                    return Err(DriverError::invalid(
-                        "A read-only connection cannot change the journal of its file",
-                    ));
+                    return Err(DriverError::invalid(text!(
+                        "A read-only connection cannot change the journal of its file"
+                    )));
                 }
                 found.journal_mode = Some(mode);
             }
@@ -77,13 +80,16 @@ fn settings(options: &BTreeMap<String, String>, read_only: bool) -> Result<Setti
                     .ok()
                     .filter(|milliseconds| *milliseconds <= 600_000)
                     .ok_or_else(|| {
-                        DriverError::invalid("busy_timeout is milliseconds, from 0 to 600000")
+                        DriverError::invalid(text!(
+                            "busy_timeout is milliseconds, from 0 to 600000"
+                        ))
                     })?;
             }
             other => {
-                return Err(DriverError::invalid(format!(
-                    "SQLite does not take the setting {other}: use {}",
-                    SETTINGS.join(", ")
+                return Err(DriverError::invalid(text!(
+                    "SQLite does not take the setting {other}: use {value}",
+                    other,
+                    value = SETTINGS.join(", ")
                 )));
             }
         }
@@ -154,10 +160,10 @@ pub(crate) struct SqliteConnection {
 }
 
 pub(crate) fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 fn ended() -> DriverError {
-    DriverError::closed("The connection was closed: connect again")
+    DriverError::closed(text!("The connection was closed: connect again"))
 }
 
 impl SqliteConnection {
@@ -182,10 +188,12 @@ impl SqliteConnection {
                     let _ = opened.send(Err(error));
                 }
             })
-            .map_err(|error| DriverError::internal(error.to_string()))?;
+            .map_err(|error| {
+                DriverError::internal(nexo_driver_sdk::Text::verbatim(error.to_string()))
+            })?;
         let (server, interrupt) = tokio::time::timeout(limits::connect(), opening)
             .await
-            .map_err(|_| DriverError::timeout("The database file stayed locked"))?
+            .map_err(|_| DriverError::timeout(text!("The database file stayed locked")))?
             .map_err(|_| ended())??;
         let connection = Self {
             commands,

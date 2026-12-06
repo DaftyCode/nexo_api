@@ -5,6 +5,7 @@ use crate::{Flavour, error::answer_error, http::Client};
 use nexo_driver_sdk::{
     Column, DriverError, Result, Value, ValueKind,
     explain::{ExplainMode, Plan, PlanNode},
+    text,
 };
 use serde_json::{Value as Json, json};
 
@@ -76,9 +77,9 @@ async fn post(client: &Client, path: &str, body: &Json) -> Result<Json> {
     if answer.status == 404
         || (answer.status == 400 && String::from_utf8_lossy(&answer.body).contains("no handler"))
     {
-        return Err(DriverError::invalid(
-            "This server has no SQL API: it needs the SQL feature of Elasticsearch or the SQL plugin of OpenSearch",
-        ));
+        return Err(DriverError::invalid(text!(
+            "This server has no SQL API: it needs the SQL feature of Elasticsearch or the SQL plugin of OpenSearch"
+        )));
     }
     if answer.status >= 400 {
         return Err(answer_error(&answer));

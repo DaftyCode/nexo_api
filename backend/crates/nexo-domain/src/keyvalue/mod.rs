@@ -8,7 +8,7 @@ use serde::Serialize;
 mod tests;
 mod words;
 
-use words::{CONTAINERS, DANGEROUS, READS, REFUSED};
+use words::{CONTAINERS, DANGEROUS, READS, refusal};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -27,8 +27,8 @@ pub struct CommandClass {
     /// It must be confirmed by typing its name.
     pub dangerous: bool,
     /// The console never sends it: why, as a message.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub refused: Option<String>,
+    #[serde(skip)]
+    pub refused: Option<crate::Text>,
 }
 
 impl CommandClass {
@@ -58,10 +58,7 @@ pub fn classify_command(args: &[String]) -> CommandClass {
         // A family whose every subcommand only reads.
         || matches!(first, "XINFO" | "OBJECT" | "LATENCY" | "PUBSUB" | "COMMAND")
             && !DANGEROUS.contains(&name.as_str());
-    let refused = REFUSED
-        .iter()
-        .find(|(command, _)| *command == first)
-        .map(|(_, why)| (*why).to_owned());
+    let refused = refusal(first);
     CommandClass {
         dangerous: DANGEROUS.contains(&name.as_str()) || DANGEROUS.contains(&first),
         kind: if reads {

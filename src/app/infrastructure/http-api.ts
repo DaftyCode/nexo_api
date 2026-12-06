@@ -6,6 +6,7 @@ import { GitPayload } from '../application/payloads';
 import { GitOperation } from '../application/operations';
 import { Health, Workspace, WorkspaceDocument } from '../domain/models';
 import { SecretSummary } from '../domain/secrets';
+import { readMessage } from '../domain/messages';
 
 /**
  * Backend adapter. The desktop window receives a per-run token from the shell; the browser
@@ -19,10 +20,11 @@ export class HttpApi implements ApiPort {
   async initialize() {
     if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
     const { invoke } = await import('@tauri-apps/api/core');
-    // The desktop shell reports a startup failure of its local service as an error.
+    const { desktopFailure } = await import('./desktop-command');
+    // The desktop shell reports a startup failure of its local service as a message.
     const info = await invoke<{ base_url: string; token: string }>('desktop_info').catch(
       (error: unknown) => {
-        throw new ApiFailure(String(error), 'unavailable', 0);
+        throw desktopFailure(error, 'unavailable');
       },
     );
     this.base = info.base_url;
@@ -37,18 +39,28 @@ export class HttpApi implements ApiPort {
       );
     } catch (error) {
       if (error instanceof HttpErrorResponse) {
-        const payload = error.error as { error?: string; code?: string; detail?: unknown } | null;
+        const payload = error.error as {
+          error?: string;
+          code?: string;
+          detail?: unknown;
+          template?: string;
+          params?: unknown;
+        } | null;
         if (error.status === 0)
           throw new ApiFailure(
             'Cannot reach the Nexo backend. Start the backend service.',
             'unreachable',
             0,
           );
+        const message = payload?.error ?? `Request failed (${error.status})`;
         throw new ApiFailure(
-          payload?.error ?? `Request failed (${error.status})`,
+          message,
           payload?.code ?? 'http',
           error.status,
           payload?.detail,
+          payload?.template
+            ? readMessage({ text: message, template: payload.template, params: payload.params })
+            : undefined,
         );
       }
       throw error;

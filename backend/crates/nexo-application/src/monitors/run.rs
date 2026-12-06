@@ -3,6 +3,7 @@
 use super::*;
 use crate::environments::Sender;
 use nexo_domain::Document;
+use nexo_domain::{Text, text};
 use std::time::Duration;
 
 /// How often a run in progress is asked how it goes.
@@ -42,9 +43,12 @@ impl Summary {
             self.requests += 1;
             if result["error"].is_string() || result["status"] == 0 {
                 self.failed_requests += 1;
-                self.failure(
-                    json!({"request": cut(&result["name"]), "error": cut(&result["error"])}),
-                );
+                let mut failure =
+                    json!({"request": cut(&result["name"]), "error": cut(&result["error"])});
+                if result["errorText"].is_object() {
+                    failure["errorText"] = result["errorText"].clone();
+                }
+                self.failure(failure);
             }
         }
         for assertion in view["assertions"].as_array().into_iter().flatten() {
@@ -102,7 +106,13 @@ impl Application {
         let Some(id) = monitor.value[field].as_str().filter(|id| !id.is_empty()) else {
             return Ok(None);
         };
-        let gone = || Error::Validation(format!("The {field} of this monitor no longer exists"));
+        let gone = || {
+            Error::Validation(if field == "environment" {
+                text!("The environment of this monitor no longer exists")
+            } else {
+                text!("The collection of this monitor no longer exists")
+            })
+        };
         let document = self
             .workspaces
             .document(&DocumentId::parse(id).map_err(|_| gone())?)
@@ -120,11 +130,11 @@ impl Application {
         let collection = self
             .monitor_part(monitor, "collection", DocumentKind::Collection)
             .await?
-            .ok_or_else(|| Error::Validation("Choose the collection to run".into()))?;
+            .ok_or_else(|| Error::Validation(text!("Choose the collection to run")))?;
         let mut collection = collection.value;
         if let Some(id) = value["folder"].as_str().filter(|id| !id.is_empty()) {
             let folder = folder(&collection["item"], id).ok_or_else(|| {
-                Error::Validation("The folder of this monitor no longer exists".into())
+                Error::Validation(text!("The folder of this monitor no longer exists"))
             })?;
             collection["item"] = json!([folder]);
         }
@@ -187,14 +197,15 @@ impl Application {
                 ("completed", None) => ("failed", None),
                 (_, error) => (
                     "error",
-                    Some(error.unwrap_or_else(|| "The run did not finish".into())),
+                    Some(error.unwrap_or_else(|| text!("The run did not finish"))),
                 ),
             },
-            Err(error) => ("error", Some(error.to_string())),
+            Err(error) => ("error", Some(error.text())),
         };
         entry["state"] = json!(state);
         if let Some(error) = error {
-            entry["error"] = cut(&json!(error));
+            error.put(&mut entry, "error");
+            entry["error"] = cut(&entry["error"]);
         }
         entry
     }
@@ -204,7 +215,7 @@ impl Application {
         &self,
         monitor: &Document,
         summary: &mut Summary,
-    ) -> Result<(String, Option<String>)> {
+    ) -> Result<(String, Option<Text>)> {
         let payload = self.monitor_payload(monitor).await?;
         let allow_changes = monitor.value["allowChanges"] == true;
         let payload = self.checked(Operation::Run, payload).await?;
@@ -213,7 +224,7 @@ impl Application {
             .await?;
         let id = started["id"]
             .as_str()
-            .ok_or_else(|| Error::Infrastructure("The run did not start".into()))?
+            .ok_or_else(|| Error::Infrastructure(text!("The run did not start")))?
             .to_string();
         let mut after = json!({});
         loop {
@@ -224,7 +235,9 @@ impl Application {
             after = view["counts"].clone();
             let state = view["state"].as_str().unwrap_or("failed");
             if !matches!(state, "running" | "paused") {
-                let error = view["error"].as_str().map(String::from);
+                // The message as the engine wrote it, or its English words.
+                let error = Text::from_json(&view["errorText"])
+                    .or_else(|| view["error"].as_str().map(Text::verbatim));
                 return Ok((state.to_string(), error));
             }
         }

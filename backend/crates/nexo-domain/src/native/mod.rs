@@ -18,7 +18,7 @@ mod tests;
 
 pub use options::{Backup, BackupFormat, Content, Restore, Script};
 
-use crate::{Error, Result};
+use crate::{Error, Result, Text, text};
 
 /// Stands for the private temporary folder of a run, in arguments, environment and files.
 /// It has control characters, which no name or path accepted here has.
@@ -88,14 +88,14 @@ pub fn candidates(driver: &str, need: Need) -> Result<&'static [Tool]> {
         ("mysql", Need::Backup) => &[Tool::MysqlDump, Tool::MariadbDump],
         ("mysql", Need::RestorePlain | Need::Script) => &[Tool::Mysql, Tool::Mariadb],
         ("mysql", _) => {
-            return Err(invalid(
-                "MySQL and MariaDB back up a database at a time, as SQL",
-            ));
+            return Err(invalid(text!(
+                "MySQL and MariaDB back up a database at a time, as SQL"
+            )));
         }
         _ => {
-            return Err(invalid(
-                "The local client tools are for PostgreSQL, MySQL and MariaDB connections",
-            ));
+            return Err(invalid(text!(
+                "The local client tools are for PostgreSQL, MySQL and MariaDB connections"
+            )));
         }
     })
 }
@@ -148,16 +148,21 @@ impl Invocation {
     }
 }
 
-fn invalid(message: &str) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
-/// A text that becomes a value: no control characters (nor the [`TEMP`] mark).
+/// A text that becomes a value: no control characters (nor the [`TEMP`] mark). `what` names
+/// it: `name`, `path`, `user`, `password` or `server`.
 fn plain(text: &str, what: &str) -> Result<()> {
     if text.chars().any(char::is_control) {
-        return Err(Error::Validation(format!(
-            "The {what} cannot have line breaks or control characters"
-        )));
+        return Err(Error::Validation(match what {
+            "name" => text!("The name cannot have line breaks or control characters"),
+            "path" => text!("The path cannot have line breaks or control characters"),
+            "user" => text!("The user cannot have line breaks or control characters"),
+            "password" => text!("The password cannot have line breaks or control characters"),
+            _ => text!("The server cannot have line breaks or control characters"),
+        }));
     }
     Ok(())
 }
@@ -165,7 +170,10 @@ fn plain(text: &str, what: &str) -> Result<()> {
 /// The name of a schema, table or database: 1 to 256 characters, no control characters.
 pub fn object_name(name: &str) -> Result<&str> {
     if name.is_empty() || name.chars().count() > 256 {
-        return Err(Error::Validation(format!("The name {name:?} is not valid")));
+        return Err(Error::Validation(text!(
+            "The name {name} is not valid",
+            name = format!("{:?}", name)
+        )));
     }
     plain(name, "name")?;
     Ok(name)
@@ -176,9 +184,9 @@ pub fn file_path(path: &str) -> Result<&str> {
     plain(path, "path")?;
     let absolute = std::path::Path::new(path).is_absolute();
     if path.len() > 4096 || !absolute || path.starts_with('-') {
-        return Err(invalid(
-            "Choose the file with the dialog: its whole path is needed",
-        ));
+        return Err(invalid(text!(
+            "Choose the file with the dialog: its whole path is needed"
+        )));
     }
     Ok(path)
 }
@@ -188,7 +196,7 @@ pub fn backup(tool: Tool, target: &Target, backup: &Backup, mariadb: bool) -> Re
     match tool {
         Tool::PgDump | Tool::PgDumpAll => postgres::backup(tool, target, backup),
         Tool::MysqlDump | Tool::MariadbDump => mysql::backup(tool, target, backup, mariadb),
-        _ => Err(invalid("This tool does not make backups")),
+        _ => Err(invalid(text!("This tool does not make backups"))),
     }
 }
 
@@ -202,7 +210,7 @@ pub fn restore(
     match tool {
         Tool::PgRestore | Tool::Psql => postgres::restore(tool, target, restore),
         Tool::Mysql | Tool::Mariadb => mysql::input(tool, target, &restore.path, true, mariadb),
-        _ => Err(invalid("This tool does not restore backups")),
+        _ => Err(invalid(text!("This tool does not restore backups"))),
     }
 }
 
@@ -213,6 +221,6 @@ pub fn script(tool: Tool, target: &Target, script: &Script, mariadb: bool) -> Re
         Tool::Mysql | Tool::Mariadb => {
             mysql::input(tool, target, &script.path, script.stop_on_error, mariadb)
         }
-        _ => Err(invalid("This tool does not run scripts")),
+        _ => Err(invalid(text!("This tool does not run scripts"))),
     }
 }

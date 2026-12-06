@@ -1,3 +1,4 @@
+import { catalogKey } from '../messages';
 /**
  * Comparing two databases (DB-24): what the backend answers of their structure and their
  * data, and what the interface needs to show it (the two DDLs line by line, a table's schema
@@ -102,19 +103,23 @@ export interface CompareWarning {
   params: Record<string, string>;
 }
 
-/** The warnings of a script, as the backend sends them (a text, or a text and its values). */
+/**
+ * The warnings of a script, as the backend sends them: a text, a text and its values, or a
+ * driver's message (`{text, template, params}`), whose key is its template.
+ */
 export function readWarnings(value: unknown): CompareWarning[] {
   return (Array.isArray(value) ? value : []).flatMap((each): CompareWarning[] => {
     if (typeof each === 'string') return [{ text: each, params: {} }];
-    const read = (each ?? {}) as { text?: unknown; params?: unknown };
+    const read = (each ?? {}) as { text?: unknown; template?: unknown; params?: unknown };
     if (typeof read.text !== 'string') return [];
+    const text = typeof read.template === 'string' ? catalogKey(read.template) : read.text;
     const params = Object.fromEntries(
       Object.entries((read.params ?? {}) as Record<string, unknown>).map(([k, v]) => [
         k,
         String(v),
       ]),
     );
-    return [{ text: read.text, params }];
+    return [{ text, params }];
   });
 }
 

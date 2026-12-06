@@ -1,5 +1,6 @@
 //! Rows from JSON or CSV, with the type of each column inferred.
 use super::*;
+use nexo_domain::text;
 
 /// Parses JSON or CSV content (or `rows`) into objects.
 pub fn parse_rows(payload: &Value) -> Result<Vec<Map<String, Value>>> {
@@ -9,7 +10,7 @@ pub fn parse_rows(payload: &Value) -> Result<Vec<Map<String, Value>>> {
             let text = content.trim();
             if text.starts_with('[') || text.starts_with('{') {
                 serde_json::from_str(text)
-                    .map_err(|error| invalid(format!("Invalid JSON dataset: {error}")))?
+                    .map_err(|error| invalid(text!("Invalid JSON dataset: {error}", error)))?
             } else {
                 Value::Array(parse_csv(content)?.into_iter().map(Value::Object).collect())
             }
@@ -17,19 +18,19 @@ pub fn parse_rows(payload: &Value) -> Result<Vec<Map<String, Value>>> {
         _ => Value::Null,
     };
     let Value::Array(rows) = rows else {
-        return Err(invalid(
-            "Dataset must contain an array with at most 100,000 rows",
-        ));
+        return Err(invalid(text!(
+            "Dataset must contain an array with at most 100,000 rows"
+        )));
     };
     if rows.len() > MAX_ROWS {
-        return Err(invalid(
-            "Dataset must contain an array with at most 100,000 rows",
-        ));
+        return Err(invalid(text!(
+            "Dataset must contain an array with at most 100,000 rows"
+        )));
     }
     rows.into_iter()
         .map(|row| match row {
             Value::Object(object) => Ok(object),
-            _ => Err(invalid("Every dataset row must be an object")),
+            _ => Err(invalid(text!("Every dataset row must be an object"))),
         })
         .collect()
 }
@@ -90,7 +91,7 @@ pub fn parse_csv(text: &str) -> Result<Vec<Map<String, Value>>> {
         records.push(row);
     }
     if quoted {
-        return Err(invalid("Unclosed CSV quote"));
+        return Err(invalid(text!("Unclosed CSV quote")));
     }
     let mut records = records.into_iter();
     let headers: Vec<String> = records

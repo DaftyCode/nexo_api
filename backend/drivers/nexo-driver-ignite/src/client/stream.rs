@@ -3,7 +3,7 @@
 //! negotiation, so `prefer` tries TLS first and then a plain connection.
 use super::{Io, PORT};
 use nexo_driver_sdk::{
-    DriverError, HostLink, Result, net, protocol::ConnectParams, protocol::TlsMode, tls,
+    DriverError, HostLink, Result, net, protocol::ConnectParams, protocol::TlsMode, text, tls,
 };
 use rustls_pki_types::ServerName;
 use tokio_rustls::TlsConnector;
@@ -15,7 +15,7 @@ pub fn host_of(params: &ConnectParams) -> Result<String> {
         .as_deref()
         .map(str::trim)
         .filter(|host| !host.is_empty())
-        .ok_or_else(|| DriverError::invalid("Write the address of an Ignite node"))?;
+        .ok_or_else(|| DriverError::invalid(text!("Write the address of an Ignite node")))?;
     Ok(host.trim_matches(['[', ']']).to_owned())
 }
 
@@ -26,14 +26,21 @@ async fn secured(
     port: u16,
 ) -> Result<Box<dyn Io>> {
     let config = tls::client_config(&params.tls)?
-        .ok_or_else(|| DriverError::tls("TLS is not set up for this connection"))?;
+        .ok_or_else(|| DriverError::tls(text!("TLS is not set up for this connection")))?;
     let server = ServerName::try_from(name.to_owned())
-        .map_err(|error| DriverError::tls(error.to_string()))?;
+        .map_err(|error| DriverError::tls(nexo_driver_sdk::Text::verbatim(error.to_string())))?;
     let stream = net::connect(host, &params.connection, name, port).await?;
     let secured = TlsConnector::from(config)
         .connect(server, stream)
         .await
-        .map_err(|error| DriverError::tls(format!("TLS with {name}:{port} failed: {error}")))?;
+        .map_err(|error| {
+            DriverError::tls(text!(
+                "TLS with {name}:{port} failed: {error}",
+                name,
+                port,
+                error
+            ))
+        })?;
     Ok(Box::new(secured))
 }
 

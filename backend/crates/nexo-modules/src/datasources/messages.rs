@@ -1,7 +1,7 @@
 //! How the application's requests and the drivers' answers and errors translate.
 use crate::connections::ConnectionSettings;
 use nexo_application::ports::SqlConnection;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use nexo_driver_sdk::{
     DriverError,
     protocol::{ConnectParams, TlsSettings},
@@ -17,22 +17,23 @@ pub(super) fn database_error(error: DriverError) -> Error {
         .unwrap_or_else(|| "internal".into());
     Error::Database {
         code,
-        message: error.message,
-        detail: error.detail,
+        message: crate::driver_text(&error),
+        detail: error.detail.map(|detail| *detail),
     }
 }
 
 pub(super) fn to_json(value: impl Serialize) -> Result<Value> {
-    serde_json::to_value(value).map_err(|error| Error::Infrastructure(error.to_string()))
+    serde_json::to_value(value)
+        .map_err(|error| Error::Infrastructure(Text::verbatim(error.to_string())))
 }
 
 /// The settings of a connection as its driver reads them.
 pub(super) fn connect_params(session: &str, connection: SqlConnection) -> Result<ConnectParams> {
     let mode =
         serde_json::from_value(Value::String(connection.tls.mode.clone())).map_err(|_| {
-            Error::Validation(format!(
-                "Unknown TLS mode {}: use disable, prefer, require or verify",
-                connection.tls.mode
+            Error::Validation(text!(
+                "Unknown TLS mode {mode}: use disable, prefer, require or verify",
+                mode = connection.tls.mode
             ))
         })?;
     Ok(ConnectParams {

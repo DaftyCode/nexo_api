@@ -1,6 +1,6 @@
 //! CSV as RFC 4180 writes it: a cell with the separator, a quote or a line break goes in
 //! quotes, its quotes doubled; a null is an empty cell.
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 
 /// A line of cells, ending with CRLF.
 pub fn csv_line(cells: &[Option<String>], separator: char) -> String {
@@ -56,9 +56,9 @@ pub fn read_csv(text: &str, separator: char) -> Result<Vec<Vec<String>>> {
         }
     }
     if quoted {
-        return Err(Error::Validation(
-            "The file is not valid CSV: a quote is never closed".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "The file is not valid CSV: a quote is never closed"
+        )));
     }
     if !cell.is_empty() || !record.is_empty() {
         record.push(cell);

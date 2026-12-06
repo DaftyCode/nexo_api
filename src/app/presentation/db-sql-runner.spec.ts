@@ -59,6 +59,15 @@ function execute(payload: Record<string, unknown>) {
           notices: [
             { severity: 'warning', message: 'careful' },
             { severity: 'info', message: 'just so you know' },
+            {
+              severity: 'info',
+              message: 'Last inserted id: 7',
+              messageText: {
+                text: 'Last inserted id: 7',
+                template: 'Last inserted id: {id}',
+                params: { id: '7' },
+              },
+            },
           ],
         }
       : {}),
@@ -175,6 +184,7 @@ describe('the SQL runner', () => {
     expect(text).toContain('3 rows changed');
     expect(text).toContain('careful');
     expect(text).toContain('just so you know');
+    expect(text).toContain('Last inserted id: 7');
   });
 
   it('says there is nothing to run at the cursor of an empty editor', async () => {

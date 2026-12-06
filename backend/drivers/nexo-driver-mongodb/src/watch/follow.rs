@@ -1,6 +1,7 @@
 //! Reading a change stream in the background, and opening it again after its last change
 //! when the connection drops.
 use super::*;
+use nexo_driver_sdk::text;
 
 /// Server errors after which a change stream resumes, for servers older than 4.4 that do not
 /// label them (the change streams specification): a server shutting down or stepping down,
@@ -48,7 +49,7 @@ pub(super) async fn follow(
         };
         if !transient(&error) {
             let mut log = lock(&log);
-            log.emit("error", json!({ "message": explain(error).to_string() }));
+            log.emit("error", said(explain(error).into()));
             log.set("error");
             return;
         }
@@ -58,17 +59,24 @@ pub(super) async fn follow(
             attempt += 1;
             if attempt > RETRIES {
                 let mut log = lock(&log);
-                log.emit("error", json!({ "message": format!("The connection was lost and could not be opened again {RETRIES} times") }));
+                log.emit(
+                    "error",
+                    said(text!(
+                        "The connection was lost and could not be opened again {retries} times",
+                        retries = RETRIES
+                    )),
+                );
                 log.set("error");
                 return;
             }
             {
                 let mut log = lock(&log);
                 log.set("connecting");
-                log.emit(
-                    "reconnecting",
-                    json!({ "attempt": attempt, "message": explain(error.clone()).to_string() }),
-                );
+                log.emit("reconnecting", {
+                    let mut data = said(explain(error.clone()).into());
+                    data["attempt"] = json!(attempt);
+                    data
+                });
             }
             tokio::time::sleep(Duration::from_secs(u64::from(attempt.min(5)))).await;
             match open(&client, &plan, token.clone()).await {
@@ -76,7 +84,7 @@ pub(super) async fn follow(
                 Err(failure) if transient(&failure) => continue,
                 Err(failure) => {
                     let mut log = lock(&log);
-                    log.emit("error", json!({ "message": explain(failure).to_string() }));
+                    log.emit("error", said(explain(failure).into()));
                     log.set("error");
                     return;
                 }
@@ -86,4 +94,9 @@ pub(super) async fn follow(
         log.set("connected");
         log.emit("resumed", json!({ "attempt": attempt }));
     }
+}
+
+/// What a failure says: in English, and as the message the interface translates.
+fn said(text: nexo_driver_sdk::Text) -> serde_json::Value {
+    json!({"message": text.text.clone(), "messageText": text})
 }

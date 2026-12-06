@@ -6,6 +6,7 @@ use crate::{Application, datasource::classify_sql, operations::Operation, ports:
 use nexo_domain::{
     Error, Result, WorkspaceId,
     sql::StatementKind,
+    text,
     transfer_file::{FileFormat, FileWriter, dated, read_rows},
 };
 use serde_json::{Value, json};
@@ -42,7 +43,7 @@ impl Application {
     pub(super) fn task_files(&self) -> Result<Arc<dyn TaskFiles>> {
         self.task_files
             .clone()
-            .ok_or_else(|| Error::Validation("Tasks with files run in the desktop app".into()))
+            .ok_or_else(|| Error::Validation(text!("Tasks with files run in the desktop app")))
     }
 
     /// `export`: what a query reads, written to a file.
@@ -62,9 +63,9 @@ impl Application {
         let outcome = async {
             let driver = self.sql_sessions.get(&session)?.driver.clone();
             if classify_sql(sql, &driver) != StatementKind::Read {
-                return Err(Error::Validation(
-                    "An export writes what a query reads: the statement changes something".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "An export writes what a query reads: the statement changes something"
+                )));
             }
             let mut page = self
                 .datasource(
@@ -114,7 +115,7 @@ impl Application {
         let path = task["file"].as_str().unwrap_or_default();
         let bytes = files.read(path, READ_LIMIT).await?;
         let text = String::from_utf8(bytes)
-            .map_err(|_| Error::Validation(format!("{path} is not UTF-8 text")))?;
+            .map_err(|_| Error::Validation(text!("{path} is not UTF-8 text", path)))?;
         let (columns, rows) = read_rows(&text, format, separator, task["emptyAsNull"] != false)?;
         let stop_on_error = task["stopOnError"] != false;
         let confirm = Authorized::of(task).allows("writes");
@@ -154,10 +155,11 @@ impl Application {
                 }
             }
             match first_failure {
-                Some(failure) if failed > 0 => Err(Error::Validation(format!(
-                    "{failed} rows were refused; row {}: {}",
-                    failure["position"],
-                    failure["error"].as_str().unwrap_or_default()
+                Some(failure) if failed > 0 => Err(Error::Validation(text!(
+                    "{failed} rows were refused; row {value}: {value2}",
+                    failed,
+                    value = failure["position"],
+                    value2 = failure["error"].as_str().unwrap_or_default()
                 ))),
                 _ => Ok(()),
             }

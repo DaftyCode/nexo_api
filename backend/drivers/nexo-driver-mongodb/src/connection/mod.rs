@@ -4,8 +4,10 @@ use crate::error::{Error, Result};
 use crate::{limits, tls::TlsFiles};
 use mongodb::options::{AuthMechanism, ClientOptions, Tls, TlsOptions};
 use nexo_driver_sdk::{
+    Text,
     document::options as names,
     protocol::{ConnectParams, ProxySettings},
+    text,
 };
 use std::{path::Path, time::Duration};
 
@@ -47,7 +49,7 @@ impl DatabaseConnection {
             .options
             .get(names::URI)
             .filter(|uri| !uri.trim().is_empty())
-            .ok_or_else(|| invalid("Write the URI of the connection (mongodb://…)"))?;
+            .ok_or_else(|| invalid(text!("Write the URI of the connection (mongodb://…)")))?;
         Ok(Self {
             name: params.connection.clone(),
             uri: uri.clone(),
@@ -64,17 +66,17 @@ impl DatabaseConnection {
     }
 }
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// Checks what can be checked without a network: the scheme, unresolved variables and
 /// options Nexo does not accept.
 pub fn check_uri(uri: &str) -> Result<()> {
     if !(uri.starts_with("mongodb://") || uri.starts_with("mongodb+srv://")) {
-        return Err(invalid(
-            "A MongoDB URI starts with mongodb:// or mongodb+srv://",
-        ));
+        return Err(invalid(text!(
+            "A MongoDB URI starts with mongodb:// or mongodb+srv://"
+        )));
     }
     if let Some(start) = uri.find("{{") {
         let name = uri[start..]
@@ -82,8 +84,9 @@ pub fn check_uri(uri: &str) -> Result<()> {
             .next()
             .unwrap_or_default()
             .trim_start_matches('{');
-        return Err(invalid(format!(
-            "The URI uses {{{{{name}}}}}, which is not defined in the active environment"
+        return Err(invalid(text!(
+            "The URI uses {{{{{name}}}}}, which is not defined in the active environment",
+            name
         )));
     }
     let query = uri.split_once('?').map(|(_, query)| query).unwrap_or("");
@@ -103,8 +106,9 @@ pub fn check_uri(uri: &str) -> Result<()> {
         ]
         .contains(&key.to_ascii_lowercase().as_str())
         {
-            return Err(invalid(format!(
-                "Nexo does not read files named in a URI ({key}): paste the certificates in the connection's TLS settings"
+            return Err(invalid(text!(
+                "Nexo does not read files named in a URI ({key}): paste the certificates in the connection's TLS settings",
+                key
             )));
         }
     }
@@ -114,9 +118,9 @@ pub fn check_uri(uri: &str) -> Result<()> {
         && !enabled("tlsAllowInvalidCertificates")
         && !enabled("tlsInsecure")
     {
-        return Err(invalid(
-            "Invalid host names cannot be allowed on their own: allow invalid certificates instead (tlsAllowInvalidCertificates=true)",
-        ));
+        return Err(invalid(text!(
+            "Invalid host names cannot be allowed on their own: allow invalid certificates instead (tlsAllowInvalidCertificates=true)"
+        )));
     }
     Ok(())
 }
@@ -140,9 +144,9 @@ pub async fn options(
             | Some(AuthMechanism::ScramSha256)
             | Some(AuthMechanism::MongoDbX509) => {}
             Some(other) => {
-                return Err(invalid(format!(
-                    "The {} authentication mechanism is not supported yet; use SCRAM-SHA-256, SCRAM-SHA-1 or X.509",
-                    other.as_str()
+                return Err(invalid(text!(
+                    "The {other} authentication mechanism is not supported yet; use SCRAM-SHA-256, SCRAM-SHA-1 or X.509",
+                    other = other.as_str()
                 )));
             }
         }
@@ -154,23 +158,23 @@ pub async fn options(
             .as_ref()
             .is_some_and(|credential| credential.mechanism == Some(AuthMechanism::MongoDbX509))
         {
-            return Err(invalid(
-                "X.509 authentication uses the client certificate, not a password",
-            ));
+            return Err(invalid(text!(
+                "X.509 authentication uses the client certificate, not a password"
+            )));
         }
         let Some(credential) = options
             .credential
             .as_mut()
             .filter(|credential| credential.username.is_some())
         else {
-            return Err(invalid(
-                "Add the user name to the URI (mongodb://user@host) to sign in with a password",
-            ));
+            return Err(invalid(text!(
+                "Add the user name to the URI (mongodb://user@host) to sign in with a password"
+            )));
         };
         if credential.password.is_some() {
-            return Err(invalid(
-                "The URI already has a password: keep it only in the password field",
-            ));
+            return Err(invalid(text!(
+                "The URI already has a password: keep it only in the password field"
+            )));
         }
         credential.password = Some(password.to_string());
     }
@@ -190,9 +194,9 @@ pub async fn options(
     let mut tls = match options.tls.take() {
         Some(Tls::Enabled(tls)) => tls,
         Some(Tls::Disabled) if material => {
-            return Err(invalid(
-                "TLS is off in this URI (tls=false): turn it on to use certificates",
-            ));
+            return Err(invalid(text!(
+                "TLS is off in this URI (tls=false): turn it on to use certificates"
+            )));
         }
         Some(Tls::Disabled) => {
             options.tls = Some(Tls::Disabled);
@@ -202,9 +206,9 @@ pub async fn options(
         None => return Ok((options, TlsFiles::default())),
     };
     if tls.ca_file_path.is_some() || tls.cert_key_file_path.is_some() {
-        return Err(invalid(
-            "Nexo does not read files named in a URI: paste the certificates in the connection's TLS settings",
-        ));
+        return Err(invalid(text!(
+            "Nexo does not read files named in a URI: paste the certificates in the connection's TLS settings"
+        )));
     }
     let files = TlsFiles::write(
         tls_directory,

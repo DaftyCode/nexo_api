@@ -4,6 +4,7 @@ use super::{Sql, State, batch, query_rows};
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     statements::{TransactionAction, TransactionState},
+    text,
 };
 
 const LEVELS: [&str; 5] = [
@@ -33,9 +34,10 @@ pub(super) async fn run(
     if let Some(level) = isolation {
         let level = level.trim().to_ascii_uppercase();
         if !LEVELS.contains(&level.as_str()) {
-            return Err(DriverError::invalid(format!(
-                "SQL Server has no isolation level {level}: use {}",
-                LEVELS.join(", ")
+            return Err(DriverError::invalid(text!(
+                "SQL Server has no isolation level {level}: use {value}",
+                level,
+                value = LEVELS.join(", ")
             )));
         }
         batch(client, &format!("SET TRANSACTION ISOLATION LEVEL {level}")).await?;

@@ -34,3 +34,15 @@ pub use host::{DriverHost, Executables, Folder, HostConfig, LogSink, NoModules};
 pub use local_ai::{LocalModels, Probe, SystemProbe};
 pub use modules::Modules;
 pub use store::{ModuleStore, StoreConfig};
+
+/// What a driver said, with the template and values it wrote it from: the server's own
+/// words come without them and are shown as they are.
+pub(crate) fn driver_text(error: &nexo_driver_sdk::DriverError) -> nexo_domain::Text {
+    nexo_domain::Text::from_parts(error.message.clone(), error.template.clone(), &error.params)
+}
+
+/// A message of Nexo as a driver error carries it.
+pub(crate) fn sdk_text(text: &nexo_domain::Text) -> nexo_driver_sdk::Text {
+    serde_json::from_value(text.json())
+        .unwrap_or_else(|_| nexo_driver_sdk::Text::verbatim(text.as_str()))
+}

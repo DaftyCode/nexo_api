@@ -8,6 +8,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result, Value as Cell,
     keyvalue::{Element, GetParams, KeyValue},
+    text,
 };
 use redis::{Cmd, cmd};
 
@@ -17,9 +18,9 @@ pub(crate) async fn get(connection: &Conn, params: GetParams) -> Result<KeyValue
     let run = |command: Cmd| async move { connection.run(&command).await.map_err(failure) };
     let kind = text(&run(cmd("TYPE").arg(&key).clone()).await?).unwrap_or_default();
     if kind == "none" {
-        return Err(DriverError::invalid(
-            "The key does not exist (or has just expired)",
-        ));
+        return Err(DriverError::invalid(text!(
+            "The key does not exist (or has just expired)"
+        )));
     }
     let ttl = integer(&run(cmd("PTTL").arg(&key).clone()).await?).unwrap_or(-1);
     let encoding = run(cmd("OBJECT").arg("ENCODING").arg(&key).clone())

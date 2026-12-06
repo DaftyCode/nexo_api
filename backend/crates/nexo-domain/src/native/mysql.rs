@@ -4,7 +4,7 @@
 //! standard input. `mysqldump` takes the database and its tables as names after the options:
 //! those cannot start with `-`, so that none reads as an option.
 use super::{Backup, BackupFormat, Content, Invocation, TEMP, Target, Tool, invalid, plain};
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 
 /// `value` quoted for an options file: between double quotes, `\` and `"` escaped.
 fn quoted(value: &str) -> String {
@@ -60,8 +60,9 @@ fn connection(invocation: &mut Invocation, target: &Target, mariadb: bool) -> Re
 fn positional(name: &str) -> Result<&str> {
     let name = super::object_name(name)?;
     if name.starts_with('-') {
-        return Err(Error::Validation(format!(
-            "The MySQL client cannot be given the name {name}: it starts with -"
+        return Err(Error::Validation(text!(
+            "The MySQL client cannot be given the name {name}: it starts with -",
+            name
         )));
     }
     Ok(name)
@@ -72,7 +73,7 @@ fn database(target: &Target) -> Result<&str> {
         .database
         .as_deref()
         .filter(|name| !name.trim().is_empty())
-        .ok_or_else(|| invalid("Choose the database"))
+        .ok_or_else(|| invalid(text!("Choose the database")))
 }
 
 pub(super) fn backup(
@@ -82,14 +83,14 @@ pub(super) fn backup(
     mariadb: bool,
 ) -> Result<Invocation> {
     if backup.server || backup.format != BackupFormat::Plain {
-        return Err(invalid(
-            "MySQL and MariaDB back up a database at a time, as SQL",
-        ));
+        return Err(invalid(text!(
+            "MySQL and MariaDB back up a database at a time, as SQL"
+        )));
     }
     if !backup.schemas.is_empty() || backup.compress.is_some() {
-        return Err(invalid(
-            "A MySQL backup names tables of its database, without compression",
-        ));
+        return Err(invalid(text!(
+            "A MySQL backup names tables of its database, without compression"
+        )));
     }
     let mut invocation = Invocation::new(tool);
     invocation.arg("--result-file", &backup.path);

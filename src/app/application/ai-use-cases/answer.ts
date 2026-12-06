@@ -1,6 +1,7 @@
 import { AiMessage, AiStep, stepOf, thoughtSeconds } from '../../domain/ai';
 import type { AiContext, AiToolResult } from '../payloads';
 import { ExecutionPort } from '../ports';
+import { readMessage } from '../../domain/messages';
 
 /** How often a running answer is asked what it gained. */
 export const POLL = 120;
@@ -16,6 +17,8 @@ interface Polled {
   done: boolean;
   stop?: string | null;
   error?: string | null;
+  /** The error as the message to translate, when Nexo wrote it. */
+  errorText?: unknown;
 }
 
 /** An answer as far as it has come: its text, its reasoning and the tools it read with. */
@@ -127,6 +130,9 @@ export async function follow(
             ? { stop: polled.stop }
             : {}),
         ...(polled.error ? { failed: polled.error } : {}),
+        ...(polled.error && readMessage(polled.errorText)
+          ? { failedText: readMessage(polled.errorText) }
+          : {}),
       };
     }
     await clock.wait(POLL);

@@ -2,6 +2,7 @@
 //! the joined collection's document lives under its alias.
 use super::names::{Scope, name, unsupported};
 use nexo_domain::Result;
+use nexo_domain::text;
 use serde_json::{Value, json};
 use sqlparser::ast::{BinaryOperator, Expr, Join, JoinConstraint, JoinOperator, TableFactor};
 
@@ -14,15 +15,16 @@ pub(super) fn joins(joins: &[Join], scope: &mut Scope) -> Result<Vec<Value>> {
             ..
         } = &join.relation
         else {
-            return Err(unsupported("JOIN reads a collection by its name"));
+            return Err(unsupported(text!("JOIN reads a collection by its name")));
         };
         let (constraint, left) = match &join.join_operator {
             JoinOperator::Join(c) | JoinOperator::Inner(c) => (c, false),
             JoinOperator::Left(c) | JoinOperator::LeftOuter(c) => (c, true),
             other => {
-                return Err(unsupported(
-                    format!("{other:?} JOIN: only INNER and LEFT").replace("(On(", "(…"),
-                ));
+                return Err(unsupported(text!(
+                    "{kind} JOIN: only INNER and LEFT",
+                    kind = format!("{other:?}").replace("(On(", "(…")
+                )));
             }
         };
         let from_name = name(joined);
@@ -36,7 +38,9 @@ pub(super) fn joins(joins: &[Join], scope: &mut Scope) -> Result<Vec<Value>> {
             right: b,
         }) = constraint
         else {
-            return Err(unsupported("a JOIN is ON one equality of two columns"));
+            return Err(unsupported(text!(
+                "a JOIN is ON one equality of two columns"
+            )));
         };
         let own = |expr: &Expr| match expr {
             Expr::CompoundIdentifier(parts) if parts.len() > 1 && parts[0].value == as_name => {
@@ -54,12 +58,13 @@ pub(super) fn joins(joins: &[Join], scope: &mut Scope) -> Result<Vec<Value>> {
             (Some(foreign), None) => (scope.field(b)?, foreign),
             (None, Some(foreign)) => (scope.field(a)?, foreign),
             _ => {
-                return Err(unsupported(
-                    format!("the JOIN condition {constraint:?}")
+                return Err(unsupported(text!(
+                    "the JOIN condition {condition}",
+                    condition = format!("{constraint:?}")
                         .chars()
-                        .take(120)
-                        .collect::<String>(),
-                ));
+                        .take(100)
+                        .collect::<String>()
+                )));
             }
         };
         stages.push(json!({"$lookup": {"from": from_name, "localField": local, "foreignField": foreign, "as": as_name}}));

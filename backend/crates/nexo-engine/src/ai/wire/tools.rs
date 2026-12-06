@@ -3,7 +3,7 @@
 //! messages (also llama.cpp and the servers compatible with it), and Gemini's
 //! `functionCall` and `functionResponse` parts. The tools only read: what they are and what
 //! they may touch is the application's to decide.
-use nexo_domain::{Error, Result, ai::Provider};
+use nexo_domain::{Error, Result, ai::Provider, text};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -49,8 +49,9 @@ pub fn parse(value: &Value) -> Result<Vec<Tool>> {
         return Ok(Vec::new());
     };
     if items.len() > MAX_TOOLS {
-        return Err(Error::Validation(format!(
-            "A model is offered at most {MAX_TOOLS} tools"
+        return Err(Error::Validation(text!(
+            "A model is offered at most {max_tools} tools",
+            max_tools = MAX_TOOLS
         )));
     }
     items
@@ -58,7 +59,10 @@ pub fn parse(value: &Value) -> Result<Vec<Tool>> {
         .map(|item| {
             let name = item["name"].as_str().unwrap_or_default();
             if !valid_name(name) {
-                return Err(Error::Validation(format!("{name} is not a name of a tool")));
+                return Err(Error::Validation(text!(
+                    "{name} is not a name of a tool",
+                    name
+                )));
             }
             Ok(Tool {
                 name: name.into(),
@@ -108,7 +112,9 @@ pub fn results(provider: Provider, calls: &[ToolCall], answers: &[Answer]) -> Re
                 .iter()
                 .find(|answer| answer.id == call.id)
                 .map(|answer| (call, answer))
-                .ok_or_else(|| Error::Validation(format!("The tool {} has no answer", call.name)))
+                .ok_or_else(|| {
+                    Error::Validation(text!("The tool {name} has no answer", name = call.name))
+                })
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(match provider {

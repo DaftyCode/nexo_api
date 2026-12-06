@@ -5,7 +5,7 @@ use nexo_driver_sdk::{
     DriverError, HostLink, Result,
     http::{self, Answer as Reply, Call},
     protocol::{ConnectParams, TlsMode, TlsSettings},
-    tls,
+    text, tls,
 };
 
 /// What answered: its status, its media type and its body.
@@ -17,8 +17,9 @@ pub(crate) struct Answer {
 
 impl Answer {
     pub fn json(&self) -> Result<serde_json::Value> {
-        serde_json::from_slice(&self.body)
-            .map_err(|error| DriverError::invalid(format!("The node answered no JSON: {error}")))
+        serde_json::from_slice(&self.body).map_err(|error| {
+            DriverError::invalid(text!("The node answered no JSON: {error}", error))
+        })
     }
 }
 
@@ -70,8 +71,9 @@ impl Client {
             }
             "" | "basic" => None,
             other => {
-                return Err(DriverError::invalid(format!(
-                    "Unknown authentication {other}: basic, apiKey, bearer or none"
+                return Err(DriverError::invalid(text!(
+                    "Unknown authentication {other}: basic, apiKey, bearer or none",
+                    other
                 )));
             }
         };

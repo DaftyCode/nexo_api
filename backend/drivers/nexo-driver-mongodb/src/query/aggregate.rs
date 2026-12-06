@@ -3,6 +3,7 @@
 use super::*;
 use mongodb::options::AggregateOptions as DriverOptions;
 use nexo_driver_sdk::document::{AggregateOptions, AggregateRequest, AggregateWrite};
+use nexo_driver_sdk::text;
 
 /// Each stage as a BSON document.
 fn pipeline(stages: Vec<Value>) -> Result<Vec<Document>> {
@@ -10,7 +11,7 @@ fn pipeline(stages: Vec<Value>) -> Result<Vec<Document>> {
         .into_iter()
         .map(|stage| {
             document(Some(stage), "pipeline stage")?
-                .ok_or_else(|| Error::Validation("A pipeline stage is a document".into()))
+                .ok_or_else(|| Error::Validation(text!("A pipeline stage is a document")))
         })
         .collect()
 }
@@ -20,8 +21,9 @@ fn options(wanted: AggregateOptions, comment: &str) -> Result<DriverOptions> {
     let limit = limits::OPERATION.as_millis() as u64;
     let max_time = match wanted.max_time_ms {
         Some(ms) if ms > limit => {
-            return Err(Error::Validation(format!(
-                "maxTimeMS is at most {limit}: the operation limit of Nexo"
+            return Err(Error::Validation(text!(
+                "maxTimeMS is at most {limit}: the operation limit of Nexo",
+                limit
             )));
         }
         Some(ms) => std::time::Duration::from_millis(ms),

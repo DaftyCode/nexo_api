@@ -2,6 +2,7 @@
 //! was sealed with and its version, as `shared.read`, `shared.write` and `shared.stat` see
 //! them. A test plays a teammate by writing a file itself (`Fake::teammate_writes`).
 use super::*;
+use nexo_domain::text;
 use std::collections::HashMap;
 
 /// A file: its content, the key it was sealed with and its version.
@@ -67,9 +68,9 @@ impl Fake {
                 match (sealed, key) {
                     (Some(_), None) => read["locked"] = json!(true),
                     (Some(sealed), Some(key)) if sealed != key => {
-                        return Err(Error::Validation(
-                            "The team key does not open this shared collection".into(),
-                        ));
+                        return Err(Error::Validation(text!(
+                            "The team key does not open this shared collection"
+                        )));
                     }
                     _ => read["content"] = content,
                 }

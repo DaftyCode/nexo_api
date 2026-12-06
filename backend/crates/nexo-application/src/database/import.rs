@@ -6,7 +6,7 @@ use crate::{
     payloads::{ImportMode, MongoImportPayload},
     ports::{DatabaseConnection, ImportBatch, WriteTarget},
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::Value;
 
 /// Documents in a batch at most; the interface sends larger imports in several.
@@ -20,8 +20,9 @@ impl Application {
     ) -> Result<Value> {
         let p: MongoImportPayload = read(payload)?;
         if p.documents.len() > IMPORT_BATCH {
-            return Err(Error::Validation(format!(
-                "Send at most {IMPORT_BATCH} documents in a batch"
+            return Err(Error::Validation(text!(
+                "Send at most {import_batch} documents in a batch",
+                import_batch = IMPORT_BATCH
             )));
         }
         let upsert_key = match p.mode.unwrap_or_default() {
@@ -35,9 +36,9 @@ impl Application {
                     .filter(|field| !field.is_empty())
                     .collect();
                 if key.is_empty() {
-                    return Err(Error::Validation(
-                        "Choose the fields that find the document to replace".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "Choose the fields that find the document to replace"
+                    )));
                 }
                 Some(key)
             }
@@ -58,6 +59,7 @@ impl Application {
             ordered: p.ordered.unwrap_or(false),
         };
         let result = self.database.import(connection, target, batch).await?;
-        serde_json::to_value(result).map_err(|error| Error::Infrastructure(error.to_string()))
+        serde_json::to_value(result)
+            .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
     }
 }

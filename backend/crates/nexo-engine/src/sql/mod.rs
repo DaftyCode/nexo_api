@@ -12,7 +12,7 @@ mod select_group;
 mod tests;
 
 use names::unsupported;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::Value;
 use sqlparser::{
     ast::{SetExpr, Statement},
@@ -27,25 +27,26 @@ const MAX_SQL: usize = 20_000;
 /// `{kind: "aggregate", collection, pipeline}`, in relaxed Extended JSON.
 pub fn translate(sql: &str) -> Result<Value> {
     if sql.len() > MAX_SQL {
-        return Err(Error::Validation(format!(
-            "The SQL is longer than {MAX_SQL} characters"
+        return Err(Error::Validation(text!(
+            "The SQL is longer than {max_sql} characters",
+            max_sql = MAX_SQL
         )));
     }
     let mut statements = Parser::parse_sql(&GenericDialect {}, sql)
-        .map_err(|error| Error::Validation(format!("The SQL cannot be read: {error}")))?;
+        .map_err(|error| Error::Validation(text!("The SQL cannot be read: {error}", error)))?;
     if statements.len() != 1 {
-        return Err(Error::Validation("Write one SELECT".into()));
+        return Err(Error::Validation(text!("Write one SELECT")));
     }
     let Statement::Query(query) = statements.remove(0) else {
-        return Err(Error::Validation(
-            "Only SELECT is supported: Nexo translates SQL that reads".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "Only SELECT is supported: Nexo translates SQL that reads"
+        )));
     };
     if query.with.is_some() {
-        return Err(unsupported("WITH"));
+        return Err(unsupported(text!("WITH")));
     }
     let SetExpr::Select(select) = query.body.as_ref() else {
-        return Err(unsupported("UNION, INTERSECT, EXCEPT and VALUES"));
+        return Err(unsupported(text!("UNION, INTERSECT, EXCEPT and VALUES")));
     };
     select::translate(select, query.order_by.as_ref(), query.limit_clause.as_ref())
 }

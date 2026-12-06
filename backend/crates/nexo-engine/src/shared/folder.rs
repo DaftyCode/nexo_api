@@ -3,7 +3,7 @@
 //! version the application read, and looked at by its size and time of change, a check that
 //! never leaves this computer.
 use super::{decode, encode, version};
-use nexo_domain::{Error, Result, shared};
+use nexo_domain::{Error, Result, shared, text};
 use serde_json::{Map, Value, json};
 use std::{
     io::ErrorKind,
@@ -17,9 +17,9 @@ fn path(payload: &Value) -> Result<PathBuf> {
         .unwrap_or_default()
         .trim();
     if !shared::is_shared_file(text) {
-        return Err(Error::Validation(format!(
-            "A shared collection is a file ending in {}",
-            shared::EXTENSION
+        return Err(Error::Validation(text!(
+            "A shared collection is a file ending in {value}",
+            value = shared::EXTENSION
         )));
     }
     Ok(PathBuf::from(text))
@@ -27,13 +27,13 @@ fn path(payload: &Value) -> Result<PathBuf> {
 
 fn io(error: std::io::Error) -> Error {
     match error.kind() {
-        ErrorKind::PermissionDenied => {
-            Error::Validation("Nexo may not read or write the shared collection there".into())
-        }
+        ErrorKind::PermissionDenied => Error::Validation(text!(
+            "Nexo may not read or write the shared collection there"
+        )),
         ErrorKind::NotFound => {
-            Error::Validation("The folder of the shared collection is not there".into())
+            Error::Validation(text!("The folder of the shared collection is not there"))
         }
-        _ => Error::Infrastructure(error.to_string()),
+        _ => Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())),
     }
 }
 

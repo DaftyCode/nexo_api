@@ -1,6 +1,7 @@
 //! Requests to token endpoints: OAuth 1.0 `oauth.token` and the OAuth 2.0 grants, sent
 //! only to the hosts their secrets allow.
 use super::*;
+use nexo_domain::text;
 
 impl Engine {
     /// The allowed hosts of the restricted vault secrets a payload resolved, as
@@ -48,7 +49,9 @@ impl Engine {
             .await
             .map_err(transport::request_error)?;
         if response.status().is_redirection() {
-            return Err(invalid("The token endpoint answered with a redirect"));
+            return Err(invalid(text!(
+                "The token endpoint answered with a redirect"
+            )));
         }
         let status = response.status().as_u16();
         let text = read_limited(response, 1024 * 1024).await?;
@@ -62,9 +65,9 @@ impl Engine {
         let url = payload["url"]
             .as_str()
             .and_then(|url| url::Url::parse(url).ok())
-            .ok_or_else(|| invalid("Enter the full token endpoint URL"))?;
+            .ok_or_else(|| invalid(text!("Enter the full token endpoint URL")))?;
         if !["http", "https"].contains(&url.scheme()) {
-            return Err(invalid("HTTP token endpoint required"));
+            return Err(invalid(text!("HTTP token endpoint required")));
         }
         let form = {
             let mut form = url::form_urlencoded::Serializer::new(String::new());
@@ -92,7 +95,9 @@ impl Engine {
             .await
             .map_err(transport::request_error)?;
         if response.status().is_redirection() {
-            return Err(invalid("The token endpoint answered with a redirect"));
+            return Err(invalid(text!(
+                "The token endpoint answered with a redirect"
+            )));
         }
         let status = response.status().as_u16();
         let text = read_limited(response, 1024 * 1024).await?;

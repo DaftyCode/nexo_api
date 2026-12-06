@@ -1,5 +1,6 @@
 //! Token responses and tokens pasted by the person: their fields and when they expire.
 use super::*;
+use nexo_domain::text;
 
 /// Reads a token endpoint answer: JSON or `application/x-www-form-urlencoded`.
 pub fn token_response(status: u16, body: &str, now_ms: u64) -> Result<Value> {
@@ -47,7 +48,7 @@ pub fn pasted_token(fields: &Map<String, Value>, now_ms: u64) -> Result<Value> {
         }
     }
     if !answer.contains_key("access_token") && !answer.contains_key("id_token") {
-        return Err(invalid("Paste the access token"));
+        return Err(invalid(text!("Paste the access token")));
     }
     if let Some(seconds) = fields.get("expiresIn").and_then(Value::as_u64) {
         answer.insert("expires_in".into(), json!(seconds));
@@ -71,24 +72,27 @@ pub(super) fn token_fields(status: u16, fields: &Map<String, Value>, now_ms: u64
             .filter(|v| !v.is_empty())
     };
     if let Some(error) = get("error") {
-        let description = get("error_description")
-            .map(|d| format!(": {d}"))
-            .unwrap_or_default();
-        return Err(invalid(format!(
-            "The token endpoint refused the request ({error}){description}"
-        )));
+        return Err(invalid(match get("error_description") {
+            Some(description) => text!(
+                "The token endpoint refused the request ({error}): {description}",
+                error,
+                description
+            ),
+            None => text!("The token endpoint refused the request ({error})", error),
+        }));
     }
     if !(200..300).contains(&status) {
-        return Err(invalid(format!(
-            "The token endpoint answered with status {status}"
+        return Err(invalid(text!(
+            "The token endpoint answered with status {status}",
+            status
         )));
     }
     let access = get("access_token");
     let identity = get("id_token");
     if access.is_none() && identity.is_none() {
-        return Err(invalid(
-            "The token endpoint answered without an access_token or id_token",
-        ));
+        return Err(invalid(text!(
+            "The token endpoint answered without an access_token or id_token"
+        )));
     }
     let expires_in = fields
         .get("expires_in")

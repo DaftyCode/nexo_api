@@ -2,7 +2,7 @@
 //! policy, and never more bytes than the manifest says.
 use crate::catalog::ModuleEntry;
 use nexo_application::ports::NetworkPolicy;
-use nexo_domain::{Error, Result, hosts::AllowedHosts};
+use nexo_domain::{Error, Result, hosts::AllowedHosts, text};
 use reqwest::{Url, redirect};
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
@@ -58,13 +58,14 @@ pub(crate) fn client(
         .timeout(Duration::from_secs(600))
         .user_agent(concat!("Nexo/", env!("CARGO_PKG_VERSION")))
         .build()
-        .map_err(|error| Error::Infrastructure(error.to_string()))
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
 }
 
 fn download_failed(entry: &ModuleEntry, reason: impl std::fmt::Display) -> Error {
-    Error::Unavailable(format!(
-        "The {} module could not be downloaded: {reason}",
-        entry.name
+    Error::Unavailable(text!(
+        "The {name} module could not be downloaded: {reason}",
+        name = entry.name,
+        reason
     ))
 }
 
@@ -99,9 +100,9 @@ pub(crate) async fn download(
     {
         content.extend_from_slice(&chunk);
         if content.len() as u64 > entry.compressed_size {
-            return Err(Error::Validation(format!(
-                "The {} module file is larger than this version of Nexo expects; it was not installed",
-                entry.name
+            return Err(Error::Validation(text!(
+                "The {name} module file is larger than this version of Nexo expects; it was not installed",
+                name = entry.name
             )));
         }
         received(content.len() as u64);

@@ -4,6 +4,7 @@
 use async_trait::async_trait;
 use nexo_application::ports::TaskFiles;
 use nexo_domain::{Error, Result};
+use nexo_domain::{Text, text};
 use std::{
     io::Write,
     path::{Path, PathBuf},
@@ -21,17 +22,17 @@ impl LocalTaskFiles {
 
     /// The path a task wrote, resolved: absolute, in a folder that exists and not protected.
     fn place(&self, path: &str) -> Result<PathBuf> {
-        let refused = |why: &str| Error::Validation(format!("{why}: {path}"));
+        let refused = |why: Text| Error::Validation(text!("{why}: {path}", why, path));
         let written = Path::new(path.trim());
         if !written.is_absolute() {
-            return Err(refused("A task's file is an absolute path"));
+            return Err(refused(text!("A task's file is an absolute path")));
         }
         let (Some(folder), Some(name)) = (written.parent(), written.file_name()) else {
-            return Err(refused("A task's file names a file"));
+            return Err(refused(text!("A task's file names a file")));
         };
         let folder = folder
             .canonicalize()
-            .map_err(|_| refused("The folder of a task's file does not exist"))?;
+            .map_err(|_| refused(text!("The folder of a task's file does not exist")))?;
         let place = folder.join(name);
         let resolved = place.canonicalize().unwrap_or_else(|_| place.clone());
         for protected in &self.protected {
@@ -39,11 +40,11 @@ impl LocalTaskFiles {
                 .canonicalize()
                 .unwrap_or_else(|_| protected.clone());
             if resolved.starts_with(&protected) || folder.starts_with(&protected) {
-                return Err(refused("A task never touches Nexo's own data"));
+                return Err(refused(text!("A task never touches Nexo's own data")));
             }
         }
         if resolved.is_dir() {
-            return Err(refused("A task's file is a folder"));
+            return Err(refused(text!("A task's file is a folder")));
         }
         Ok(resolved)
     }
@@ -54,11 +55,11 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T> {
     tokio::task::spawn_blocking(work)
         .await
-        .map_err(|error| Error::Infrastructure(error.to_string()))?
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?
 }
 
 fn io(path: &Path) -> impl Fn(std::io::Error) -> Error + '_ {
-    move |error| Error::Validation(format!("{}: {error}", path.display()))
+    move |error| Error::Validation(text!("{path}: {error}", path = path.display(), error))
 }
 
 #[async_trait]
@@ -75,9 +76,9 @@ impl TaskFiles for LocalTaskFiles {
             }
             options.open(&place).map_err(|error| {
                 if error.kind() == std::io::ErrorKind::AlreadyExists {
-                    Error::Validation(format!(
-                        "{} exists: let the task replace it, or put {{date}} in its name",
-                        place.display()
+                    Error::Validation(text!(
+                        "{place} exists: let the task replace it, or put {{date}} in its name",
+                        place = place.display()
                     ))
                 } else {
                     io(&place)(error)
@@ -105,10 +106,10 @@ impl TaskFiles for LocalTaskFiles {
         blocking(move || {
             let size = std::fs::metadata(&place).map_err(io(&place))?.len();
             if size > limit {
-                return Err(Error::Validation(format!(
-                    "{} is larger than a task reads ({} MB)",
-                    place.display(),
-                    limit / (1024 * 1024)
+                return Err(Error::Validation(text!(
+                    "{place} is larger than a task reads ({value} MB)",
+                    place = place.display(),
+                    value = limit / (1024 * 1024)
                 )));
             }
             std::fs::read(&place).map_err(io(&place))

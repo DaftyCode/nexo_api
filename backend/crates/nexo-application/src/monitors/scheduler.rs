@@ -1,6 +1,7 @@
 //! The scheduler: once a minute, the monitors due in that minute of this computer's clock.
 use super::*;
 use nexo_domain::Document;
+use nexo_domain::text;
 use std::time::Duration;
 
 const MINUTE: i64 = 60_000;
@@ -72,8 +73,9 @@ impl Application {
         let now = clock.now();
         let id = document.id.to_string();
         if !self.monitors.begin(&id, now) {
-            let entry = json!({"startedAt": now, "duration": 0, "trigger": "schedule",
-                "state": "skipped", "error": "The previous run had not finished"});
+            let mut entry = json!({"startedAt": now, "duration": 0, "trigger": "schedule",
+                "state": "skipped"});
+            text!("The previous run had not finished").put(&mut entry, "error");
             return self.record_run(&document, entry).await;
         }
         tokio::spawn(async move {
@@ -94,13 +96,13 @@ impl Application {
         let id = document.id.to_string();
         if !self.monitors.begin(&id, now) {
             if trigger == "schedule" {
-                let entry = json!({
+                let mut entry = json!({
                     "startedAt": now,
                     "duration": 0,
                     "trigger": trigger,
                     "state": "skipped",
-                    "error": "The previous run had not finished",
                 });
+                text!("The previous run had not finished").put(&mut entry, "error");
                 self.record_run(&document, entry).await?;
             }
             return Ok(false);

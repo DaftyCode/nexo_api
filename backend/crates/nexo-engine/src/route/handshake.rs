@@ -3,7 +3,7 @@
 //! destination's bytes.
 use super::Credentials;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use std::net::SocketAddr;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -14,8 +14,8 @@ use tokio_socks::tcp::Socks5Stream;
 /// The most an HTTP proxy may answer before its blank line.
 const MAX_HEAD: usize = 16 * 1024;
 
-fn refused(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn refused(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// Asks an HTTP proxy to open a tunnel to `host:port` and reads its answer up to the blank
@@ -39,19 +39,23 @@ pub(super) async fn http_connect(
     stream
         .write_all(request.as_bytes())
         .await
-        .map_err(|error| refused(format!("The proxy closed the connection: {error}")))?;
+        .map_err(|error| refused(text!("The proxy closed the connection: {error}", error)))?;
     let mut head = Vec::new();
     let mut byte = [0_u8; 1];
     while !head.ends_with(b"\r\n\r\n") {
         if head.len() >= MAX_HEAD {
-            return Err(refused("The proxy answered with headers that are too long"));
+            return Err(refused(text!(
+                "The proxy answered with headers that are too long"
+            )));
         }
         let read = stream
             .read(&mut byte)
             .await
-            .map_err(|error| refused(format!("The proxy closed the connection: {error}")))?;
+            .map_err(|error| refused(text!("The proxy closed the connection: {error}", error)))?;
         if read == 0 {
-            return Err(refused("The proxy closed the connection before answering"));
+            return Err(refused(text!(
+                "The proxy closed the connection before answering"
+            )));
         }
         head.push(byte[0]);
     }
@@ -62,11 +66,13 @@ pub(super) async fn http_connect(
         .to_string();
     match status.split_whitespace().nth(1) {
         Some("200") => Ok(stream),
-        Some("407") => Err(refused(
-            "The proxy asks for a user name and password (407 Proxy Authentication Required)",
-        )),
-        _ => Err(refused(format!(
-            "The proxy refused to reach {authority}: {status}"
+        Some("407") => Err(refused(text!(
+            "The proxy asks for a user name and password (407 Proxy Authentication Required)"
+        ))),
+        _ => Err(refused(text!(
+            "The proxy refused to reach {authority}: {status}",
+            authority,
+            status
         ))),
     }
 }
@@ -104,8 +110,11 @@ pub(super) async fn socks5(
         }
     };
     relayed.map(Socks5Stream::into_inner).map_err(|error| {
-        refused(format!(
-            "The SOCKS5 proxy refused to reach {host}:{port}: {error}"
+        refused(text!(
+            "The SOCKS5 proxy refused to reach {host}:{port}: {error}",
+            host,
+            port,
+            error
         ))
     })
 }

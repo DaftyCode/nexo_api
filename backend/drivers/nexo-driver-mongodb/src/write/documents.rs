@@ -1,5 +1,6 @@
 //! Inserting, changing one document and restoring documents to undo a change.
 use super::*;
+use nexo_driver_sdk::text;
 
 pub(super) async fn insert(
     collection: &Collection<Document>,
@@ -85,9 +86,9 @@ pub(super) async fn restore(
         let before = change.before.map(|v| required(v, "document")).transpose()?;
         let after = change.after.map(|v| required(v, "document")).transpose()?;
         let changed = || {
-            Error::Validation(
-                "A document changed after this change: it was not undone. Reload it first.".into(),
-            )
+            Error::Validation(text!(
+                "A document changed after this change: it was not undone. Reload it first."
+            ))
         };
         match (&before, &after) {
             (Some(before), Some(after)) => {

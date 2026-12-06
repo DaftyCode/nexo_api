@@ -1,5 +1,6 @@
 //! Messages of methods known only at run time, converted to and from JSON.
 use super::*;
+use nexo_domain::text;
 
 /// Encodes and decodes messages described at run time.
 #[derive(Clone)]
@@ -60,9 +61,10 @@ pub(super) fn from_json(descriptor: &MessageDescriptor, value: &Value) -> Result
     };
     let options = prost_reflect::DeserializeOptions::new().deny_unknown_fields(false);
     DynamicMessage::deserialize_with_options(descriptor.clone(), value, &options).map_err(|error| {
-        invalid(format!(
-            "The request message does not match {}: {error}",
-            descriptor.full_name()
+        invalid(text!(
+            "The request message does not match {full_name}: {error}",
+            full_name = descriptor.full_name(),
+            error
         ))
     })
 }

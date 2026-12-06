@@ -2,7 +2,7 @@
 //! request goes to a node the connection names (never one the server announces), at the
 //! address the host resolved for it (`net.resolve`, also a local port of a tunnel), with TLS
 //! checked against the node's own name. One connection per request.
-use crate::{DriverError, ErrorCode, HostLink, Result, limits};
+use crate::{DriverError, ErrorCode, HostLink, Result, limits, text};
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::Request;
@@ -65,8 +65,9 @@ impl Answer {
             .map(|(_, value)| value.as_str())
     }
     pub fn json(&self) -> Result<serde_json::Value> {
-        serde_json::from_slice(&self.body)
-            .map_err(|error| DriverError::invalid(format!("The server answered no JSON: {error}")))
+        serde_json::from_slice(&self.body).map_err(|error| {
+            DriverError::invalid(text!("The server answered no JSON: {error}", error))
+        })
     }
 }
 
@@ -86,7 +87,7 @@ pub struct Client {
 }
 
 fn network(error: impl std::fmt::Display) -> DriverError {
-    DriverError::network(error.to_string())
+    DriverError::network(crate::Text::verbatim(error.to_string()))
 }
 
 impl Client {
@@ -97,10 +98,12 @@ impl Client {
         tls: Option<Arc<ClientConfig>>,
     ) -> Result<Self> {
         if nodes.is_empty() {
-            return Err(DriverError::invalid("Write the address of a server"));
+            return Err(DriverError::invalid(text!("Write the address of a server")));
         }
         if nodes.iter().any(|node| node.tls) && tls.is_none() {
-            return Err(DriverError::tls("TLS is not set up for an https:// server"));
+            return Err(DriverError::tls(text!(
+                "TLS is not set up for an https:// server"
+            )));
         }
         Ok(Self {
             link: link.clone(),
@@ -112,7 +115,7 @@ impl Client {
 
     /// Sends a request to the first node that answers. `path` is a path of the node.
     pub async fn send(&self, call: &Call<'_>) -> Result<Answer> {
-        let mut last = DriverError::network("No server answered");
+        let mut last = DriverError::network(text!("No server answered"));
         for node in &self.nodes {
             match self.to(node, call).await {
                 Ok(answer) => return Ok(answer),
@@ -139,7 +142,11 @@ impl Client {
             }
         }
         let stream = stream.ok_or_else(|| {
-            DriverError::network(format!("{}:{} did not answer", node.host, node.port))
+            DriverError::network(text!(
+                "{host}:{port} did not answer",
+                host = node.host,
+                port = node.port
+            ))
         })?;
         let host = if matches!(node.port, 80 | 443) {
             node.host.clone()
@@ -157,19 +164,19 @@ impl Client {
             .body(Full::new(Bytes::from(
                 call.body.clone().unwrap_or_default(),
             )))
-            .map_err(|error| DriverError::invalid(error.to_string()))?;
+            .map_err(|error| DriverError::invalid(crate::Text::verbatim(error.to_string())))?;
         let exchange = async {
             if node.tls {
                 let config = self
                     .tls
                     .clone()
-                    .ok_or_else(|| DriverError::tls("TLS is not set up"))?;
+                    .ok_or_else(|| DriverError::tls(text!("TLS is not set up")))?;
                 let name = ServerName::try_from(node.host.clone())
-                    .map_err(|error| DriverError::tls(error.to_string()))?;
+                    .map_err(|error| DriverError::tls(crate::Text::verbatim(error.to_string())))?;
                 let secured = TlsConnector::from(config)
                     .connect(name, stream)
                     .await
-                    .map_err(|error| DriverError::tls(error.to_string()))?;
+                    .map_err(|error| DriverError::tls(crate::Text::verbatim(error.to_string())))?;
                 exchange(TokioIo::new(secured), request).await
             } else {
                 exchange(TokioIo::new(stream), request).await
@@ -177,7 +184,7 @@ impl Client {
         };
         tokio::time::timeout(limits::STATEMENT, exchange)
             .await
-            .map_err(|_| DriverError::timeout("The server took too long to answer"))?
+            .map_err(|_| DriverError::timeout(text!("The server took too long to answer")))?
     }
 }
 
@@ -201,7 +208,9 @@ where
     let body = Limited::new(response.into_body(), MAX_BODY)
         .collect()
         .await
-        .map_err(|error| DriverError::invalid(format!("The answer could not be read: {error}")))?
+        .map_err(|error| {
+            DriverError::invalid(text!("The answer could not be read: {error}", error))
+        })?
         .to_bytes();
     Ok(Answer {
         status,

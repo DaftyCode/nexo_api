@@ -1,6 +1,7 @@
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import type { StructureDraft } from '../db-panel/structure-draft';
+import { MessagePipe } from '../message-pipe';
 
 /**
  * The statements of a change of structure before they run, as DBeaver's «Persist changes»:
@@ -9,7 +10,7 @@ import type { StructureDraft } from '../db-panel/structure-draft';
  * them as a script instead.
  */
 @Component({
-  imports: [TranslocoPipe],
+  imports: [MessagePipe, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-db-ddl-review',
   template: `
@@ -27,7 +28,7 @@ import type { StructureDraft } from '../db-panel/structure-draft';
           @if (plan.warnings.length) {
             <ul class="db-structure-warnings" [attr.aria-label]="'Warnings' | transloco">
               @for (warning of plan.warnings; track $index) {
-                <li>{{ warning | transloco }}</li>
+                <li>{{ warning | message }}</li>
               }
             </ul>
           }

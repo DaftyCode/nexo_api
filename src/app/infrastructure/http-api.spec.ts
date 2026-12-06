@@ -126,6 +126,19 @@ describe('HttpApi', () => {
       detail: { position: 10 },
     });
     expect([syntax?.code, syntax?.detail]).toEqual(['database.syntax', { position: 10 }]);
+    expect(syntax?.said).toBeUndefined();
+    // A message of Nexo brings its template and values, to say it in the person's language.
+    const named = await fail(400, {
+      error: 'The redis module is not installed',
+      code: 'validation',
+      template: 'The {module} module is not installed',
+      params: { module: 'redis' },
+    });
+    expect(named?.said).toEqual({
+      text: 'The redis module is not installed',
+      template: 'The {module} module is not installed',
+      params: { module: 'redis' },
+    });
   });
 
   it('sends an operation as the page goes with a request that outlives it', async () => {

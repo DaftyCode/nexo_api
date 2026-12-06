@@ -3,7 +3,7 @@
 //! credentials and settings, the element of a collection by its id, and the environments of
 //! both sides joined.
 use crate::mcp;
-use nexo_domain::{Error, shared};
+use nexo_domain::{Error, shared, text};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
@@ -160,5 +160,7 @@ pub(super) fn now() -> u64 {
 }
 
 pub(super) fn locked() -> Error {
-    Error::Validation("This shared collection is encrypted: paste its team key".into())
+    Error::Validation(text!(
+        "This shared collection is encrypted: paste its team key"
+    ))
 }

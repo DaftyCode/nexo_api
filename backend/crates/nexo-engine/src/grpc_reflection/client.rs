@@ -1,5 +1,6 @@
 //! Asking a server through reflection: its services and the files that describe them.
 use super::*;
+use nexo_domain::text;
 
 /// A server that answers reflection, and the services it offers.
 pub struct Reflection {
@@ -29,9 +30,10 @@ impl Reflection {
                 Err(status) => return Err(status_error(status)),
             }
         }
-        Err(Error::Validation(format!(
-            "The server does not offer reflection (grpc.reflection.v1 or v1alpha): {}",
-            last.map(|status| status.message().to_string())
+        Err(Error::Validation(text!(
+            "The server does not offer reflection (grpc.reflection.v1 or v1alpha): {value}",
+            value = last
+                .map(|status| status.message().to_string())
                 .unwrap_or_default()
         )))
     }
@@ -94,7 +96,10 @@ impl Reflection {
             file: files.into_values().collect(),
         })
         .map_err(|error| {
-            Error::Validation(format!("The server described its services badly: {error}"))
+            Error::Validation(text!(
+                "The server described its services badly: {error}",
+                error
+            ))
         })?;
         Ok(pool)
     }
@@ -108,9 +113,9 @@ pub(super) fn add(
         files.entry(file.name().to_string()).or_insert(file);
     }
     if files.len() > MAX_FILES {
-        return Err(Error::Validation(
-            "The server described more than 500 files".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "The server described more than 500 files"
+        )));
     }
     Ok(())
 }
@@ -190,9 +195,9 @@ pub(super) fn list(message: &DynamicMessage, name: &str) -> Vec<Field> {
 /// The service names of a `list_services_response`.
 pub(super) fn list_services(answer: &DynamicMessage) -> Result<Vec<String>> {
     if !answer.has_field_by_name("list_services_response") {
-        return Err(Error::Validation(
-            "The server did not list its services".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "The server did not list its services"
+        )));
     }
     let listed = message_field(answer, "list_services_response");
     Ok(list(&listed, "service")
@@ -217,6 +222,9 @@ pub(super) fn file_descriptors(answer: &DynamicMessage) -> Result<Vec<FileDescri
         })
         .collect::<std::result::Result<_, _>>()
         .map_err(|error| {
-            Error::Validation(format!("The server sent an invalid descriptor: {error}"))
+            Error::Validation(text!(
+                "The server sent an invalid descriptor: {error}",
+                error
+            ))
         })
 }

@@ -6,15 +6,17 @@ use nexo_driver_sdk::document::{
     EventsRequest, ExplainRequest, FindRequest, ImportRequest, IndexChange, MoreRequest, Named, On,
     ProfileRequest, ProfiledRequest, WatchRequest, WriteRequest, methods,
 };
+use nexo_driver_sdk::text;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value as Json;
 
 fn read<T: DeserializeOwned>(params: Json) -> nexo_driver_sdk::Result<T> {
     serde_json::from_value(params)
-        .map_err(|error| DriverError::invalid(format!("Invalid request: {error}")))
+        .map_err(|error| DriverError::invalid(text!("Invalid request: {error}", error)))
 }
 fn answer<T: Serialize>(value: Result<T>) -> nexo_driver_sdk::Result<Json> {
-    serde_json::to_value(value?).map_err(|error| DriverError::internal(error.to_string()))
+    serde_json::to_value(value?)
+        .map_err(|error| DriverError::internal(nexo_driver_sdk::Text::verbatim(error.to_string())))
 }
 
 impl MongoDriver {
@@ -87,7 +89,7 @@ impl MongoDriver {
                 let closed = self.cursors.lock().map(|mut cursors| {
                     cursors.remove(&on.request.id);
                 });
-                answer(closed.map_err(|_| Error::Infrastructure("cursor list unavailable".into())))
+                answer(closed.map_err(|_| Error::Infrastructure(text!("cursor list unavailable"))))
             }
             methods::WRITE => {
                 let on: On<WriteRequest> = read(params)?;
@@ -159,8 +161,9 @@ impl MongoDriver {
                 let _: On<()> = read(params)?;
                 answer(Ok(watch::list(self)))
             }
-            other => Err(DriverError::unsupported(format!(
-                "The MongoDB driver does not answer {other}"
+            other => Err(DriverError::unsupported(text!(
+                "The MongoDB driver does not answer {other}",
+                other
             ))),
         }
     }

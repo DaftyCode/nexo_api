@@ -2,7 +2,7 @@
 //! Qwen3.5 GGUF from unsloth, each with its SHA-256 fixed here), and which model fits the
 //! memory the computer has free. `llama-server --fit` then sets the layers on the GPU and the
 //! context to the memory free when it loads; this only picks the model and the GPU.
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 
 /// The build of llama.cpp Nexo runs.
 pub const ENGINE_BUILD: &str = "b12641";
@@ -169,7 +169,7 @@ pub fn model(id: &str) -> Result<&'static Model> {
     MODELS
         .iter()
         .find(|model| model.id == id)
-        .ok_or_else(|| Error::Validation(format!("Nexo has no local model {id}")))
+        .ok_or_else(|| Error::Validation(text!("Nexo has no local model {id}", id)))
 }
 
 /// The hosts the downloads go to, and nowhere else: the releases of llama.cpp and Hugging
@@ -269,10 +269,10 @@ pub fn plan(gpu_free_mib: u64, ram_free_mib: u64) -> Result<Plan> {
     } else if gpu + ram >= need_small {
         (small, false, "ai.local.why.small")
     } else {
-        return Err(Error::Validation(format!(
-            "This computer has {} MiB free: a local model needs at least {} MiB",
-            gpu_free_mib + ram_free_mib,
-            need_small + FIT_MARGIN_MIB + SYSTEM_RAM_MIB
+        return Err(Error::Validation(text!(
+            "This computer has {value} MiB free: a local model needs at least {value2} MiB",
+            value = gpu_free_mib + ram_free_mib,
+            value2 = need_small + FIT_MARGIN_MIB + SYSTEM_RAM_MIB
         )));
     };
     Ok(Plan {

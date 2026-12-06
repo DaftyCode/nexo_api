@@ -11,6 +11,7 @@ use nexo_driver_sdk::{
     DriverError, Result, Value, limits,
     protocol::{ConnectParams, ServerInfo},
     statements::{ExecuteParams, ExecuteResult, Page},
+    text,
 };
 use std::{
     sync::{
@@ -19,20 +20,20 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 pub(crate) fn failed(error: duckdb::Error) -> DriverError {
     let message = error.to_string();
     if message.contains("INTERRUPT") || message.contains("Interrupted") {
-        return DriverError::cancelled("The statement was cancelled");
+        return DriverError::cancelled(text!("The statement was cancelled"));
     }
     if message.contains("Parser Error") || message.contains("syntax error") {
-        return DriverError::syntax(message);
+        return DriverError::syntax(nexo_driver_sdk::Text::verbatim(message));
     }
     if message.contains("Permission Error") || message.contains("disabled by configuration") {
-        return DriverError::permission(message);
+        return DriverError::permission(nexo_driver_sdk::Text::verbatim(message));
     }
-    DriverError::invalid(message)
+    DriverError::invalid(nexo_driver_sdk::Text::verbatim(message))
 }
 
 /// The settings that keep DuckDB to the files of the connection: no network, no extension
@@ -83,10 +84,10 @@ fn open(params: &ConnectParams) -> Result<(Connection, bool, ServerInfo)> {
                 } else {
                     conn.execute_batch(&target::view_sql(file, &readers))
                         .map_err(|error| {
-                            DriverError::invalid(format!(
-                                "{}: {}",
-                                file.path.display(),
-                                failed(error)
+                            DriverError::invalid(text!(
+                                "{path}: {value}",
+                                path = file.path.display(),
+                                value = failed(error)
                             ))
                         })?;
                 }
@@ -138,14 +139,16 @@ pub(crate) struct FilesConnection {
     closed: Arc<AtomicBool>,
     interrupt: Arc<InterruptHandle>,
     running: Arc<Running>,
+    /// Ends, with no value sent, once the thread has let the database and its files go.
+    released: watch::Receiver<()>,
     pub files: bool,
 }
 
 pub(crate) fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 fn ended() -> DriverError {
-    DriverError::closed("The connection was closed: connect again")
+    DriverError::closed(text!("The connection was closed: connect again"))
 }
 
 impl FilesConnection {
@@ -156,24 +159,30 @@ impl FilesConnection {
         let closed = Arc::new(AtomicBool::new(false));
         let running = Arc::new(Running::default());
         let (closing, session_running) = (closed.clone(), running.clone());
+        let (releasing, released) = watch::channel(());
         std::thread::Builder::new()
             .name("duckdb-session".into())
-            .spawn(move || match open(&params) {
-                Ok((conn, files, server)) => {
-                    let interrupt = conn.interrupt_handle();
-                    if opened.send(Ok((server, interrupt, files))).is_ok() {
-                        session::serve(conn, files, receiver, session_running);
+            .spawn(move || {
+                match open(&params) {
+                    Ok((conn, files, server)) => {
+                        let interrupt = conn.interrupt_handle();
+                        if opened.send(Ok((server, interrupt, files))).is_ok() {
+                            session::serve(conn, files, receiver, session_running);
+                        }
+                        closing.store(true, Ordering::Relaxed);
                     }
-                    closing.store(true, Ordering::Relaxed);
+                    Err(error) => {
+                        let _ = opened.send(Err(error));
+                    }
                 }
-                Err(error) => {
-                    let _ = opened.send(Err(error));
-                }
+                drop(releasing);
             })
-            .map_err(|error| DriverError::internal(error.to_string()))?;
+            .map_err(|error| {
+                DriverError::internal(nexo_driver_sdk::Text::verbatim(error.to_string()))
+            })?;
         let (server, interrupt, files) = tokio::time::timeout(limits::connect(), opening)
             .await
-            .map_err(|_| DriverError::timeout("The files took too long to open"))?
+            .map_err(|_| DriverError::timeout(text!("The files took too long to open")))?
             .map_err(|_| ended())??;
         watch(running.clone(), interrupt.clone(), closed.clone());
         Ok((
@@ -182,6 +191,7 @@ impl FilesConnection {
                 closed,
                 interrupt,
                 running,
+                released,
                 files,
             },
             server,
@@ -223,6 +233,16 @@ impl FilesConnection {
     }
     pub async fn close(&self, cursor: String) -> Result<()> {
         self.ask(|reply| Command::Close { cursor, reply }).await
+    }
+    /// Closes the connection: stops what it runs and waits, a while at most, until its thread
+    /// has let the files go, so that they open again at once (Windows locks an open file).
+    pub async fn release(self: Arc<Self>) {
+        if self.running.statement.lock().unwrap().is_some() {
+            self.interrupt.interrupt();
+        }
+        let mut released = self.released.clone();
+        drop(self);
+        let _ = tokio::time::timeout(limits::CONNECT, released.changed()).await;
     }
     /// Interrupts the statement named `statement`, if it is the one running.
     pub fn cancel(&self, statement: &str) {

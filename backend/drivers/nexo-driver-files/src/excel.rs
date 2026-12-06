@@ -8,7 +8,7 @@ use crate::{
 };
 use calamine::{Data, Reader, open_workbook_auto};
 use duckdb::{Connection, types::Value as Duck};
-use nexo_driver_sdk::{DriverError, Result};
+use nexo_driver_sdk::{DriverError, Result, text};
 
 /// Cells a workbook may give at most: it is read whole into memory.
 const MAX_CELLS: usize = 20_000_000;
@@ -97,22 +97,23 @@ fn timestamp(serial: f64) -> String {
 pub fn load(conn: &Connection, file: &DataFile, readers: &Readers) -> Result<()> {
     let path = file.path.display();
     let mut workbook = open_workbook_auto(&file.path)
-        .map_err(|error| DriverError::invalid(format!("{path}: {error}")))?;
+        .map_err(|error| DriverError::invalid(text!("{path}: {error}", path, error)))?;
     let sheet = match &readers.sheet {
         Some(sheet) => sheet.clone(),
         None => workbook
             .sheet_names()
             .first()
             .cloned()
-            .ok_or_else(|| DriverError::invalid(format!("{path} has no sheets")))?,
+            .ok_or_else(|| DriverError::invalid(text!("{path} has no sheets", path)))?,
     };
-    let range = workbook
-        .worksheet_range(&sheet)
-        .map_err(|error| DriverError::invalid(format!("{path}, sheet {sheet}: {error}")))?;
+    let range = workbook.worksheet_range(&sheet).map_err(|error| {
+        DriverError::invalid(text!("{path}, sheet {sheet}: {error}", path, sheet, error))
+    })?;
     let (height, width) = range.get_size();
     if height.saturating_mul(width) > MAX_CELLS {
-        return Err(DriverError::invalid(format!(
-            "{path} has too many cells to read"
+        return Err(DriverError::invalid(text!(
+            "{path} has too many cells to read",
+            path
         )));
     }
     let mut rows = range.rows();

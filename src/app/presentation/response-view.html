@@ -64,7 +64,7 @@
           @if (blocked(r.error); as b) {
             {{ 'error.secretHost' | transloco: { v0: b.name, v1: b.host } }}
           } @else {
-            {{ r.error }}
+            {{ r.error | message: r.errorText }}
           }
         </div>
       }
@@ -101,7 +101,7 @@
               <app-response-schema [response]="r" />
             }
             @for (warning of r.warnings ?? []; track warning) {
-              <div class="alert">{{ warning }}</div>
+              <div class="alert">{{ warning | message }}</div>
             }
             @if (binary()) {
               @if (imageUrl()) {

@@ -58,10 +58,7 @@ fn counts_rows(sql: &str) -> bool {
 fn notices() -> Vec<Notice> {
     messages::take()
         .into_iter()
-        .map(|message| Notice {
-            severity: "info".into(),
-            message,
-        })
+        .map(|message| Notice::server("info", message))
         .collect()
 }
 

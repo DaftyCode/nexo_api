@@ -1,6 +1,6 @@
 //! Load tests: virtual users repeat one request for a duration.
 use crate::runner::Runs;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
@@ -80,7 +80,7 @@ impl Performance {
             .unwrap_or_else(|e| e.into_inner())
             .get(id)
             .cloned()
-            .ok_or_else(|| Error::Validation("Performance run not found".into()))
+            .ok_or_else(|| Error::Validation(text!("Performance run not found")))
     }
     pub fn status(&self, id: &str) -> Result<Value> {
         Ok(self.job(id)?.view())
@@ -105,7 +105,7 @@ impl Performance {
     }
     pub fn start(&self, payload: &Value) -> Result<Value> {
         if payload["request"].is_null() {
-            return Err(Error::Validation("Open a request first".into()));
+            return Err(Error::Validation(text!("Open a request first")));
         }
         self.jobs
             .lock()

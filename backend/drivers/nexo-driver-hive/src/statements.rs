@@ -5,6 +5,7 @@ use nexo_driver_sdk::{
     DriverError, Result,
     explain::{ExplainMode, Plan, PlanNode},
     protocol::{ConnectParams, ServerInfo},
+    text,
 };
 
 /// Commands that read files of the server, change its classpath or run programs there:
@@ -24,9 +25,9 @@ pub(crate) fn refuse_server_commands(sql: &str) -> Result<()> {
         _ => false,
     };
     if refused {
-        return Err(DriverError::invalid(
-            "Nexo does not send commands that read files of the server or run programs there (ADD JAR, DFS, !…)",
-        ));
+        return Err(DriverError::invalid(text!(
+            "Nexo does not send commands that read files of the server or run programs there (ADD JAR, DFS, !…)"
+        )));
     }
     Ok(())
 }

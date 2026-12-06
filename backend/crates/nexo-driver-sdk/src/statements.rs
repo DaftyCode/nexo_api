@@ -52,10 +52,33 @@ pub struct ResultSet {
     pub truncated: bool,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Notice {
     /// `info`, `warning` or `error`.
     pub severity: String,
     pub message: String,
+    /// What the driver wrote, as the message the interface translates; none for the
+    /// server's own words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_text: Option<crate::Text>,
+}
+impl Notice {
+    /// A notice the driver writes.
+    pub fn new(severity: &str, message: crate::Text) -> Self {
+        Self {
+            severity: severity.to_owned(),
+            message: message.text.clone(),
+            message_text: message.template.is_some().then_some(message),
+        }
+    }
+    /// What the server said, as it said it.
+    pub fn server(severity: &str, message: impl Into<String>) -> Self {
+        Self {
+            severity: severity.to_owned(),
+            message: message.into(),
+            message_text: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

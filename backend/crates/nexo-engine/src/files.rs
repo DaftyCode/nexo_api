@@ -6,7 +6,7 @@
 //! from the request. Scripts and saved documents only see `src`. Right before sending, each
 //! reference gets the content chosen for its name, in order, and nothing of it is returned.
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 
 /// The most a request may carry in files, decoded.
@@ -37,12 +37,12 @@ impl Files {
             let content = entry["content"].as_str().unwrap_or_default().to_string();
             let decoded = STANDARD
                 .decode(&content)
-                .map_err(|_| Error::Validation(format!("File {src} is not valid base64")))?;
+                .map_err(|_| Error::Validation(text!("File {src} is not valid base64", src)))?;
             total += decoded.len();
             if total > MAX_TOTAL {
-                return Err(Error::Validation(
-                    "Files sent with a request can add up to 32 MB".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "Files sent with a request can add up to 32 MB"
+                )));
             }
             files.push(File {
                 src,
@@ -165,7 +165,7 @@ pub fn attached(value: &Value) -> Result<Vec<Part>> {
                     .to_string(),
                 bytes: STANDARD
                     .decode(file["content"].as_str().unwrap_or_default())
-                    .map_err(|_| Error::Validation("A file is not valid base64".into()))?,
+                    .map_err(|_| Error::Validation(text!("A file is not valid base64")))?,
             })
         })
         .collect()

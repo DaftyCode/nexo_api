@@ -31,7 +31,9 @@ fn module_name(module: &str) -> Result<&str> {
     if valid {
         Ok(module)
     } else {
-        Err(DriverError::invalid("Invalid module name"))
+        Err(DriverError::invalid(nexo_driver_sdk::text!(
+            "Invalid module name"
+        )))
     }
 }
 
@@ -58,9 +60,9 @@ impl Shared {
             match unused {
                 Some(process) => process.stop().await,
                 None => {
-                    return Err(DriverError::invalid(
-                        "Too many database drivers are running; close some connections first",
-                    ));
+                    return Err(DriverError::invalid(nexo_driver_sdk::text!(
+                        "Too many database drivers are running; close some connections first"
+                    )));
                 }
             }
         }
@@ -69,7 +71,9 @@ impl Shared {
         let name = module.to_owned();
         let path = tokio::task::spawn_blocking(move || executables.executable(&name))
             .await
-            .map_err(|error| DriverError::internal(error.to_string()))??;
+            .map_err(|error| {
+                DriverError::internal(nexo_driver_sdk::Text::verbatim(error.to_string()))
+            })??;
         let answers = Answers {
             module: module.to_owned(),
             network: self.network.clone(),
@@ -102,10 +106,10 @@ impl Shared {
         match answer {
             Ok(Ok(answer)) => Ok(answer),
             Ok(Err(error)) => Err(process.secrets.error(error)),
-            Err(_) => Err(DriverError::timeout(format!(
-                "The {} driver did not answer in {} s",
-                process.module,
-                limit.as_secs().max(1)
+            Err(_) => Err(DriverError::timeout(nexo_driver_sdk::text!(
+                "The {module} driver did not answer in {value} s",
+                module = process.module,
+                value = limit.as_secs().max(1)
             ))),
         }
     }

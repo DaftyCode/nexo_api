@@ -4,7 +4,7 @@
 use crate::Modules;
 use async_trait::async_trait;
 use nexo_application::ports::{DataSources, SqlConnection, StatementRequest};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use nexo_driver_sdk::{
     admin::{AdminParams, KillParams, Killed, LockList, SessionList},
     dashboard::{DashboardParams, Dashboards},
@@ -20,7 +20,6 @@ use nexo_driver_sdk::{
         TransactionParams, TransactionState,
     },
 };
-use serde::Serialize;
 use serde_json::{Value, json};
 
 mod extensions;
@@ -34,30 +33,6 @@ impl Modules {
             connection: session.to_owned(),
             path,
         }
-    }
-
-    /// A request of the application sent to the session's driver as its own message (read,
-    /// so a wrong field is refused here, with the session as its connection), and its answer.
-    async fn relay<P, R>(
-        &self,
-        session: &str,
-        method: &str,
-        mut request: Value,
-        what: &str,
-    ) -> Result<Value>
-    where
-        P: serde::de::DeserializeOwned + Serialize + Send + Sync,
-        R: serde::de::DeserializeOwned + Serialize,
-    {
-        request["connection"] = json!(session);
-        let params: P = serde_json::from_value(request)
-            .map_err(|error| Error::Validation(format!("Invalid {what}: {error}")))?;
-        let answer: R = self
-            .host()
-            .call(session, method, &params)
-            .await
-            .map_err(database_error)?;
-        to_json(answer)
     }
 }
 
@@ -81,7 +56,11 @@ impl DataSources for Modules {
                 Ok(value)
             }
             Err(error) => {
-                let mut detail = error.detail.clone().unwrap_or_else(|| json!({}));
+                let mut detail = error
+                    .detail
+                    .as_deref()
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
                 if let Some(fields) = detail.as_object_mut() {
                     fields.insert("servers".into(), servers);
                 }
@@ -145,7 +124,7 @@ impl DataSources for Modules {
             .map(serde_json::from_value)
             .collect::<std::result::Result<Vec<_>, _>>()
             .map_err(|error| {
-                Error::Validation(format!("Invalid parameter of the statement: {error}"))
+                Error::Validation(text!("Invalid parameter of the statement: {error}", error))
             })?;
         let message = ExecuteParams {
             connection: session.to_owned(),
@@ -210,7 +189,7 @@ impl DataSources for Modules {
         isolation: Option<String>,
     ) -> Result<Value> {
         let action = serde_json::from_value(Value::String(action.to_owned()))
-            .map_err(|_| Error::Validation(format!("Unknown transaction action {action}")))?;
+            .map_err(|_| Error::Validation(text!("Unknown transaction action {action}", action)))?;
         let params = TransactionParams {
             connection: session.to_owned(),
             action,
@@ -229,13 +208,13 @@ impl DataSources for Modules {
             session,
             methods::ROWS_WRITE,
             request,
-            "change of rows",
+            text!("change of rows"),
         )
         .await
     }
 
     async fn ddl_model(&self, session: &str, request: Value) -> Result<Value> {
-        self.relay::<DdlModelParams, DdlModel>(session, methods::DDL_MODEL, request, "table")
+        self.relay::<DdlModelParams, DdlModel>(session, methods::DDL_MODEL, request, text!("table"))
             .await
     }
 
@@ -244,33 +223,38 @@ impl DataSources for Modules {
             session,
             methods::DDL_PLAN,
             request,
-            "change of structure",
+            text!("change of structure"),
         )
         .await
     }
 
     async fn search(&self, session: &str, request: Value) -> Result<Value> {
-        self.relay::<SearchParams, SearchResult>(session, methods::SEARCH, request, "search")
+        self.relay::<SearchParams, SearchResult>(session, methods::SEARCH, request, text!("search"))
             .await
     }
 
     async fn import(&self, session: &str, request: Value) -> Result<Value> {
-        self.relay::<ImportParams, Imported>(session, methods::IMPORT, request, "import")
+        self.relay::<ImportParams, Imported>(session, methods::IMPORT, request, text!("import"))
             .await
     }
 
     async fn explain(&self, session: &str, request: Value) -> Result<Value> {
-        self.relay::<ExplainParams, Plan>(session, methods::EXPLAIN, request, "plan request")
+        self.relay::<ExplainParams, Plan>(session, methods::EXPLAIN, request, text!("plan request"))
             .await
     }
 
     async fn sessions(&self, session: &str, request: Value) -> Result<Value> {
-        self.relay::<AdminParams, SessionList>(session, methods::SESSIONS, request, "request")
-            .await
+        self.relay::<AdminParams, SessionList>(
+            session,
+            methods::SESSIONS,
+            request,
+            text!("request"),
+        )
+        .await
     }
 
     async fn locks(&self, session: &str, request: Value) -> Result<Value> {
-        self.relay::<AdminParams, LockList>(session, methods::LOCKS, request, "request")
+        self.relay::<AdminParams, LockList>(session, methods::LOCKS, request, text!("request"))
             .await
     }
 
@@ -279,14 +263,19 @@ impl DataSources for Modules {
             session,
             methods::KILL,
             request,
-            "request to end a session",
+            text!("request to end a session"),
         )
         .await
     }
 
     async fn dashboards(&self, session: &str, request: Value) -> Result<Value> {
-        self.relay::<DashboardParams, Dashboards>(session, methods::DASHBOARDS, request, "request")
-            .await
+        self.relay::<DashboardParams, Dashboards>(
+            session,
+            methods::DASHBOARDS,
+            request,
+            text!("request"),
+        )
+        .await
     }
 
     async fn extension(&self, session: &str, method: &str, request: Value) -> Result<Value> {

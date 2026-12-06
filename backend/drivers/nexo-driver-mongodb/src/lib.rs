@@ -47,6 +47,7 @@ use nexo_driver_sdk::{
         Capabilities, ConnectParams, Dialect, DriverInfo, Hello, ObjectParams, ServerInfo, TreeNode,
     },
     statements::{CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page},
+    text,
 };
 use std::{
     collections::HashMap,
@@ -86,7 +87,7 @@ struct Open {
     seeds: Vec<(String, u16)>,
     direct: bool,
     /// Why each server may not be reached, if it may not, as the host answered.
-    refusals: tokio::sync::Mutex<HashMap<String, Option<String>>>,
+    refusals: tokio::sync::Mutex<HashMap<String, Option<nexo_driver_sdk::Text>>>,
     connection: DatabaseConnection,
     _files: TlsFiles,
 }
@@ -121,7 +122,7 @@ struct Opened {
     files: TlsFiles,
     seeds: Vec<(String, u16)>,
     direct: bool,
-    refusals: HashMap<String, Option<String>>,
+    refusals: HashMap<String, Option<nexo_driver_sdk::Text>>,
 }
 
 /// Waits for an operation for at most the operation limit (and a little more, so the
@@ -130,15 +131,15 @@ async fn within<T>(work: impl std::future::Future<Output = Result<T>>) -> Result
     tokio::time::timeout(limits::OPERATION + std::time::Duration::from_secs(5), work)
         .await
         .map_err(|_| {
-            Error::Validation(format!(
-                "The server did not answer within {} seconds",
-                limits::OPERATION.as_secs()
+            Error::Validation(text!(
+                "The server did not answer within {value} seconds",
+                value = limits::OPERATION.as_secs()
             ))
         })?
 }
 
 fn not_open() -> Error {
-    Error::Validation("The connection is not open".into())
+    Error::Validation(text!("The connection is not open"))
 }
 
 impl MongoDriver {
@@ -158,9 +159,9 @@ impl MongoDriver {
 }
 
 fn unsupported<T>() -> nexo_driver_sdk::Result<T> {
-    Err(DriverError::unsupported(
-        "MongoDB is not SQL: its collections open in their own tabs",
-    ))
+    Err(DriverError::unsupported(text!(
+        "MongoDB is not SQL: its collections open in their own tabs"
+    )))
 }
 
 #[async_trait]
@@ -191,9 +192,9 @@ impl Driver for MongoDriver {
         params: ConnectParams,
     ) -> nexo_driver_sdk::Result<ServerInfo> {
         if self.connections.lock().unwrap().len() >= nexo_driver_sdk::limits::CONNECTIONS {
-            return Err(DriverError::invalid(
-                "Too many MongoDB connections are open",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many MongoDB connections are open"
+            )));
         }
         let connection = DatabaseConnection::from_params(&params)?;
         let opened = within(self.connect_to(host, &connection)).await?;

@@ -6,6 +6,7 @@ use crate::{
         CursorParams, ExecuteParams, FetchParams, Page, TransactionAction, TransactionParams,
         TransactionState,
     },
+    text,
 };
 use async_trait::async_trait;
 use std::sync::Mutex;
@@ -68,7 +69,7 @@ impl Driver for Fake {
             return Ok(ExecuteResult::default());
         }
         if self.fails {
-            return Err(DriverError::invalid("syntax error"));
+            return Err(DriverError::invalid(text!("syntax error")));
         }
         Ok(ExecuteResult {
             columns: vec![Column::new("QUERY PLAN", "text", ValueKind::Text)],

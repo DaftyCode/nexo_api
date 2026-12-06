@@ -1,6 +1,6 @@
 //! SQL Server errors as the protocol's codes, with the number, state, class and line the
 //! server gives (`detail`).
-use nexo_driver_sdk::{DriverError, ErrorCode};
+use nexo_driver_sdk::{DriverError, ErrorCode, text};
 use serde_json::json;
 
 /// The code of a server error, by its number (`sys.messages`).
@@ -26,49 +26,46 @@ fn code_of(number: u32) -> ErrorCode {
 pub(crate) fn driver_error(error: tiberius::error::Error) -> DriverError {
     use tiberius::error::Error;
     match error {
-        Error::Server(token) => DriverError {
-            code: code_of(token.code()),
-            message: token.message().to_owned(),
-            detail: Some(json!({
-                "number": token.code(),
-                "state": token.state(),
-                "class": token.class(),
-                "line": token.line(),
-                "column": 1,
-            })),
-        },
-        Error::Tls(message) => DriverError::tls(format!("TLS with SQL Server failed: {message}")),
-        Error::Io { message, .. } => DriverError::network(format!("SQL Server: {message}")),
-        Error::Routing { host, port } => DriverError::network(format!(
-            "SQL Server asked to connect to {host}:{port} instead; connect there directly"
+        Error::Server(token) => DriverError::new(
+            code_of(token.code()),
+            nexo_driver_sdk::Text::verbatim(token.message()),
+        )
+        .with_detail(json!({
+            "number": token.code(),
+            "state": token.state(),
+            "class": token.class(),
+            "line": token.line(),
+            "column": 1,
+        })),
+        Error::Tls(message) => {
+            DriverError::tls(text!("TLS with SQL Server failed: {message}", message))
+        }
+        Error::Io { message, .. } => DriverError::network(text!("SQL Server: {message}", message)),
+        Error::Routing { host, port } => DriverError::network(text!(
+            "SQL Server asked to connect to {host}:{port} instead; connect there directly",
+            host,
+            port
         )),
-        other => DriverError::internal(other.to_string()),
+        other => DriverError::internal(nexo_driver_sdk::Text::verbatim(other.to_string())),
     }
 }
 
 /// A cancelled statement, as the protocol says it.
 pub(crate) fn cancelled() -> DriverError {
-    DriverError {
-        code: ErrorCode::Cancelled,
-        message: "The statement was cancelled".into(),
-        detail: None,
-    }
+    DriverError::cancelled(text!("The statement was cancelled"))
 }
 
 /// A cancelled statement whose session had to connect again to stop it.
 pub(crate) fn reopened() -> DriverError {
-    DriverError {
-        code: ErrorCode::Cancelled,
-        message: "The statement was cancelled. To stop it the session connected again: its temporary tables \
-                  are gone and an open transaction was rolled back"
-            .into(),
-        detail: None,
-    }
+    DriverError::cancelled(text!(
+        "The statement was cancelled. To stop it the session connected again: its temporary tables \
+         are gone and an open transaction was rolled back"
+    ))
 }
 
 /// A cursor that is not open (closed, read to its end, or ended by another statement).
 pub(crate) fn no_cursor() -> DriverError {
-    DriverError::invalid(
-        "The cursor is not open: SQL Server reads one result at a time per session, run it again",
-    )
+    DriverError::invalid(text!(
+        "The cursor is not open: SQL Server reads one result at a time per session, run it again"
+    ))
 }

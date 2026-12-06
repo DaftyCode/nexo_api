@@ -172,6 +172,22 @@ describe('AiUseCases answers', () => {
       text: '',
       failed: 'The provider refused the API key',
     });
+    // Nexo's own words come with the message to translate.
+    const said = { text: 'The answer took too long', template: 'The answer took too long' };
+    polls.push({ text: '', next: 0, done: true, error: said.text, errorText: said });
+    const late = await cases.ask(
+      on,
+      'local',
+      'mongo',
+      [{ role: 'user', text: 'Hi' }],
+      () => undefined,
+    );
+    expect(await late.done).toEqual({
+      role: 'assistant',
+      text: '',
+      failed: said.text,
+      failedText: said,
+    });
   });
 
   it('reads with the tools the model asks for and gives their answers back', async () => {

@@ -35,6 +35,7 @@ use nexo_driver_sdk::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page,
         TransactionParams, TransactionState,
     },
+    text,
 };
 use std::{
     collections::HashMap,
@@ -51,9 +52,9 @@ impl PostgresDriver {
         let connections = self.connections.lock().unwrap();
         let connection = connections.get(name).cloned().ok_or_else(not_open)?;
         if connection.closed() {
-            return Err(DriverError::closed(
-                "The server closed the connection: connect again",
-            ));
+            return Err(DriverError::closed(text!(
+                "The server closed the connection: connect again"
+            )));
         }
         Ok(connection)
     }
@@ -104,14 +105,16 @@ impl Driver for PostgresDriver {
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         let name = params.connection.clone();
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid(
-                "Too many PostgreSQL connections are open",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many PostgreSQL connections are open"
+            )));
         }
         let (connection, server) = PgConnection::open(host.clone(), params).await?;
         let mut connections = self.connections.lock().unwrap();
         if connections.contains_key(&name) {
-            return Err(DriverError::invalid("The connection is already open"));
+            return Err(DriverError::invalid(text!(
+                "The connection is already open"
+            )));
         }
         connections.insert(name, Arc::new(connection));
         Ok(server)

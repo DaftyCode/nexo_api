@@ -9,7 +9,7 @@ mod stream;
 
 use crate::msgpack::{Reader, Writer, broken};
 use handshake::Node;
-use nexo_driver_sdk::{DriverError, HostLink, Result, protocol::ConnectParams};
+use nexo_driver_sdk::{DriverError, HostLink, Result, protocol::ConnectParams, text};
 use std::{
     collections::HashMap,
     sync::{
@@ -56,7 +56,7 @@ pub struct Client {
 }
 
 fn ended() -> DriverError {
-    DriverError::closed("The connection to Ignite was closed")
+    DriverError::closed(text!("The connection to Ignite was closed"))
 }
 
 fn frame(payload: &[u8]) -> Vec<u8> {
@@ -70,7 +70,7 @@ async fn read_frame(reader: &mut (impl AsyncRead + Unpin)) -> Result<Vec<u8>> {
     reader.read_exact(&mut length).await.map_err(|_| ended())?;
     let length = u32::from_be_bytes(length) as usize;
     if length > MAX_MESSAGE {
-        return Err(broken("a message too large"));
+        return Err(broken(text!("a message too large")));
     }
     let mut payload = vec![0; length];
     reader.read_exact(&mut payload).await.map_err(|_| ended())?;
@@ -116,13 +116,17 @@ impl Client {
             let mut magic = [0u8; 4];
             reader.read_exact(&mut magic).await.map_err(|_| ended())?;
             if &magic != MAGIC {
-                return Err(DriverError::network("The server is not an Ignite 3 node"));
+                return Err(DriverError::network(text!(
+                    "The server is not an Ignite 3 node"
+                )));
             }
             handshake::response(&read_frame(&mut reader).await?)
         };
         let node = tokio::time::timeout(nexo_driver_sdk::limits::connect(), greeting)
             .await
-            .map_err(|_| DriverError::timeout("Ignite did not answer the handshake in time"))??;
+            .map_err(|_| {
+                DriverError::timeout(text!("Ignite did not answer the handshake in time"))
+            })??;
         let client = Self {
             writer: tokio::sync::Mutex::new(writer),
             waiting: Arc::default(),

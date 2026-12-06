@@ -5,6 +5,7 @@ use crate::{
         Capabilities, ConnectParams, Dialect, DriverInfo, Hello, ObjectParams, ServerInfo, TreeNode,
     },
     statements::{CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page},
+    text,
 };
 use async_trait::async_trait;
 use std::sync::Mutex;
@@ -42,7 +43,7 @@ impl Driver for Fake {
     async fn execute(&self, params: ExecuteParams) -> Result<ExecuteResult> {
         self.asked.lock().unwrap().push(params.sql.clone());
         if self.failing.contains(&params.sql.as_str()) {
-            return Err(DriverError::new(ErrorCode::Permission, "denied"));
+            return Err(DriverError::new(ErrorCode::Permission, text!("denied")));
         }
         let text = |value: &str| Value::Text(value.into());
         let rows = match params.sql.as_str() {
@@ -138,7 +139,7 @@ impl AdminCatalog for Catalog {
                 sql: format!("cancel {id}"),
                 params: Vec::new(),
             }),
-            KillMode::Terminate => Err(DriverError::unsupported("no ending")),
+            KillMode::Terminate => Err(DriverError::unsupported(text!("no ending"))),
         }
     }
 }

@@ -39,7 +39,7 @@ use kafka_protocol::{
         TimestampType,
     },
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -62,8 +62,8 @@ const MAX_DECOMPRESSED: u64 = 64 * 1024 * 1024;
 /// `NOT_LEADER_OR_FOLLOWER` and `LEADER_NOT_AVAILABLE`: the metadata is out of date.
 const STALE_LEADER: [i16; 2] = [6, 5];
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// SASL credentials, with the vault references already replaced.
@@ -112,7 +112,7 @@ impl Settings {
             Some(mechanism) => {
                 let username = credential("username");
                 if username.trim().is_empty() {
-                    return Err(invalid("Enter the SASL user name"));
+                    return Err(invalid(text!("Enter the SASL user name")));
                 }
                 Some(Sasl {
                     mechanism,
@@ -172,16 +172,16 @@ fn bootstrap(text: &str) -> Result<Vec<(String, u16)>> {
             // `[::1]:9092`, `host:9092`, `host`, or a bare IPv6 address.
             let port_of = |port: &str| {
                 port.parse::<u16>()
-                    .map_err(|_| invalid(format!("Invalid broker port in {broker}")))
+                    .map_err(|_| invalid(text!("Invalid broker port in {broker}", broker)))
             };
             let (host, port) = if let Some(rest) = broker.strip_prefix('[') {
                 let (host, after) = rest
                     .split_once(']')
-                    .ok_or_else(|| invalid(format!("Invalid broker {broker}")))?;
+                    .ok_or_else(|| invalid(text!("Invalid broker {broker}", broker)))?;
                 match after.strip_prefix(':') {
                     Some(port) => (host, port_of(port)?),
                     None if after.is_empty() => (host, 9092),
-                    None => return Err(invalid(format!("Invalid broker {broker}"))),
+                    None => return Err(invalid(text!("Invalid broker {broker}", broker))),
                 }
             } else {
                 match broker.matches(':').count() {
@@ -194,13 +194,13 @@ fn bootstrap(text: &str) -> Result<Vec<(String, u16)>> {
                 }
             };
             if host.is_empty() {
-                return Err(invalid(format!("Invalid broker {broker}")));
+                return Err(invalid(text!("Invalid broker {broker}", broker)));
             }
             Ok((host.to_string(), port))
         })
         .collect::<Result<_>>()?;
     if brokers.is_empty() {
-        return Err(invalid("Enter the bootstrap servers (host:port)"));
+        return Err(invalid(text!("Enter the bootstrap servers (host:port)")));
     }
     Ok(brokers)
 }
@@ -243,8 +243,8 @@ impl Start {
                 })
                 .filter(|offset| *offset >= 0)
                 .map(Self::Offset)
-                .ok_or_else(|| invalid("Enter the offset to start from")),
-            other => Err(invalid(format!("Unknown start {other}"))),
+                .ok_or_else(|| invalid(text!("Enter the offset to start from"))),
+            other => Err(invalid(text!("Unknown start {other}", other))),
         }
     }
 }

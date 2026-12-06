@@ -10,6 +10,8 @@ export interface StreamEvent {
   sequence: number;
   type: string;
   data: unknown;
+  /** When the data is a message of Nexo: the form to translate. */
+  dataText?: unknown;
   time: number;
 }
 export interface ConnectionState {

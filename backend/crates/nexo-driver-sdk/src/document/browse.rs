@@ -14,6 +14,9 @@ pub struct DatabaseHost {
     /// Why it is not allowed (egress policy or a secret's allowed domains).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The same reason, as the message the interface translates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason_text: Option<crate::Text>,
 }
 
 /// What a connection found when it opened.

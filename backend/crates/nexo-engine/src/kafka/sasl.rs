@@ -2,15 +2,15 @@
 //! aws-lc-rs for PBKDF2, HMAC and SHA-2.
 use aws_lc_rs::{digest, hmac, pbkdf2};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use std::num::NonZeroU32;
 
 /// The most PBKDF2 iterations a server may ask for: enough for any real one, bounded so a
 /// server cannot keep the engine busy.
 const MAX_ITERATIONS: u32 = 1_000_000;
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,7 +27,7 @@ impl Mechanism {
             "PLAIN" => Ok(Some(Self::Plain)),
             "SCRAM-SHA-256" => Ok(Some(Self::ScramSha256)),
             "SCRAM-SHA-512" => Ok(Some(Self::ScramSha512)),
-            other => Err(invalid(format!("Unsupported SASL mechanism {other}"))),
+            other => Err(invalid(text!("Unsupported SASL mechanism {other}", other))),
         }
     }
     pub fn name(self) -> &'static str {
@@ -108,24 +108,29 @@ impl Scram {
             server_first
                 .split(',')
                 .find_map(|part| part.strip_prefix(&format!("{name}=")))
-                .ok_or_else(|| invalid("The broker answered SCRAM incompletely"))
+                .ok_or_else(|| invalid(text!("The broker answered SCRAM incompletely")))
         };
         if let Ok(error) = field("e") {
-            return Err(invalid(format!("SCRAM authentication failed: {error}")));
+            return Err(invalid(text!(
+                "SCRAM authentication failed: {error}",
+                error
+            )));
         }
         let nonce = field("r")?;
         if !nonce.starts_with(&self.nonce) || nonce.len() == self.nonce.len() {
-            return Err(invalid("The broker answered SCRAM with a wrong nonce"));
+            return Err(invalid(text!(
+                "The broker answered SCRAM with a wrong nonce"
+            )));
         }
         let salt = STANDARD
             .decode(field("s")?)
-            .map_err(|_| invalid("The broker sent an invalid SCRAM salt"))?;
+            .map_err(|_| invalid(text!("The broker sent an invalid SCRAM salt")))?;
         let iterations = field("i")?
             .parse::<u32>()
             .ok()
             .filter(|iterations| (1..=MAX_ITERATIONS).contains(iterations))
             .and_then(NonZeroU32::new)
-            .ok_or_else(|| invalid("The broker sent an invalid SCRAM iteration count"))?;
+            .ok_or_else(|| invalid(text!("The broker sent an invalid SCRAM iteration count")))?;
         let (derivation, mac, hash) = self.mechanism.algorithms();
         let mut salted = vec![0u8; self.mechanism.length()];
         pbkdf2::derive(
@@ -171,18 +176,23 @@ impl Scram {
     /// Checks the server's final message: it proves the server knows the password too.
     pub fn verify(&self, server_final: &str) -> Result<()> {
         if let Some(error) = server_final.strip_prefix("e=") {
-            return Err(invalid(format!("SCRAM authentication failed: {error}")));
+            return Err(invalid(text!(
+                "SCRAM authentication failed: {error}",
+                error
+            )));
         }
         let expected = self
             .server_signature
             .as_ref()
-            .ok_or_else(|| invalid("SCRAM ended before the client proof"))?;
+            .ok_or_else(|| invalid(text!("SCRAM ended before the client proof")))?;
         let signature = server_final
             .strip_prefix("v=")
             .and_then(|value| STANDARD.decode(value).ok())
-            .ok_or_else(|| invalid("The broker answered SCRAM incompletely"))?;
+            .ok_or_else(|| invalid(text!("The broker answered SCRAM incompletely")))?;
         if aws_lc_rs::constant_time::verify_slices_are_equal(&signature, expected).is_err() {
-            return Err(invalid("The broker could not prove it knows the password"));
+            return Err(invalid(text!(
+                "The broker could not prove it knows the password"
+            )));
         }
         Ok(())
     }

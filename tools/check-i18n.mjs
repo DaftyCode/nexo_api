@@ -9,6 +9,7 @@ import {
 } from '@angular/compiler';
 import ts from 'typescript';
 import { untranslatedTexts } from './i18n-untranslated.mjs';
+import { backendMessages, catalogKey } from './i18n-backend.mjs';
 const path = 'src/app/infrastructure/i18n/';
 const en = JSON.parse(await readFile(`${path}en.json`, 'utf8'));
 const es = JSON.parse(await readFile(`${path}es.json`, 'utf8'));
@@ -24,6 +25,27 @@ for (const key of Object.keys(en)) {
     `Translation parameters differ: ${key}`,
   );
 }
+// Every message the backend and the drivers write (`text!`) is in every catalog, said the
+// same way in English, so none reaches the interface untranslated.
+const backend = await backendMessages();
+assert.deepEqual(backend.problems, [], 'Messages of the backend written wrongly');
+const missing = [
+  ...new Set(
+    backend.messages
+      .map(({ template }) => catalogKey(template))
+      .filter((key) => en[key] !== key || !Object.hasOwn(es, key)),
+  ),
+];
+assert.deepEqual(
+  missing,
+  [],
+  'Messages of the backend without translation: add each to en.json (as it is) and es.json',
+);
+// The errors the interface names by their code (`error.<code>`) are in every catalog.
+const state = await readFile('src/app/presentation/state/state-context.ts', 'utf8');
+const codes = /translatedCodes = new Set\(\[([^\]]*)\]/.exec(state)[1].match(/[\w.]+/g);
+for (const code of codes)
+  assert.ok(Object.hasOwn(en, `error.${code}`), `Error code without its message: error.${code}`);
 function verifyKey(expression) {
   if (expression instanceof LiteralPrimitive && typeof expression.value === 'string') {
     assert.ok(
@@ -105,5 +127,5 @@ assert.deepEqual(
 const stale = [...same].filter((text) => !shown.some((each) => each.text === text));
 assert.deepEqual(stale, [], 'tools/i18n-same-text.json lists texts no template shows any more');
 console.log(
-  `English and Spanish: ${Object.keys(en).length} complete messages; interpolation parameters match; ${same.size} texts read the same in every language.`,
+  `English and Spanish: ${Object.keys(en).length} complete messages; interpolation parameters match; ${same.size} texts read the same in every language; ${backend.messages.length} messages of the backend translated.`,
 );

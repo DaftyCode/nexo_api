@@ -4,15 +4,15 @@
 //! placeholders instead of values) and to the log of the session's transaction.
 use super::{redacted, sessions::session_name};
 use crate::{Application, payloads::DbRowsWritePayload, ports::DataSources};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Value, json};
 use std::time::Instant;
 
 /// Deleted rows that need a confirmation, whatever the connection.
 const MANY_DELETED: usize = 100;
 
-fn refused(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn refused(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 impl Application {
@@ -23,13 +23,13 @@ impl Application {
     ) -> Result<Value> {
         let session = self.sql_sessions.get(session_name(&payload.session)?)?;
         if session.read_only {
-            return Err(refused(format!(
-                "The connection {} is read-only: its rows cannot change",
-                session.name
+            return Err(refused(text!(
+                "The connection {name} is read-only: its rows cannot change",
+                name = session.name
             )));
         }
         if payload.changes.is_empty() {
-            return Err(refused("There is nothing to save"));
+            return Err(refused(text!("There is nothing to save")));
         }
         let confirm = payload.confirm.unwrap_or(false);
         let deleted = payload
@@ -38,14 +38,15 @@ impl Application {
             .filter(|change| change["kind"] == "delete")
             .count();
         if deleted > MANY_DELETED && !confirm {
-            return Err(refused(format!(
-                "Confirm the save: it deletes {deleted} rows"
+            return Err(refused(text!(
+                "Confirm the save: it deletes {deleted} rows",
+                deleted
             )));
         }
         if session.rules.confirm_writes && !confirm {
-            return Err(refused(format!(
-                "The connection {} asks to confirm each change: confirm the save before it changes anything",
-                session.name
+            return Err(refused(text!(
+                "The connection {name} asks to confirm each change: confirm the save before it changes anything",
+                name = session.name
             )));
         }
         let request = json!({
@@ -73,7 +74,7 @@ impl Application {
                 .unwrap_or_default(),
             Err(_) => format!("-- {} changes to {}", payload.changes.len(), payload.table),
         };
-        let outcome = answer.as_ref().map_err(ToString::to_string);
+        let outcome = answer.as_ref().map_err(Error::text);
         self.record_statement(&session, &sql, took, outcome).await;
         if let Ok(written) = &answer {
             let affected = written["affected"].as_u64();

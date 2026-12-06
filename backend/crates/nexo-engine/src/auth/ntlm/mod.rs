@@ -23,7 +23,7 @@ use hashes::{
 use messages::{Identity, authenticate_message, challenge_message, negotiate_message};
 #[cfg(test)]
 use messages::{read_u16, read_u32};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text};
 use serde_json::{Map, Value};
 
 const SIGNATURE: &[u8; 8] = b"NTLMSSP\0";
@@ -40,8 +40,8 @@ const TYPE3_FLAGS: u32 = 0xA288_8205;
 /// Windows XP (5.1, build 2600) and NTLM revision 15, as node-http-ntlm writes.
 const VERSION: [u8; 8] = [5, 1, 0x28, 0x0A, 0, 0, 0, 15];
 
-fn invalid(message: &str) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// JavaScript's `escape`, which node-http-ntlm applies to the domain and workstation.
@@ -119,9 +119,15 @@ pub fn answer(
             let header = challenges
                 .iter()
                 .find(|header| header.starts_with("NTLM "))
-                .ok_or_else(|| invalid("ntlm: server did not send NTLM type 2 message"))?;
+                .ok_or_else(|| {
+                    invalid(nexo_domain::text!(
+                        "ntlm: server did not send NTLM type 2 message"
+                    ))
+                })?;
             let challenge = challenge_message(header).ok_or_else(|| {
-                invalid("ntlm: server did not correctly process authentication request")
+                invalid(nexo_domain::text!(
+                    "ntlm: server did not correctly process authentication request"
+                ))
             })?;
             let password = text(auth.get("password"));
             authenticate_message(

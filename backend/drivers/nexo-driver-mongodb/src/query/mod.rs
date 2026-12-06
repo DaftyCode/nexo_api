@@ -21,6 +21,7 @@ use mongodb::{
     options::{Collation, CountOptions, FindOptions, Hint},
 };
 use nexo_driver_sdk::document::{CountRequest, DocumentPage, FindRequest};
+use nexo_driver_sdk::text;
 use options::{collation, hint, page_size};
 pub use options::{document, extended_json, extended_json_document};
 use serde_json::Value;
@@ -114,9 +115,9 @@ pub async fn more(
         cursors.remove(cursor)
     };
     let Some(mut stored) = stored else {
-        return Err(Error::Validation(
-            "These results are no longer open: run the query again".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "These results are no longer open: run the query again"
+        )));
     };
     let started = Instant::now();
     let client = stored.client.clone();

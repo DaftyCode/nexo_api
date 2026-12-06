@@ -6,6 +6,8 @@
 //! The window shows remote pages only: it has no capability (they are granted to `main`), so
 //! those pages cannot call the app. Its cookies are kept, so the provider remembers the
 //! session the next time, like a browser.
+use crate::{Failure, failure};
+use nexo_domain::text;
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -51,11 +53,18 @@ fn is_callback(address: &Url, callback: &Url) -> bool {
         && address.path().trim_end_matches('/') == callback.path().trim_end_matches('/')
 }
 
-fn web_address(text: &str, what: &str) -> Result<Url, String> {
+/// `text` as a web address; `what` is `sign-in page` or `Callback URL`.
+fn web_address(text: &str, what: &str) -> Result<Url, Failure> {
     Url::parse(text)
         .ok()
         .filter(|url| matches!(url.scheme(), "http" | "https"))
-        .ok_or_else(|| format!("The {what} must be an http or https address"))
+        .ok_or_else(|| {
+            failure(if what == "Callback URL" {
+                text!("The Callback URL must be an http or https address")
+            } else {
+                text!("The sign-in page must be an http or https address")
+            })
+        })
 }
 
 /// Opens the sign-in page in a window and waits until it reaches the Callback URL, the
@@ -66,7 +75,7 @@ pub async fn oauth2_sign_in_window(
     current: tauri::State<'_, Current>,
     url: String,
     callback: String,
-) -> Result<Outcome, String> {
+) -> Result<Outcome, Failure> {
     let url = web_address(&url, "sign-in page")?;
     let callback = web_address(&callback, "Callback URL")?;
     let label = format!("oauth2-sign-in-{}", uuid::Uuid::new_v4().simple());
@@ -95,7 +104,12 @@ pub async fn oauth2_sign_in_window(
             false
         })
         .build()
-        .map_err(|error| format!("The sign-in window could not be opened: {error}"))?;
+        .map_err(|error| {
+            failure(text!(
+                "The sign-in window could not be opened: {error}",
+                error
+            ))
+        })?;
     let closed = sender;
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
@@ -117,7 +131,7 @@ pub async fn oauth2_sign_in_window(
 pub async fn oauth2_sign_in_window_close(
     app: AppHandle,
     current: tauri::State<'_, Current>,
-) -> Result<(), String> {
+) -> Result<(), Failure> {
     let open = current
         .0
         .lock()

@@ -15,6 +15,7 @@ use crate::{connection::MsConnection, dialect::quoted, session::Rows};
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Property, Section, TreeNode},
+    text,
 };
 
 /// Folders of a schema: their id, label and the kind of their objects.
@@ -73,7 +74,7 @@ pub(crate) fn node(
 }
 
 pub(crate) fn unknown() -> DriverError {
-    DriverError::invalid("There is no such object")
+    DriverError::invalid(text!("There is no such object"))
 }
 
 /// The text of a cell; `NULL` and numbers as text, for names and details.

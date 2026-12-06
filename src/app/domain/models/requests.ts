@@ -1,3 +1,4 @@
+import { Message } from '../messages';
 import { StoredRoute } from '../route';
 /** Requests as the interface edits them: rows, files, protocols, settings and responses. */
 
@@ -160,10 +161,13 @@ export interface ExecutionResponse {
   assertions: Assertion[];
   logs: { level: string; values: string[] }[];
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
   truncated?: boolean;
   /** `base64` when the body is binary (images, archives, PDFs). */
   bodyEncoding?: 'base64';
-  warnings?: string[];
+  /** What the person should know: English text, or a message to translate. */
+  warnings?: (string | Message)[];
   cookies?: unknown[];
   request?: unknown;
   executionId?: string;

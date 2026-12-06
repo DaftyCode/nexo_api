@@ -8,7 +8,7 @@ use crate::{
     mcp::{self, Reader, find_request, shareable},
     vault::redact_secrets,
 };
-use nexo_domain::{DocumentKind, Error, Result, WorkspaceId};
+use nexo_domain::{DocumentKind, Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value, json};
 
 /// Characters of a response body, a script or an error read at most.
@@ -141,7 +141,10 @@ impl Application {
                 Some(outcome) => outcome,
                 None => match self.sql_tool(name, &input, reader).await {
                     Some(outcome) => outcome,
-                    None => Err(Error::Validation(format!("{name} is not a tool of Nexo"))),
+                    None => Err(Error::Validation(text!(
+                        "{name} is not a tool of Nexo",
+                        name
+                    ))),
                 },
             },
         };
@@ -203,9 +206,9 @@ impl Application {
             }
         }
         if open.is_empty() {
-            return Err(Error::Validation(
-                "Nothing is open beside the assistant".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Nothing is open beside the assistant"
+            )));
         }
         Ok(Value::Object(open))
     }
@@ -219,9 +222,9 @@ impl Application {
         bodies: bool,
     ) -> Result<Value> {
         let Some(given) = context["response"].as_object() else {
-            return Err(Error::Validation(
-                "The open request has no response yet: send it first".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "The open request has no response yet: send it first"
+            )));
         };
         let kept: Map<String, Value> = RESPONSE_FIELDS
             .iter()
@@ -254,7 +257,7 @@ impl Application {
             .owned(workspace, id, DocumentKind::Collection)
             .await
             .map_err(|_| {
-                Error::Validation("The open request is not saved in a collection".into())
+                Error::Validation(text!("The open request is not saved in a collection"))
             })?;
         let Some(wanted) = wanted else {
             let mut found = Vec::new();
@@ -262,7 +265,10 @@ impl Application {
             return Ok(json!({"collection": collection.name, "requests": found}));
         };
         let request = find_request(&collection.value["item"], wanted).ok_or_else(|| {
-            Error::Validation(format!("The collection has no request named {wanted}"))
+            Error::Validation(text!(
+                "The collection has no request named {wanted}",
+                wanted
+            ))
         })?;
         let masked = self
             .mask_for_agents(workspace, vec![shareable(request)])

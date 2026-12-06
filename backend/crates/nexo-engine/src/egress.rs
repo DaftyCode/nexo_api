@@ -4,7 +4,7 @@
 //! computer and its network. `deny-private` refuses loopback, private, link-local, metadata
 //! and other non-public ranges after DNS resolution. `NEXO_EGRESS_ALLOW` lists hostnames,
 //! IPs or IPv4 CIDRs that are always allowed.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -63,8 +63,10 @@ impl Policy {
             return Ok(());
         }
         if is_private(address) {
-            return Err(Error::Validation(format!(
-                "Destination {host} ({address}) is blocked by the egress policy"
+            return Err(Error::Validation(text!(
+                "Destination {host} ({address}) is blocked by the egress policy",
+                host,
+                address
             )));
         }
         Ok(())
@@ -85,10 +87,8 @@ impl Policy {
             .await
             .map(|_| ())
             .map_err(|error| match error {
-                Error::Validation(message) if message.starts_with("Cannot resolve") => {
-                    Error::Validation(format!(
-                        "{name} cannot be checked against the egress policy here; add it to NEXO_EGRESS_ALLOW to reach it through a proxy"
-                    ))
+                Error::Validation(message) if message.as_str().starts_with("Cannot resolve") => {
+                    Error::Validation(text!("{name} cannot be checked against the egress policy here; add it to NEXO_EGRESS_ALLOW to reach it through a proxy", name))
                 }
                 other => other,
             })
@@ -105,7 +105,13 @@ impl Policy {
             Ok(ip) => vec![SocketAddr::new(ip, port)],
             Err(_) => tokio::net::lookup_host((host_only, port))
                 .await
-                .map_err(|error| Error::Validation(format!("Cannot resolve {host_only}: {error}")))?
+                .map_err(|error| {
+                    Error::Validation(text!(
+                        "Cannot resolve {host_only}: {error}",
+                        host_only,
+                        error
+                    ))
+                })?
                 .collect(),
         };
         for address in &addresses {

@@ -19,6 +19,7 @@ import { ResponseSchema } from './response-schema';
 import { jsonBody } from '../domain/schema-test';
 import { TableExportOptions } from '../application/workspace-use-cases/table-export';
 import { bodyRecords } from '../domain/export/table';
+import { MessagePipe } from './message-pipe';
 
 /** Bodies above this size are shown as received; formatting them would block the interface. */
 const FORMAT_LIMIT = 2 * 1024 * 1024;
@@ -26,7 +27,7 @@ const FORMAT_LIMIT = 2 * 1024 * 1024;
 const DISPLAY_LIMIT = 512 * 1024;
 
 @Component({
-  imports: [TranslocoPipe, JsonPipe, StudioIcon, TableExport, ResponseSchema],
+  imports: [MessagePipe, TranslocoPipe, JsonPipe, StudioIcon, TableExport, ResponseSchema],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-response-view',
   styleUrl: './response-view.scss',

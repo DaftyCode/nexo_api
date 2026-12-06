@@ -7,6 +7,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use nexo_application::ports::{ConnectionRoute, NetworkPolicy};
+use nexo_domain::{Text, text};
 use nexo_driver_sdk::{
     DriverError, Handler, Result, methods,
     protocol::{LogParams, NetResolveParams, NetResolved},
@@ -29,7 +30,7 @@ impl Answers {
         &self,
         params: &NetResolveParams,
         route: &ConnectionRoute,
-    ) -> std::result::Result<std::net::SocketAddr, String> {
+    ) -> std::result::Result<std::net::SocketAddr, Text> {
         let (connection, host, port) = (&params.connection, &params.host, params.port);
         if let Some(address) = self.connections.forwarded(connection, host, port) {
             return Ok(address);
@@ -38,7 +39,7 @@ impl Answers {
             .network
             .forward(route, host, port)
             .await
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| error.text())?;
         Ok(self
             .connections
             .keep_forward(connection, host, port, forward))
@@ -49,19 +50,21 @@ impl Answers {
 impl Handler for Answers {
     async fn request(&self, method: &str, params: Value) -> Result<Value> {
         if method != methods::NET_RESOLVE && method != methods::NET_CHECK {
-            return Err(DriverError::unsupported(format!(
-                "The host does not answer {method}"
+            return Err(DriverError::unsupported(nexo_driver_sdk::text!(
+                "The host does not answer {method}",
+                method
             )));
         }
-        let params: NetResolveParams = serde_json::from_value(params)
-            .map_err(|error| DriverError::invalid(format!("Invalid request: {error}")))?;
+        let params: NetResolveParams = serde_json::from_value(params).map_err(|error| {
+            DriverError::invalid(nexo_driver_sdk::text!("Invalid request: {error}", error))
+        })?;
         // Only for a connection this driver was asked to open: a driver cannot use the
         // host to look at the network on its own.
         let (secret_hosts, route) = self
             .connections
             .secret_hosts(&params.connection, &self.module)
-            .ok_or_else(|| DriverError::invalid("Unknown connection"))?;
-        let refused = |reason: String| {
+            .ok_or_else(|| DriverError::invalid(nexo_driver_sdk::text!("Unknown connection")))?;
+        let refused = |reason: Text| {
             self.connections.record(
                 &params.connection,
                 Destination {
@@ -69,21 +72,27 @@ impl Handler for Answers {
                     port: params.port,
                     allowed: false,
                     addresses: Vec::new(),
-                    reason: Some(reason.clone()),
+                    reason: Some(reason.to_string()),
+                    reason_text: Some(reason.json()),
                 },
             );
-            DriverError::network(reason)
+            DriverError::network(crate::sdk_text(&reason))
         };
         for (secret, hosts) in &secret_hosts {
             if !hosts.allows(&params.host) {
                 // `net.check` answers as the MongoDB adapter always did; the driver adds
                 // which server it is.
                 return Err(refused(if method == methods::NET_CHECK {
-                    format!("secret {secret} cannot be sent to {}", params.host)
+                    text!(
+                        "secret {secret} cannot be sent to {host}",
+                        secret,
+                        host = params.host
+                    )
                 } else {
-                    format!(
-                        "The secret {secret} may not be sent to {}: it is not among its allowed domains",
-                        params.host
+                    text!(
+                        "The secret {secret} may not be sent to {host}: it is not among its allowed domains",
+                        secret,
+                        host = params.host
                     )
                 }));
             }
@@ -100,7 +109,7 @@ impl Handler for Answers {
                     .check_routed_destination(&params.host, params.port)
                     .await
             };
-            checked.map_err(|error| refused(error.to_string()))?;
+            checked.map_err(|error| refused(error.text()))?;
             self.connections.record(
                 &params.connection,
                 Destination {
@@ -109,6 +118,7 @@ impl Handler for Answers {
                     allowed: true,
                     addresses: Vec::new(),
                     reason: None,
+                    reason_text: None,
                 },
             );
             return Ok(json!({}));
@@ -117,7 +127,7 @@ impl Handler for Answers {
             self.network
                 .resolve_destination(&params.host, params.port)
                 .await
-                .map_err(|error| refused(error.to_string()))?
+                .map_err(|error| refused(error.text()))?
                 .iter()
                 .map(ToString::to_string)
                 .collect()
@@ -138,6 +148,7 @@ impl Handler for Answers {
                 allowed: true,
                 addresses: addresses.clone(),
                 reason: None,
+                reason_text: None,
             },
         );
         Ok(json!(NetResolved { addresses }))

@@ -1,6 +1,7 @@
 //! The vault as the application sees it: names reserved for OAuth 2.0 tokens and the key of
 //! the masking stay out of its reach.
 use super::*;
+use nexo_domain::text;
 
 #[async_trait]
 impl SecretVault for Engine {
@@ -12,12 +13,14 @@ impl SecretVault for Engine {
         allowed_hosts: Option<&AllowedHosts>,
     ) -> Result<()> {
         if oauth2_tokens::is_reserved(name) {
-            return Err(invalid(
-                "Names starting with nexo-oauth2 are reserved for OAuth 2.0 tokens",
-            ));
+            return Err(invalid(text!(
+                "Names starting with nexo-oauth2 are reserved for OAuth 2.0 tokens"
+            )));
         }
         if masking::is_reserved(name) {
-            return Err(invalid("Names starting with nexo-masking are reserved"));
+            return Err(invalid(text!(
+                "Names starting with nexo-masking are reserved"
+            )));
         }
         self.vault
             .store(name, value, allowed_hosts.map(AllowedHosts::patterns))
@@ -25,10 +28,12 @@ impl SecretVault for Engine {
     }
     async fn remove(&self, name: &str) -> Result<()> {
         if oauth2_tokens::is_reserved(name) {
-            return Err(invalid("Delete OAuth 2.0 tokens in Manage Tokens"));
+            return Err(invalid(text!("Delete OAuth 2.0 tokens in Manage Tokens")));
         }
         if masking::is_reserved(name) {
-            return Err(invalid("Names starting with nexo-masking are reserved"));
+            return Err(invalid(text!(
+                "Names starting with nexo-masking are reserved"
+            )));
         }
         self.vault.remove(name).await
     }

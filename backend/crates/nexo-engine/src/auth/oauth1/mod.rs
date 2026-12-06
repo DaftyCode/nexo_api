@@ -17,7 +17,7 @@ mod signing;
 use super::{Outgoing, first, flag, percent_encode, text};
 use aws_lc_rs::{digest, hmac, rand::SystemRandom, signature};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text};
 use rustls_pki_types::{PrivateKeyDer, pem::PemObject};
 use serde_json::{Map, Value};
 pub use signing::{base_string, signature};
@@ -35,8 +35,8 @@ const OAUTH_PARAMS: [&str; 10] = [
     "oauth_body_hash",
 ];
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 fn decode_form(text: &str) -> Vec<(String, String)> {
@@ -81,9 +81,9 @@ pub fn sign(auth: &Map<String, Value>, request: &mut Outgoing) -> Result<()> {
     // Bruno can keep the key in a file next to its collection; Nexo collections have no folder
     // to resolve that path against, so the key text has to be pasted instead.
     if rsa && text(auth.get("privateKeyType")) == "file" {
-        return Err(invalid(
-            "OAuth 1.0: paste the private key text; key files from Bruno are not read",
-        ));
+        return Err(invalid(nexo_domain::text!(
+            "OAuth 1.0: paste the private key text; key files from Bruno are not read"
+        )));
     }
     let token = first(auth, &["token", "accessToken", "tokenKey"]);
     let token_secret = first(auth, &["tokenSecret", "accessTokenSecret"]);

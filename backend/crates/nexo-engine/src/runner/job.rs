@@ -1,5 +1,6 @@
 //! A run in progress: its state, pauses and delays, what it has delivered and how it ended.
 use super::*;
+use nexo_domain::{Text, text};
 
 #[derive(Default)]
 pub(super) struct JobState {
@@ -7,7 +8,7 @@ pub(super) struct JobState {
     pub(super) results: Vec<Value>,
     pub(super) assertions: Vec<Value>,
     pub(super) logs: Vec<Value>,
-    pub(super) error: Option<String>,
+    pub(super) error: Option<Text>,
     pub(super) duration: u64,
     pub(super) environment: Value,
     pub(super) globals: Value,
@@ -62,7 +63,7 @@ impl Job {
             tokio::pin!(resumed);
             resumed.as_mut().enable();
             if self.cancelled.load(Ordering::Relaxed) {
-                return Err(Error::Validation("Execution cancelled".into()));
+                return Err(Error::Validation(text!("Execution cancelled")));
             }
             if !self.paused.load(Ordering::Relaxed) {
                 return Ok(started.elapsed());
@@ -110,7 +111,7 @@ impl Job {
             view["paused"] = json!(true);
         }
         if let Some(error) = &state.error {
-            view["error"] = json!(error);
+            error.put(&mut view, "error");
         }
         if !matches!(state.state.as_str(), "running" | "paused") {
             view["duration"] = json!(state.duration);
@@ -170,7 +171,7 @@ pub(super) fn finish(job: &Job, outcome: Result<Outcome>) {
             if matches!(state.state.as_str(), "running" | "paused") {
                 state.state = "failed".into();
             }
-            state.error = Some(error.to_string());
+            state.error = Some(error.text());
         }
     }
     drop(state);
@@ -181,5 +182,5 @@ pub(super) struct Outcome {
     pub(super) environment: Map<String, Value>,
     pub(super) globals: Map<String, Value>,
     pub(super) collection: Map<String, Value>,
-    pub(super) failure: Option<String>,
+    pub(super) failure: Option<Text>,
 }

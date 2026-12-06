@@ -2,9 +2,9 @@
 //! exposed (`mcp: true` in the saved connection; none by default). Only reading operations
 //! run, aggregations with `$out` or `$merge` are refused like any read, answers are bounded
 //! in documents and size, and the fields the connection hides are masked.
-use super::Reader;
+use super::{Reader, argument};
 use crate::{Application, database::saved_connection, operations::Operation};
-use nexo_domain::{Document, DocumentKind, Error, Result, WorkspaceId, masking::Rules};
+use nexo_domain::{Document, DocumentKind, Error, Result, WorkspaceId, masking::Rules, text};
 use serde_json::{Map, Value, json};
 
 /// Documents an agent gets at most from a tool.
@@ -79,14 +79,6 @@ pub(crate) fn bounded(documents: Vec<Value>, hidden: &[String]) -> Value {
         kept.push(document);
     }
     json!({"documents": kept, "truncated": kept.len() < total})
-}
-
-fn text(arguments: &Value, key: &str) -> Result<String> {
-    arguments[key]
-        .as_str()
-        .filter(|value| !value.trim().is_empty())
-        .map(String::from)
-        .ok_or_else(|| Error::Validation(format!("arguments.{key} is required")))
 }
 
 /// Whether a saved connection may be read by `reader`.
@@ -199,7 +191,7 @@ impl Application {
             return Ok(json!({ "connections": names }));
         }
         let saved = self
-            .mcp_connection(&workspace, &text(arguments, "connection")?, reader)
+            .mcp_connection(&workspace, &argument(arguments, "connection")?, reader)
             .await?;
         let hidden: Vec<String> = saved.value["mcpHidden"]
             .as_array()
@@ -218,11 +210,11 @@ impl Application {
         if name == "mongo_list_databases" {
             return self.execute(Operation::MongoDatabases, payload).await;
         }
-        payload["database"] = json!(text(arguments, "database")?);
+        payload["database"] = json!(argument(arguments, "database")?);
         if name == "mongo_list_collections" {
             return self.execute(Operation::MongoCollections, payload).await;
         }
-        payload["collection"] = json!(text(arguments, "collection")?);
+        payload["collection"] = json!(argument(arguments, "collection")?);
         let id = || json!(format!("mcp-{}", uuid::Uuid::new_v4()));
         let limit = arguments["limit"]
             .as_u64()
@@ -248,7 +240,7 @@ impl Application {
             }
             "mongo_aggregate" => {
                 let mut pipeline = arguments["pipeline"].as_array().cloned().ok_or_else(|| {
-                    Error::Validation("arguments.pipeline is an array of stages".into())
+                    Error::Validation(text!("arguments.pipeline is an array of stages"))
                 })?;
                 pipeline.push(json!({ "$limit": limit }));
                 payload["pipeline"] = json!(pipeline);
@@ -292,7 +284,10 @@ impl Application {
                 payload["id"] = id();
                 self.execute(Operation::MongoExplain, payload).await
             }
-            _ => Err(Error::Validation(format!("Unknown MongoDB tool {name}"))),
+            _ => Err(Error::Validation(text!(
+                "Unknown MongoDB tool {name}",
+                name
+            ))),
         }
     }
 }

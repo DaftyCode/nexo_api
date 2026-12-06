@@ -5,10 +5,14 @@ use super::{
     decimal, time,
 };
 use crate::{msgpack::uuid_bytes, tuple::Builder};
-use nexo_driver_sdk::{DriverError, Result, Value, ValueKind};
+use nexo_driver_sdk::{DriverError, Result, Value, ValueKind, text};
 
 fn wrong(kind: ValueKind, text: &str) -> DriverError {
-    DriverError::invalid(format!("{text} is not a value of kind {kind:?}"))
+    DriverError::invalid(text!(
+        "{text} is not a value of kind {kind}",
+        text,
+        kind = format!("{:?}", kind)
+    ))
 }
 
 fn typed(builder: &mut Builder, id: i64, scale: i64, value: &[u8]) {
@@ -81,9 +85,9 @@ fn append(builder: &mut Builder, value: &Value) -> Result<()> {
                     builder.int(BYTE_ARRAY).int(0).varlen(&bytes);
                 }
                 ValueKind::Interval => {
-                    return Err(DriverError::unsupported(
-                        "Write an interval in the statement, such as INTERVAL '2' DAY",
-                    ));
+                    return Err(DriverError::unsupported(text!(
+                        "Write an interval in the statement, such as INTERVAL '2' DAY"
+                    )));
                 }
                 _ => {
                     builder.int(STRING).int(0).varlen(text.as_bytes());
@@ -91,9 +95,9 @@ fn append(builder: &mut Builder, value: &Value) -> Result<()> {
             }
         }
         Value::Array(_) => {
-            return Err(DriverError::unsupported(
-                "Ignite takes no arrays as parameters",
-            ));
+            return Err(DriverError::unsupported(text!(
+                "Ignite takes no arrays as parameters"
+            )));
         }
     }
     Ok(())

@@ -123,7 +123,7 @@
               } @else {
                 <span>{{ 'Blocked by the egress policy' | transloco }}</span>
                 @if (server.reason) {
-                  <span class="muted">{{ server.reason }}</span>
+                  <span class="muted">{{ server.reason | message: server.reasonText }}</span>
                 }
               }
             </li>

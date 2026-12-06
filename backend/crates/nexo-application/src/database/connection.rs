@@ -6,7 +6,7 @@ use crate::{
     ports::{ConnectionRoute, DatabaseConnection},
     vault::{replace_vault, vault_references},
 };
-use nexo_domain::{Error, Result, hosts::AllowedHosts};
+use nexo_domain::{Error, Result, hosts::AllowedHosts, text};
 use serde_json::Value;
 
 /// Whether `text` is `template` with each `{{…}}` replaced by some text, as the interface
@@ -64,9 +64,9 @@ pub(super) fn check_same(stored: &Value, sent: &MongoConnection) -> Result<()> {
     {
         Ok(())
     } else {
-        Err(Error::Validation(
-            "The connection sent is not the saved one: save it before writing".into(),
-        ))
+        Err(Error::Validation(text!(
+            "The connection sent is not the saved one: save it before writing"
+        )))
     }
 }
 
@@ -90,10 +90,9 @@ impl Application {
                 .map(Value::Object)
                 .unwrap_or_default(),
         };
-        let names = vault_references(
-            &serde_json::to_value(&connection)
-                .map_err(|error| Error::Infrastructure(error.to_string()))?,
-        );
+        let names = vault_references(&serde_json::to_value(&connection).map_err(|error| {
+            Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+        })?);
         for name in &names {
             values.push((name.clone(), self.secrets.resolve(name).await?));
         }

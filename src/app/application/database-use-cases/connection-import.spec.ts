@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkspaceDocument } from '../../domain/models';
 import { DatabaseConnectionImportCases } from './connection-import';
+import { ApiFailure } from '../ports';
 
 describe('DatabaseConnectionImportCases', () => {
   it('saves what a file brings, profiles first, and tells what the backend refused', async () => {
@@ -9,7 +10,11 @@ describe('DatabaseConnectionImportCases', () => {
     const cases = new DatabaseConnectionImportCases(
       {
         async save(document) {
-          if (document.name === 'bad') throw new Error('Unknown database driver');
+          if (document.name === 'bad')
+            throw new ApiFailure('Unknown database driver', 'validation', 400, undefined, {
+              text: 'Unknown database driver',
+              template: 'Unknown database driver',
+            });
           if (document.name === 'odd') throw 'refused';
           saved.push(document);
           return { ...document, revision: 1 };
@@ -28,7 +33,11 @@ describe('DatabaseConnectionImportCases', () => {
     ]);
     expect(outcome.saved[0].revision).toBe(1);
     expect(outcome.refused).toEqual([
-      { name: 'bad', error: 'Unknown database driver' },
+      {
+        name: 'bad',
+        error: 'Unknown database driver',
+        said: { text: 'Unknown database driver', template: 'Unknown database driver' },
+      },
       { name: 'odd', error: 'refused' },
     ]);
     expect(JSON.parse(cases.export(outcome.saved, ['n1'])).connections).toHaveLength(1);

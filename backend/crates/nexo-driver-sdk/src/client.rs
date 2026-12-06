@@ -9,6 +9,7 @@ use crate::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page,
         TransactionParams, TransactionState,
     },
+    text,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -31,11 +32,13 @@ impl Client {
         R: DeserializeOwned,
     {
         let params = serde_json::to_value(params)
-            .map_err(|error| DriverError::invalid(format!("Unwritable request: {error}")))?;
+            .map_err(|error| DriverError::invalid(text!("Unwritable request: {error}", error)))?;
         let answer = self.peer.request(method, params).await?;
         serde_json::from_value(answer).map_err(|error| {
-            DriverError::internal(format!(
-                "The driver answered {method} with something else: {error}"
+            DriverError::internal(text!(
+                "The driver answered {method} with something else: {error}",
+                method,
+                error
             ))
         })
     }

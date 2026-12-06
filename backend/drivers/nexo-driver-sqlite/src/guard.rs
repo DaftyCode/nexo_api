@@ -2,6 +2,7 @@
 //! `ATTACH`, `DETACH`, extensions and the pragmas that name folders (and, in a read-only
 //! session, turning `query_only` off), and a progress handler that stops a statement at its
 //! deadline. Both are SQLite's own hooks: SQL cannot remove them.
+use nexo_driver_sdk::{Text, text};
 use rusqlite::{
     Connection,
     config::DbConfig,
@@ -16,24 +17,28 @@ use std::{
 };
 
 /// Why the authorizer refused what a statement does, in words for the person.
-fn refusal(action: AuthAction<'_>, read_only: bool) -> Option<&'static str> {
+fn refusal(action: AuthAction<'_>, read_only: bool) -> Option<Text> {
     match action {
-        AuthAction::Attach { .. } => Some(
-            "ATTACH DATABASE is not allowed: a SQLite connection of Nexo opens only its own file",
-        ),
-        AuthAction::Detach { .. } => Some(
-            "DETACH DATABASE is not allowed: a SQLite connection of Nexo opens only its own file",
-        ),
+        AuthAction::Attach { .. } => Some(text!(
+            "ATTACH DATABASE is not allowed: a SQLite connection of Nexo opens only its own file"
+        )),
+        AuthAction::Detach { .. } => Some(text!(
+            "DETACH DATABASE is not allowed: a SQLite connection of Nexo opens only its own file"
+        )),
         AuthAction::Function { function_name }
             if function_name.eq_ignore_ascii_case("load_extension") =>
         {
-            Some("load_extension is not allowed: Nexo does not load SQLite extensions")
+            Some(text!(
+                "load_extension is not allowed: Nexo does not load SQLite extensions"
+            ))
         }
         AuthAction::Pragma { pragma_name, .. }
             if pragma_name.eq_ignore_ascii_case("temp_store_directory")
                 || pragma_name.eq_ignore_ascii_case("data_store_directory") =>
         {
-            Some("This pragma is not allowed: it names a folder of the disk")
+            Some(text!(
+                "This pragma is not allowed: it names a folder of the disk"
+            ))
         }
         AuthAction::Pragma {
             pragma_name,
@@ -42,7 +47,9 @@ fn refusal(action: AuthAction<'_>, read_only: bool) -> Option<&'static str> {
             && (pragma_name.eq_ignore_ascii_case("query_only")
                 || pragma_name.eq_ignore_ascii_case("writable_schema")) =>
         {
-            Some("The connection is read-only: its pragmas cannot make it write")
+            Some(text!(
+                "The connection is read-only: its pragmas cannot make it write"
+            ))
         }
         _ => None,
     }
@@ -52,7 +59,7 @@ fn refusal(action: AuthAction<'_>, read_only: bool) -> Option<&'static str> {
 #[derive(Clone)]
 pub(crate) struct Guard {
     /// Why the authorizer refused the last statement it refused.
-    refused: Arc<Mutex<Option<&'static str>>>,
+    refused: Arc<Mutex<Option<Text>>>,
     /// When the running statement must stop, in milliseconds from `started`; 0 for never.
     deadline: Arc<AtomicU64>,
     timed_out: Arc<AtomicBool>,
@@ -117,8 +124,8 @@ impl Guard {
         self.timed_out.load(Ordering::Relaxed)
     }
     /// Why the authorizer refused the statement, if it did.
-    pub fn refused(&self) -> Option<&'static str> {
-        *self.refused.lock().unwrap()
+    pub fn refused(&self) -> Option<Text> {
+        self.refused.lock().unwrap().clone()
     }
 }
 

@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from './desktop-command';
 import { DatabaseFilesPort } from '../application/ports';
 
 /** The web version: the path is typed, as no page may read the computer's paths. */

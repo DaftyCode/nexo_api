@@ -11,6 +11,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     ddl::{CheckModel, ColumnModel, DdlModel, ForeignKeyModel, IndexModel, KeyModel, TableModel},
+    text,
 };
 use std::collections::BTreeMap;
 
@@ -96,10 +97,14 @@ pub(crate) async fn model(connection: &MyConnection, path: &[String]) -> Result<
         });
     }
     let [databases, db, tables, name] = path else {
-        return Err(DriverError::invalid("Only a table has a structure to edit"));
+        return Err(DriverError::invalid(text!(
+            "Only a table has a structure to edit"
+        )));
     };
     if databases != "databases" || tables != "tables" {
-        return Err(DriverError::invalid("Only a table has a structure to edit"));
+        return Err(DriverError::invalid(text!(
+            "Only a table has a structure to edit"
+        )));
     }
     let mariadb = connection.server.mariadb;
     let params = [db.as_str(), name.as_str()];
@@ -111,8 +116,10 @@ pub(crate) async fn model(connection: &MyConnection, path: &[String]) -> Result<
     )
     .await?;
     if columns.rows.is_empty() {
-        return Err(DriverError::invalid(format!(
-            "There is no table {db}.{name}"
+        return Err(DriverError::invalid(text!(
+            "There is no table {db}.{name}",
+            db,
+            name
         )));
     }
     let mut table = TableModel {

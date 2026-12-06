@@ -20,7 +20,7 @@ use nexo_application::{
     operations::GitOperation,
     ports::{NetworkPolicy, VersionControl},
 };
-use nexo_domain::{Error, Result, WorkspaceId};
+use nexo_domain::{Error, Result, WorkspaceId, text};
 #[cfg(test)]
 use remote::Destination;
 use remote::remote_url;
@@ -67,7 +67,7 @@ fn segment(value: &str) -> Result<&str> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
-        Err(Error::Validation("Invalid project identifier".into()))
+        Err(Error::Validation(text!("Invalid project identifier")))
     } else {
         Ok(value)
     }
@@ -96,7 +96,11 @@ fn reference<'a>(value: &'a str, what: &str) -> Result<&'a str> {
         || value.contains("..")
         || value.chars().any(|c| c.is_whitespace() || c.is_control())
     {
-        Err(Error::Validation(format!("Invalid {what} name")))
+        Err(Error::Validation(if what == "branch" {
+            text!("Invalid branch name")
+        } else {
+            text!("Invalid remote name")
+        }))
     } else {
         Ok(value)
     }
@@ -109,7 +113,7 @@ fn remote_name(payload: &Value) -> Result<&str> {
     {
         Ok(name)
     } else {
-        Err(Error::Validation("Invalid remote name".into()))
+        Err(Error::Validation(text!("Invalid remote name")))
     }
 }
 
@@ -128,7 +132,7 @@ impl VersionControl for GitAdapter {
             GitOperation::Export => {
                 for file in payload["files"]
                     .as_array()
-                    .ok_or_else(|| Error::Validation("Files array required".into()))?
+                    .ok_or_else(|| Error::Validation(text!("Files array required")))?
                 {
                     let name = segment(file["id"].as_str().unwrap_or(""))?;
                     tokio::fs::write(
@@ -145,9 +149,9 @@ impl VersionControl for GitAdapter {
         }
         let initialized = directory.join(".git").is_dir();
         if operation != GitOperation::Init && !initialized {
-            return Err(Error::Validation(
-                "Initialize the repository first (Git → Init)".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Initialize the repository first (Git → Init)"
+            )));
         }
         let args: Vec<String> = match operation {
             GitOperation::Init => vec!["init".into()],
@@ -219,9 +223,9 @@ impl VersionControl for GitAdapter {
             add.args(["add", "--all", "--", "."]);
             let output = run(add).await?;
             if !output.status.success() {
-                return Err(Error::Validation(format!(
-                    "Git add failed: {}",
-                    String::from_utf8_lossy(&output.stderr).trim()
+                return Err(Error::Validation(text!(
+                    "Git add failed: {value}",
+                    value = String::from_utf8_lossy(&output.stderr).trim()
                 )));
             }
         }

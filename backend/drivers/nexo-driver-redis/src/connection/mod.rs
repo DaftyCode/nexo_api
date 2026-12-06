@@ -1,7 +1,7 @@
 //! A connection to Redis or Valkey (DB-35): one server, the master a set of Sentinels names,
 //! or a cluster. Every address the library connects to, the cluster's nodes included, is
 //! asked of the host (`net.resolve`), so the egress policy decides each one.
-use nexo_driver_sdk::{DriverError, HostLink, Result, limits};
+use nexo_driver_sdk::{DriverError, HostLink, Result, limits, text};
 use redis::{
     AsyncConnectionConfig, Client, ConnectionInfo, ProtocolVersion, TlsCertificates,
     aio::MultiplexedConnection,
@@ -123,7 +123,7 @@ impl Target {
             .infos
             .first()
             .cloned()
-            .ok_or_else(|| DriverError::invalid("The connection names no server"))?;
+            .ok_or_else(|| DriverError::invalid(text!("The connection names no server")))?;
         let settings = info
             .redis_settings()
             .clone()
@@ -174,20 +174,20 @@ pub(crate) fn failure(error: impl std::fmt::Display) -> DriverError {
     let lower = message.to_ascii_lowercase();
     if lower.contains("wrongpass") || lower.contains("noauth") || lower.contains("invalid password")
     {
-        DriverError::auth(message)
+        DriverError::auth(nexo_driver_sdk::Text::verbatim(message))
     } else if lower.contains("noperm") {
-        DriverError::permission(message)
+        DriverError::permission(nexo_driver_sdk::Text::verbatim(message))
     } else if lower.contains("timed out") || lower.contains("timeout") {
-        DriverError::timeout(message)
+        DriverError::timeout(nexo_driver_sdk::Text::verbatim(message))
     } else if lower.contains("connect")
         || lower.contains("refused")
         || lower.contains("broken pipe")
         || lower.contains("io error")
         || lower.contains("egress policy")
     {
-        DriverError::network(message)
+        DriverError::network(nexo_driver_sdk::Text::verbatim(message))
     } else {
-        DriverError::invalid(message)
+        DriverError::invalid(nexo_driver_sdk::Text::verbatim(message))
     }
 }
 

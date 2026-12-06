@@ -4,7 +4,7 @@ use super::{
     numbers::{DATE_EPOCH, bigint_bytes, days_from_civil},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_driver_sdk::{DriverError, Result, Value, ValueKind};
+use nexo_driver_sdk::{DriverError, Result, Value, ValueKind, text};
 use scylla::{
     frame::response::result::{ColumnType, NativeType},
     value::{
@@ -13,7 +13,11 @@ use scylla::{
 };
 
 fn invalid(what: &str, value: &Value) -> DriverError {
-    DriverError::invalid(format!("{value:?} is not a value of type {what}"))
+    DriverError::invalid(text!(
+        "{value} is not a value of type {what}",
+        value = format!("{:?}", value),
+        what
+    ))
 }
 
 /// The text of a bound value, whatever form it came in.
@@ -156,16 +160,16 @@ pub(crate) fn to_cql(value: &Value, typ: &ColumnType) -> Result<Option<CqlValue>
                 ))
             }
             _ => {
-                return Err(DriverError::unsupported(format!(
-                    "Binding a value of {} is not supported",
-                    column_type(typ).0
+                return Err(DriverError::unsupported(text!(
+                    "Binding a value of {value} is not supported",
+                    value = column_type(typ).0
                 )));
             }
         },
         _ => {
-            return Err(DriverError::unsupported(format!(
-                "Binding a value of {} is not supported: write it in the statement",
-                column_type(typ).0
+            return Err(DriverError::unsupported(text!(
+                "Binding a value of {value} is not supported: write it in the statement",
+                value = column_type(typ).0
             )));
         }
     }))

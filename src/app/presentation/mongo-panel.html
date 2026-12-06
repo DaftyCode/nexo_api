@@ -229,7 +229,9 @@
               </td>
               <td>{{ 'role.' + host.role | transloco }}</td>
               <td [class.success]="host.allowed" [class.danger]="!host.allowed">
-                {{ host.allowed ? ('Allowed' | transloco) : host.reason }}
+                {{
+                  host.allowed ? ('Allowed' | transloco) : (host.reason | message: host.reasonText)
+                }}
               </td>
             </tr>
           }

@@ -35,7 +35,7 @@ describe('BrowserPrinter', () => {
     const { invoke } = await import('@tauri-apps/api/core');
     const printer = new BrowserPrinter();
     await printer.print(document.createElement('div'));
-    expect(invoke).toHaveBeenCalledWith('print_page');
+    expect(invoke).toHaveBeenCalledWith('print_page', undefined, undefined);
     expect(print).not.toHaveBeenCalled();
     printer.release();
     expect(document.body.querySelector('.print-sheet')).toBeNull();

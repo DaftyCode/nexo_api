@@ -1,5 +1,7 @@
 //! The names that tell what a command does.
 
+use crate::{Text, text};
+
 /// Commands whose second word is a subcommand.
 pub(super) const CONTAINERS: &[&str] = &[
     "ACL", "CLIENT", "CLUSTER", "COMMAND", "CONFIG", "DEBUG", "FUNCTION", "LATENCY", "MEMORY",
@@ -195,30 +197,19 @@ pub(super) const DANGEROUS: &[&str] = &[
     "SLOWLOG RESET",
 ];
 
-/// Commands the console never sends, and why: they take the connection for themselves.
-pub(super) const REFUSED: &[(&str, &str)] = &[
-    (
-        "SUBSCRIBE",
-        "Follow channels in the realtime panel: a subscription takes its own connection",
-    ),
-    (
-        "PSUBSCRIBE",
-        "Follow channels in the realtime panel: a subscription takes its own connection",
-    ),
-    (
-        "SSUBSCRIBE",
-        "Follow channels in the realtime panel: a subscription takes its own connection",
-    ),
-    (
-        "MONITOR",
-        "MONITOR takes the connection and slows the server: Nexo does not run it",
-    ),
-    (
-        "SYNC",
-        "SYNC and PSYNC are for replicas: Nexo does not run them",
-    ),
-    (
-        "PSYNC",
-        "SYNC and PSYNC are for replicas: Nexo does not run them",
-    ),
-];
+/// Why the console never sends a command, if it does not: they take the connection for
+/// themselves.
+pub(super) fn refusal(command: &str) -> Option<Text> {
+    match command {
+        "SUBSCRIBE" | "PSUBSCRIBE" | "SSUBSCRIBE" => Some(text!(
+            "Follow channels in the realtime panel: a subscription takes its own connection"
+        )),
+        "MONITOR" => Some(text!(
+            "MONITOR takes the connection and slows the server: Nexo does not run it"
+        )),
+        "SYNC" | "PSYNC" => Some(text!(
+            "SYNC and PSYNC are for replicas: Nexo does not run them"
+        )),
+        _ => None,
+    }
+}

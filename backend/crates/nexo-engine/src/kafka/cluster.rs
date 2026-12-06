@@ -1,5 +1,6 @@
 //! The brokers of a cluster and which one leads each partition.
 use super::*;
+use nexo_domain::text;
 
 /// A cluster: the bootstrap connection for metadata and one connection per broker.
 pub struct Cluster {
@@ -24,7 +25,8 @@ impl Cluster {
                 Err(error) => failures.push(error.to_string()),
             }
         }
-        let metadata = opened.ok_or_else(|| invalid(failures.join("; ")))?;
+        let metadata =
+            opened.ok_or_else(|| invalid(nexo_domain::Text::verbatim(failures.join("; "))))?;
         let mut cluster = Self {
             settings,
             metadata,
@@ -106,17 +108,16 @@ impl Cluster {
             .get(name)
             .cloned()
             .filter(|topic| !topic.leaders.is_empty())
-            .ok_or_else(|| invalid(format!("Topic {name} has no partitions")))
+            .ok_or_else(|| invalid(text!("Topic {name} has no partitions", name)))
     }
 
     /// The connection to a broker, opened through the egress policy when needed.
     pub(super) async fn broker(&mut self, id: i32) -> Result<&mut Connection> {
         if !self.connections.contains_key(&id) {
-            let (host, port) = self
-                .brokers
-                .get(&id)
-                .cloned()
-                .ok_or_else(|| invalid(format!("The cluster did not describe broker {id}")))?;
+            let (host, port) =
+                self.brokers.get(&id).cloned().ok_or_else(|| {
+                    invalid(text!("The cluster did not describe broker {id}", id))
+                })?;
             let connection = Connection::open(&self.settings, &host, port).await?;
             self.connections.insert(id, connection);
         }

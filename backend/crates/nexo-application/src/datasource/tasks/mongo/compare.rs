@@ -5,7 +5,7 @@ use crate::{
     datasource::tasks::{Authorized, Report},
     operations::Operation,
 };
-use nexo_domain::{DocumentKind, Result, WorkspaceId};
+use nexo_domain::{DocumentKind, Result, WorkspaceId, text};
 use serde_json::{Value, json};
 
 impl Application {
@@ -25,9 +25,9 @@ impl Application {
             .as_str()
             .is_some_and(|text| !text.trim().is_empty());
         if filter_typed && !value["builtFilter"].is_object() {
-            return Err(invalid(
-                "Open the saved comparison and save it again: a task runs the filter it keeps",
-            ));
+            return Err(invalid(text!(
+                "Open the saved comparison and save it again: a task runs the filter it keeps"
+            )));
         }
         let (_, source) = self.mongo_side(workspace, value).await?;
         let (target_connection, target) = self.mongo_side(workspace, &value["target"]).await?;
@@ -56,14 +56,16 @@ impl Application {
         let authorized = Authorized::of(task);
         let collection = target["collection"].as_str().unwrap_or_default();
         if !authorized.allows("writes") {
-            return Err(invalid(format!(
-                "The task does not authorize syncing {collection}"
+            return Err(invalid(text!(
+                "The task does not authorize syncing {collection}",
+                collection
             )));
         }
         let remove = value["remove"] == true;
         if remove && !authorized.allows("everyRow") {
-            return Err(invalid(format!(
-                "The task does not authorize deleting what only {collection} has"
+            return Err(invalid(text!(
+                "The task does not authorize deleting what only {collection} has",
+                collection
             )));
         }
         let mut sync = rules;

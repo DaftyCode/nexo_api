@@ -11,7 +11,7 @@ use crate::{
 use async_trait::async_trait;
 use nexo_domain::{
     Document, DocumentId, DocumentKind, DocumentSummary, Error, Result, Revision, SecretSummary,
-    Workspace, WorkspaceId, hosts::AllowedHosts,
+    Workspace, WorkspaceId, hosts::AllowedHosts, text,
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -120,7 +120,7 @@ impl SecretVault for Store {
     }
     async fn secrets(&self) -> Result<Vec<SecretSummary>> {
         if self.vault_locked {
-            return Err(Error::Infrastructure("vault locked".into()));
+            return Err(Error::Infrastructure(text!("vault locked")));
         }
         Ok(self
             .secrets

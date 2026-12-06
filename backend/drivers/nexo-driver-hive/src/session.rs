@@ -8,7 +8,7 @@ use nexo_driver_sdk::{
     DriverError, HostLink, Result,
     http::{self, Call},
     protocol::{ConnectParams, TlsMode},
-    tls,
+    text, tls,
 };
 use std::{
     sync::{
@@ -60,11 +60,11 @@ pub fn check(answer: &Thrift) -> Result<()> {
 pub fn failure(message: &str, state: Option<String>) -> DriverError {
     let first = message.lines().next().unwrap_or(message).to_owned();
     if first.contains("ParseException") || state.as_deref() == Some("42000") {
-        DriverError::syntax(first)
+        DriverError::syntax(nexo_driver_sdk::Text::verbatim(first))
     } else if first.contains("Permission denied") || first.contains("not authorized") {
-        DriverError::permission(first)
+        DriverError::permission(nexo_driver_sdk::Text::verbatim(first))
     } else {
-        DriverError::invalid(first)
+        DriverError::invalid(nexo_driver_sdk::Text::verbatim(first))
     }
 }
 
@@ -75,9 +75,10 @@ impl Session {
             .keys()
             .find(|name| !crate::SETTINGS.contains(&name.as_str()))
         {
-            return Err(DriverError::invalid(format!(
-                "Hive has no setting {name}: use {}",
-                crate::SETTINGS.join(", ")
+            return Err(DriverError::invalid(text!(
+                "Hive has no setting {name}: use {value}",
+                name,
+                value = crate::SETTINGS.join(", ")
             )));
         }
         let secure = params.tls.mode != TlsMode::Disable;
@@ -127,7 +128,7 @@ impl Session {
         let handle = answer
             .field(3)
             .cloned()
-            .ok_or_else(|| DriverError::network("HiveServer2 opened no session"))?;
+            .ok_or_else(|| DriverError::network(text!("HiveServer2 opened no session")))?;
         *session.handle.lock().unwrap() = Some(handle);
         Ok(session)
     }
@@ -138,7 +139,7 @@ impl Session {
             .lock()
             .unwrap()
             .clone()
-            .ok_or_else(|| DriverError::closed("The session of HiveServer2 is closed"))
+            .ok_or_else(|| DriverError::closed(text!("The session of HiveServer2 is closed")))
     }
 
     /// A call of `TCLIService` and its result.
@@ -169,14 +170,15 @@ impl Session {
             if self.cookie.lock().unwrap().take().is_some() {
                 return Box::pin(self.call_again(name, call.body.unwrap_or_default())).await;
             }
-            return Err(DriverError::auth(
-                "HiveServer2 refused the user or the password",
-            ));
+            return Err(DriverError::auth(text!(
+                "HiveServer2 refused the user or the password"
+            )));
         }
         if answer.status >= 400 {
-            return Err(DriverError::network(format!(
-                "HiveServer2 answered HTTP {}: check the port and the HTTP path ({})",
-                answer.status, self.path
+            return Err(DriverError::network(text!(
+                "HiveServer2 answered HTTP {status}: check the port and the HTTP path ({path})",
+                status = answer.status,
+                path = self.path
             )));
         }
         self.keep_cookie(&answer.headers);
@@ -199,9 +201,9 @@ impl Session {
         };
         let answer = self.http.send(&call).await?;
         if answer.status == 401 || answer.status == 403 {
-            return Err(DriverError::auth(
-                "HiveServer2 refused the user or the password",
-            ));
+            return Err(DriverError::auth(text!(
+                "HiveServer2 refused the user or the password"
+            )));
         }
         self.keep_cookie(&answer.headers);
         thrift::reply(&answer.body, name)

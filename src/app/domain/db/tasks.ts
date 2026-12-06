@@ -1,3 +1,4 @@
+import { Message } from '../messages';
 /**
  * Saved database tasks (`db-task` documents, DB-31): SQL scripts on some connections, a copy
  * of a query into a table of another connection, a comparison of two schemas or tables, a
@@ -67,6 +68,8 @@ export interface TaskRun {
   rows: number;
   differences?: number;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
   statement?: string;
 }
 

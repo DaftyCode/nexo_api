@@ -6,7 +6,7 @@ use base64::Engine;
 use nexo_driver_sdk::{
     DriverError, Result,
     protocol::{TlsMode, TlsSettings},
-    tls,
+    text, tls,
 };
 use redis::{ClientTlsConfig, TlsCertificates};
 
@@ -55,9 +55,9 @@ pub(super) fn certificates(settings: &TlsSettings) -> Result<Option<(bool, TlsCe
         }),
         (None, None) => None,
         _ => {
-            return Err(DriverError::tls(
-                "A client certificate needs its key, and a key its certificate",
-            ));
+            return Err(DriverError::tls(text!(
+                "A client certificate needs its key, and a key its certificate"
+            )));
         }
     };
     Ok(Some((

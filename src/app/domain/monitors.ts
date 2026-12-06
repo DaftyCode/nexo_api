@@ -1,3 +1,4 @@
+import { Message } from './messages';
 /**
  * Monitors (`monitor` documents): a collection, or one of its folders, run on a schedule
  * while Nexo is open, with an environment and iteration data. The backend schedules them
@@ -50,8 +51,10 @@ export interface MonitorRun {
   failedRequests: number;
   passedAssertions: number;
   failedAssertions: number;
-  failures: { request?: string; assertion?: string; error?: string }[];
+  failures: { request?: string; assertion?: string; error?: string; errorText?: Message }[];
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
 }
 
 /** What a monitor is doing now, from `monitor.status`. */
@@ -76,6 +79,8 @@ export interface MonitorEvent {
   failedAssertions?: number;
   failedRequests?: number;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
 }
 export interface MonitorStatus {
   monitors: MonitorLive[];

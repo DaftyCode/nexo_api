@@ -5,6 +5,7 @@ use crate::{Application, operations::Operation};
 use nexo_domain::{
     DocumentId, DocumentKind, Error, Result, WorkspaceId,
     masking::{self, Rules},
+    text,
 };
 use serde_json::{Map, Value, json};
 
@@ -28,7 +29,7 @@ impl Application {
             payload.insert("rules".into(), document.value["rules"].clone());
         }
         if !payload.contains_key("rules") {
-            return Err(Error::Validation("Choose a masking set".into()));
+            return Err(Error::Validation(text!("Choose a masking set")));
         }
         self.executor
             .execute(Operation::MaskApply, Value::Object(payload))

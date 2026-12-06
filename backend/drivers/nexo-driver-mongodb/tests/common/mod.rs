@@ -7,6 +7,7 @@ use nexo_driver_mongodb::MongoDriver;
 use nexo_driver_sdk::{
     Client, DriverError, Handler, Peer, Result, methods,
     protocol::{ConnectParams, NetResolveParams},
+    text,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value as Json, json};
@@ -31,18 +32,21 @@ impl Handler for Host {
             .unwrap()
             .push(format!("{host}:{}", params.port));
         if self.secret && !host.ends_with(".example.com") {
-            return Err(DriverError::network(format!(
-                "secret mongo-pass cannot be sent to {host}"
+            return Err(DriverError::network(text!(
+                "secret mongo-pass cannot be sent to {host}",
+                host
             )));
         }
         if host.starts_with("private") {
-            return Err(DriverError::network(format!(
-                "Destination {host} is blocked by the egress policy"
+            return Err(DriverError::network(text!(
+                "Destination {host} is blocked by the egress policy",
+                host
             )));
         }
         if host.starts_with("hidden") {
-            return Err(DriverError::network(format!(
-                "{host} is refused behind the proxy"
+            return Err(DriverError::network(text!(
+                "{host} is refused behind the proxy",
+                host
             )));
         }
         Ok(json!({}))

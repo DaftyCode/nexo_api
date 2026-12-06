@@ -17,6 +17,7 @@ use crate::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page,
         TransactionAction, TransactionParams, TransactionState,
     },
+    text,
 };
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -50,14 +51,14 @@ impl HostLink {
             .request(methods::NET_RESOLVE, json!(params))
             .await?;
         let resolved: NetResolved = serde_json::from_value(answer)
-            .map_err(|error| DriverError::internal(format!("Unreadable answer: {error}")))?;
+            .map_err(|error| DriverError::internal(text!("Unreadable answer: {error}", error)))?;
         let addresses: Vec<SocketAddr> = resolved
             .addresses
             .iter()
             .filter_map(|address| address.parse().ok())
             .collect();
         if addresses.is_empty() {
-            return Err(DriverError::network(format!("{host} has no address")));
+            return Err(DriverError::network(text!("{host} has no address", host)));
         }
         Ok(addresses)
     }
@@ -84,9 +85,10 @@ impl HostLink {
     }
 }
 
-fn unsupported<T>(what: &str) -> Result<T> {
-    Err(DriverError::unsupported(format!(
-        "This database driver does not support {what}"
+fn unsupported<T>(what: crate::Text) -> Result<T> {
+    Err(DriverError::unsupported(text!(
+        "This database driver does not support {what}",
+        what
     )))
 }
 
@@ -111,17 +113,17 @@ pub trait Driver: Send + Sync + 'static {
     /// The children of a node of the tree; an empty path asks for the top ones.
     async fn tree(&self, params: ObjectParams) -> Result<Vec<TreeNode>>;
     async fn describe(&self, _params: ObjectParams) -> Result<ObjectDescription> {
-        unsupported("describing objects")
+        unsupported(text!("describing objects"))
     }
     async fn ddl(&self, _params: ObjectParams) -> Result<Ddl> {
-        unsupported("the DDL of objects")
+        unsupported(text!("the DDL of objects"))
     }
 
     async fn execute(&self, params: ExecuteParams) -> Result<ExecuteResult>;
     async fn fetch(&self, params: FetchParams) -> Result<Page>;
     async fn close(&self, params: CursorParams) -> Result<()>;
     async fn cancel(&self, _params: CancelParams) -> Result<()> {
-        unsupported("cancelling a statement")
+        unsupported(text!("cancelling a statement"))
     }
     /// A driver without transactions (Cassandra, Elasticsearch, Drill, Hive) commits every
     /// statement: its state says so, also when a production connection asks for manual
@@ -135,7 +137,7 @@ pub trait Driver: Send + Sync + 'static {
                 })
             }
             TransactionAction::Begin | TransactionAction::Commit | TransactionAction::Rollback => {
-                unsupported("transactions")
+                unsupported(text!("transactions"))
             }
         }
     }
@@ -151,46 +153,49 @@ pub trait Driver: Send + Sync + 'static {
     }
     /// The model of a table, and the types its engine offers (structure editor).
     async fn ddl_model(&self, _params: DdlModelParams) -> Result<DdlModel> {
-        unsupported("editing the structure of tables")
+        unsupported(text!("editing the structure of tables"))
     }
     /// The statements that change a table into another, with [`crate::ddl::plan`] and the
     /// engine's [`crate::ddl::DdlWriter`]; nothing runs.
     async fn ddl_plan(&self, _params: DdlPlanParams) -> Result<DdlPlan> {
-        unsupported("editing the structure of tables")
+        unsupported(text!("editing the structure of tables"))
     }
     /// Searches objects or data; a driver answers it with [`crate::search::run`] and its
     /// engine's [`crate::search::SearchCatalog`].
     async fn search(&self, _params: SearchParams) -> Result<SearchResult> {
-        unsupported("searching")
+        unsupported(text!("searching"))
     }
     /// The plan of a statement; a driver answers it with [`crate::explain::run`] and its
     /// engine's [`crate::explain::PlanReader`], and lists the modes in its capabilities.
     async fn explain(&self, _params: ExplainParams) -> Result<Plan> {
-        unsupported("execution plans")
+        unsupported(text!("execution plans"))
     }
 
     /// The sessions of the server; a driver answers it with [`crate::admin::sessions`] and
     /// its engine's [`crate::admin::AdminCatalog`].
     async fn sessions(&self, _params: AdminParams) -> Result<SessionList> {
-        unsupported("listing the sessions of the server")
+        unsupported(text!("listing the sessions of the server"))
     }
     /// Who waits for whom ([`crate::admin::locks`]).
     async fn locks(&self, _params: AdminParams) -> Result<LockList> {
-        unsupported("listing locks")
+        unsupported(text!("listing locks"))
     }
     /// Cancels the statement of a session or ends it ([`crate::admin::kill`]).
     async fn kill(&self, _params: KillParams) -> Result<Killed> {
-        unsupported("ending sessions")
+        unsupported(text!("ending sessions"))
     }
 
     /// The panels of the server's dashboard ([`crate::dashboard`]).
     async fn dashboards(&self, _params: DashboardParams) -> Result<Dashboards> {
-        unsupported("dashboards")
+        unsupported(text!("dashboards"))
     }
 
     /// Any other method: the optional ones a driver lists in its capabilities and the
     /// extensions of engines that are not relational.
     async fn extension(&self, _host: &HostLink, method: &str, _params: Value) -> Result<Value> {
-        unsupported(method)
+        Err(DriverError::unsupported(text!(
+            "This database driver does not answer {method}",
+            method
+        )))
     }
 }

@@ -12,9 +12,9 @@ mod convert;
 mod port;
 mod routes;
 
-use crate::{ConnectionSettings, host::DriverHost};
+use crate::{ConnectionSettings, driver_text, host::DriverHost};
 use nexo_application::ports::DatabaseConnection;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use nexo_driver_sdk::{
     DriverError, ErrorCode,
     document::{On, options},
@@ -51,14 +51,13 @@ pub struct Documents {
 /// reads, as the built-in adapter wrote it.
 fn error(error: DriverError) -> Error {
     match error.code {
-        ErrorCode::Internal => Error::Infrastructure(error.message),
+        ErrorCode::Internal => Error::Infrastructure(driver_text(&error)),
         ErrorCode::Unsupported if error.message.contains("module is not installed") => {
-            Error::Validation(
+            Error::Validation(text!(
                 "MongoDB is now a downloadable module, and it is not installed: open a MongoDB connection in Databases to download it"
-                    .into(),
-            )
+            ))
         }
-        _ => Error::Validation(error.message),
+        _ => Error::Validation(driver_text(&error)),
     }
 }
 

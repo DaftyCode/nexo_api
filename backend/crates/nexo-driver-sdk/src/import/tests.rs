@@ -9,6 +9,7 @@ use crate::{
         CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page, TransactionAction,
         TransactionParams, TransactionState,
     },
+    text,
 };
 use async_trait::async_trait;
 use std::sync::Mutex;
@@ -115,7 +116,7 @@ impl Driver for Fake {
         let short = params.sql.split(" (").next().unwrap_or_default().to_owned();
         self.asked.lock().unwrap().push(short);
         if params.params.contains(&Value::Text("bad".into())) {
-            return Err(DriverError::invalid("value too long"));
+            return Err(DriverError::invalid(text!("value too long")));
         }
         Ok(ExecuteResult {
             affected: Some(1),

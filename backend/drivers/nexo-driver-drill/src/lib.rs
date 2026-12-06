@@ -23,6 +23,7 @@ use nexo_driver_sdk::{
     statements::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Notice, Page,
     },
+    text,
 };
 use rest::Drill;
 use statements::{pageable, paged};
@@ -59,7 +60,7 @@ pub struct DrillDriver {
 }
 
 fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 
 impl DrillDriver {
@@ -75,9 +76,9 @@ impl DrillDriver {
     fn keep(&self, connection: &DrillConnection, cursor: Cursor) -> Result<String> {
         let mut cursors = connection.cursors.lock().unwrap();
         if cursors.len() >= limits::CURSORS {
-            return Err(DriverError::invalid(
-                "Too many results are still open: close some",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many results are still open: close some"
+            )));
         }
         let id = format!("c{}", self.cursors.fetch_add(1, Ordering::Relaxed) + 1);
         cursors.insert(id.clone(), cursor);
@@ -128,7 +129,9 @@ impl Driver for DrillDriver {
 
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid("Too many Drill connections are open"));
+            return Err(DriverError::invalid(text!(
+                "Too many Drill connections are open"
+            )));
         }
         let drill = Drill::open(host, &params).await?;
         let info = server(&drill, &params).await?;
@@ -172,9 +175,9 @@ impl Driver for DrillDriver {
     async fn execute(&self, params: ExecuteParams) -> Result<ExecuteResult> {
         let connection = self.connection(&params.connection)?;
         if !params.params.is_empty() {
-            return Err(DriverError::invalid(
-                "Drill's REST API takes no parameters: write the values in the statement",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Drill's REST API takes no parameters: write the values in the statement"
+            )));
         }
         let started = Instant::now();
         let sql = params.sql.trim().trim_end_matches(';').to_owned();
@@ -193,11 +196,10 @@ impl Driver for DrillDriver {
         let mut notices = Vec::new();
         let cursor = if pageable(&sql) && found.len() as u64 > rows {
             found.truncate(rows as usize);
-            notices.push(Notice {
-                severity: "info".into(),
-                message: "Drill runs the query again for each page: its REST API does not page"
-                    .into(),
-            });
+            notices.push(Notice::new(
+                "info",
+                text!("Drill runs the query again for each page: its REST API does not page"),
+            ));
             Some(self.keep(
                 &connection,
                 Cursor {
@@ -226,7 +228,7 @@ impl Driver for DrillDriver {
             .lock()
             .unwrap()
             .remove(&params.cursor)
-            .ok_or_else(|| DriverError::invalid("The result was closed: run it again"))?;
+            .ok_or_else(|| DriverError::invalid(text!("The result was closed: run it again")))?;
         let rows = limits::page_rows(params.page_rows) as u64;
         let answer = connection
             .drill
@@ -267,7 +269,7 @@ impl Driver for DrillDriver {
         let removed = connection.cursors.lock().unwrap().remove(&params.cursor);
         removed
             .map(|_| ())
-            .ok_or_else(|| DriverError::invalid("The result was closed: run it again"))
+            .ok_or_else(|| DriverError::invalid(text!("The result was closed: run it again")))
     }
 
     /// Finds the statement among the queries running and cancels it.

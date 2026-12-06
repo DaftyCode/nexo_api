@@ -7,7 +7,7 @@ use crate::{
     payloads::{self, ValidationAction, ValidationLevel},
     ports::{CollectionChange, DatabaseConnection, IndexChange},
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 
 impl Application {
@@ -23,9 +23,9 @@ impl Application {
             Operation::MongoIndexCreate => {
                 let p: payloads::MongoIndexCreatePayload = read(payload)?;
                 if p.keys.is_empty() {
-                    return Err(Error::Validation(
-                        "Add at least one field to the index keys".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "Add at least one field to the index keys"
+                    )));
                 }
                 Some(IndexChange::Create {
                     database: p.database,
@@ -55,9 +55,9 @@ impl Application {
             Operation::MongoProfileSet => {
                 let p: payloads::MongoProfileSetPayload = read(payload)?;
                 if p.level > 2 {
-                    return Err(Error::Validation(
-                        "The profiler level is 0 (off), 1 (slow operations) or 2 (all)".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "The profiler level is 0 (off), 1 (slow operations) or 2 (all)"
+                    )));
                 }
                 let slowms = p
                     .slowms
@@ -66,8 +66,9 @@ impl Application {
                     .database
                     .profile(connection, &p.database, Some((i64::from(p.level), slowms)))
                     .await?;
-                return serde_json::to_value(status)
-                    .map_err(|error| Error::Infrastructure(error.to_string()));
+                return serde_json::to_value(status).map_err(|error| {
+                    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+                });
             }
             _ => None,
         };
@@ -125,7 +126,7 @@ impl Application {
                     },
                 }
             }
-            _ => return Err(Error::Validation("Unknown database operation".into())),
+            _ => return Err(Error::Validation(text!("Unknown database operation"))),
         };
         self.database.change(connection, change).await?;
         Ok(json!({ "done": true }))

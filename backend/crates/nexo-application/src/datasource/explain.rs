@@ -6,13 +6,14 @@
 use super::{redacted, rules, sessions::session_name};
 use crate::{Application, payloads::DbExplainPayload, ports::DataSources};
 use nexo_domain::{
-    Error, Result,
+    Error, Result, Text,
     sql::{Dialect, StatementKind},
+    text,
 };
 use serde_json::{Value, json};
 
-fn refused(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn refused(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 impl Application {
@@ -25,32 +26,32 @@ impl Application {
         let actual = match payload.mode.as_deref().unwrap_or("estimated") {
             "estimated" => false,
             "actual" => true,
-            other => return Err(refused(format!("Unknown plan mode: {other}"))),
+            other => return Err(refused(text!("Unknown plan mode: {other}", other))),
         };
         let classification = rules::classify_all(&payload.sql, Dialect::parse(&session.driver));
         let writes = classification.kind == StatementKind::Write;
         if actual {
             if classification.kind == StatementKind::Structure || classification.truncate {
-                return Err(refused(
-                    "The actual plan runs the statement, and a change of structure cannot be undone: explain it estimated",
-                ));
+                return Err(refused(text!(
+                    "The actual plan runs the statement, and a change of structure cannot be undone: explain it estimated"
+                )));
             }
             if matches!(
                 classification.kind,
                 StatementKind::Transaction | StatementKind::Session
             ) {
-                return Err(refused("Only a query or a change has a plan"));
+                return Err(refused(text!("Only a query or a change has a plan")));
             }
             if writes && session.read_only {
-                return Err(refused(format!(
-                    "The connection {} is read-only: the actual plan would run this change, so explain it estimated",
-                    session.name
+                return Err(refused(text!(
+                    "The connection {name} is read-only: the actual plan would run this change, so explain it estimated",
+                    name = session.name
                 )));
             }
             if writes && !payload.confirm.unwrap_or(false) {
-                return Err(refused(
-                    "Confirm the actual plan: it runs the change and rolls it back",
-                ));
+                return Err(refused(text!(
+                    "Confirm the actual plan: it runs the change and rolls it back"
+                )));
             }
         }
         let request = json!({

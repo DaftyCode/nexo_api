@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use nexo_application::ports::{
     InstallProgress, InstallState, ModuleCatalog, ModuleSummary, NetworkPolicy,
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -26,7 +26,7 @@ pub struct Modules {
 }
 
 fn blocking_failed(error: tokio::task::JoinError) -> Error {
-    Error::Infrastructure(error.to_string())
+    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
 }
 
 impl Modules {
@@ -79,11 +79,12 @@ impl Modules {
             received,
             total: entry.compressed_size,
             error: None,
+            error_text: None,
         };
         let compressed = match store.bundled(&entry) {
-            Some(path) => tokio::fs::read(&path)
-                .await
-                .map_err(|error| Error::Infrastructure(format!("{}: {error}", path.display())))?,
+            Some(path) => tokio::fs::read(&path).await.map_err(|error| {
+                Error::Infrastructure(text!("{path}: {error}", path = path.display(), error))
+            })?,
             None => {
                 let url = store.url(&entry)?;
                 download(&client, url, &entry, |received| {
@@ -140,6 +141,7 @@ impl ModuleCatalog for Modules {
                 received: 0,
                 total: entry.compressed_size,
                 error: None,
+                error_text: None,
             };
             installs.insert(id.to_owned(), started);
         }
@@ -162,7 +164,7 @@ impl ModuleCatalog for Modules {
                 Ok(()) => (InstallState::Installed, None),
                 Err(error) => {
                     tracing::warn!(target: "nexo::modules", module = %id, %error, "A module was not installed");
-                    (InstallState::Failed, Some(error.to_string()))
+                    (InstallState::Failed, Some(error.text()))
                 }
             };
             let received = if state == InstallState::Installed {
@@ -177,7 +179,8 @@ impl ModuleCatalog for Modules {
                     state,
                     received,
                     total,
-                    error,
+                    error: error.as_ref().map(ToString::to_string),
+                    error_text: error.as_ref().map(nexo_domain::Text::json),
                 },
             );
         });
@@ -214,12 +217,12 @@ impl ModuleCatalog for Modules {
 
     async fn remove(&self, id: &str) -> Result<()> {
         if !crate::catalog::valid_id(id) {
-            return Err(Error::Validation("Invalid module name".into()));
+            return Err(Error::Validation(text!("Invalid module name")));
         }
         if self.store.is_development(id) {
-            return Err(Error::Validation(
-                "A module built from the sources is not removed from Nexo".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "A module built from the sources is not removed from Nexo"
+            )));
         }
         self.host.stop(id).await;
         let store = self.store.clone();

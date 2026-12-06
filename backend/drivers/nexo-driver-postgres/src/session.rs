@@ -6,6 +6,7 @@ use nexo_driver_sdk::{
     DriverError, HostLink, Result, limits, net,
     protocol::{ConnectParams, TlsMode},
     statements::Notice,
+    text,
     tls::client_config,
 };
 use rustls_pki_types::ServerName;
@@ -59,9 +60,10 @@ fn config(params: &ConnectParams, database: Option<&str>) -> Result<Config> {
             "options" => options.push(value.clone()),
             "search_path" => options.push(format!("-c search_path={}", option_value(value))),
             other => {
-                return Err(DriverError::invalid(format!(
-                    "PostgreSQL has no setting {other}; use {}",
-                    SETTINGS.join(", ")
+                return Err(DriverError::invalid(text!(
+                    "PostgreSQL has no setting {other}; use {value}",
+                    other,
+                    value = SETTINGS.join(", ")
                 )));
             }
         }
@@ -99,10 +101,7 @@ where
                 };
                 let mut kept = notices.lock().unwrap();
                 if kept.len() < NOTICES {
-                    kept.push(Notice {
-                        severity: severity.into(),
-                        message: notice.message().into(),
-                    });
+                    kept.push(Notice::server(severity, notice.message()));
                 }
             }
         }
@@ -133,13 +132,13 @@ pub(crate) async fn open(
     let host = params
         .host
         .as_deref()
-        .ok_or_else(|| DriverError::invalid("A PostgreSQL connection needs a server"))?;
+        .ok_or_else(|| DriverError::invalid(text!("A PostgreSQL connection needs a server")))?;
     let config = config(params, other)?;
     let stream = net::connect(link, &params.connection, host, params.port.unwrap_or(5432)).await?;
     let tls = client_config(&params.tls)?
         .map(|config| -> Result<RustlsConnect> {
             let server = ServerName::try_from(host.to_owned())
-                .map_err(|_| DriverError::tls(format!("{host} is not a server name")))?;
+                .map_err(|_| DriverError::tls(text!("{host} is not a server name", host)))?;
             Ok(RustlsConnect { config, server })
         })
         .transpose()?;
@@ -152,7 +151,7 @@ pub(crate) async fn open(
     };
     let client = tokio::time::timeout(limits::connect(), opening)
         .await
-        .map_err(|_| DriverError::timeout(format!("{host} did not answer in time")))?
+        .map_err(|_| DriverError::timeout(text!("{host} did not answer in time", host)))?
         .map_err(|error| database(error, None))?;
     let cancel = client.cancel_token();
     Ok(Opened {

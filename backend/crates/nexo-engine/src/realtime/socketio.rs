@@ -1,5 +1,6 @@
 //! Socket.IO connections over long polling or WebSocket.
 use super::*;
+use nexo_domain::{Text, text};
 
 impl Task {
     /// Socket.IO v4 over Engine.IO v4. `transports` chooses how: `websocket`, `polling`
@@ -22,11 +23,11 @@ impl Task {
         };
         let (mut link, handshaken) = match opened {
             Ok(opened) => opened,
-            Err(error) => return self.fail(error.to_string()),
+            Err(error) => return self.fail(error.text()),
         };
         let connect = socketio::connect(&namespace, &self.payload["auth"]);
         if handshaken && let Err(error) = link.send(vec![Frame::Text(connect.clone())]).await {
-            return self.fail(error);
+            return self.fail(Text::verbatim(error));
         }
         let mut decoder = socketio::Decoder::default();
         let deadline = tokio::time::sleep(CONNECT_TIMEOUT);
@@ -39,7 +40,7 @@ impl Task {
                 }
                 _ = &mut deadline, if self.events.state() == "connecting" => {
                     link.close(&socketio::disconnect(&namespace)).await;
-                    return self.fail("timeout".into());
+                    return self.fail(text!("timeout"));
                 }
                 command = self.commands.recv() => {
                     if let Some(Command::Emit { event, value }) = command {
@@ -60,10 +61,10 @@ impl Task {
                             }
                             continue;
                         }
-                        Some(Err(error)) => return self.fail(error),
+                        Some(Err(error)) => return self.fail(Text::verbatim(error)),
                         None => {
                             if self.events.state() == "connecting" {
-                                return self.fail("transport error".into());
+                                return self.fail(text!("transport error"));
                             }
                             self.events.emit("close", json!("transport close"));
                             self.events.set("closed");
@@ -74,7 +75,7 @@ impl Task {
                         // A WebSocket-only connection is opened by the server's handshake.
                         Some(b'0') => {
                             if let Err(error) = link.send(vec![Frame::Text(connect.clone())]).await {
-                                return self.fail(error);
+                                return self.fail(Text::verbatim(error));
                             }
                         }
                         Some(b'2') => {
@@ -105,7 +106,7 @@ impl Task {
                                 4 => {
                                     link.close("").await;
                                     let message = packet.data["message"].as_str().map(String::from).unwrap_or_else(|| packet.data.to_string());
-                                    return self.fail(message);
+                                    return self.fail(Text::verbatim(message));
                                 }
                                 _ => self.socketio_packet(packet, &namespace),
                             }
@@ -170,15 +171,15 @@ impl Task {
                 socket
                     .send(Message::text("2probe"))
                     .await
-                    .map_err(|error| invalid(error.to_string()))?;
+                    .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
                 match socket.next().await {
                     Some(Ok(Message::Text(text))) if text.as_str() == "3probe" => {}
-                    _ => return Err(invalid("The upgrade probe failed")),
+                    _ => return Err(invalid(text!("The upgrade probe failed"))),
                 }
                 socket
                     .send(Message::text("5"))
                     .await
-                    .map_err(|error| invalid(error.to_string()))?;
+                    .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
                 Ok(socket)
             })
             .await;

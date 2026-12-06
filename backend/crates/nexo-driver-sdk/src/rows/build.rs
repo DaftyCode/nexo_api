@@ -1,8 +1,9 @@
 //! The statements of the changes, as the dialect writes them.
 use super::{Cell, RowChange, RowsWriteParams};
 use crate::{
-    DriverError, Result, Value,
+    DriverError, Result, Text, Value,
     protocol::{Dialect, ParameterStyle},
+    text,
 };
 
 /// A statement to run: its text with placeholders, its values, and whether it must change
@@ -63,14 +64,14 @@ impl Writer<'_> {
     }
 }
 
-fn invalid(message: &str) -> DriverError {
+fn invalid(message: Text) -> DriverError {
     DriverError::invalid(message)
 }
 
 /// The statements of every change, in order.
 pub fn statements(dialect: &Dialect, params: &RowsWriteParams) -> Result<Vec<Built>> {
     if params.table.trim().is_empty() {
-        return Err(invalid("Name the table of the rows"));
+        return Err(invalid(text!("Name the table of the rows")));
     }
     let start = |dialect| Writer {
         dialect,
@@ -119,10 +120,14 @@ pub fn statements(dialect: &Dialect, params: &RowsWriteParams) -> Result<Vec<Bui
                     original,
                 } => {
                     if key.is_empty() || values.is_empty() {
-                        return Err(invalid("A changed row needs its key and its new values"));
+                        return Err(invalid(text!(
+                            "A changed row needs its key and its new values"
+                        )));
                     }
                     if dialect.name == "sqlite" && values.iter().any(|cell| cell.default) {
-                        return Err(invalid("SQLite cannot set a column back to its default"));
+                        return Err(invalid(text!(
+                            "SQLite cannot set a column back to its default"
+                        )));
                     }
                     let set: Vec<String> = values
                         .iter()
@@ -148,7 +153,7 @@ pub fn statements(dialect: &Dialect, params: &RowsWriteParams) -> Result<Vec<Bui
                 }
                 RowChange::Delete { key, original } => {
                     if key.is_empty() {
-                        return Err(invalid("A deleted row needs its key"));
+                        return Err(invalid(text!("A deleted row needs its key")));
                     }
                     let mut conditions = writer.conditions(key);
                     if params.optimistic {

@@ -2,7 +2,7 @@
 //! profiler.
 use super::DATABASE_PAGE;
 use crate::{Application, operations::Operation, payloads, ports};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value};
 
 /// Profiler entries listed at most, the slowest first.
@@ -16,13 +16,16 @@ impl Application {
         values: &mut Vec<(String, String)>,
     ) -> Result<Value> {
         fn read<T: serde::de::DeserializeOwned>(payload: Value) -> Result<T> {
-            serde_json::from_value(payload).map_err(|error| Error::Validation(error.to_string()))
+            serde_json::from_value(payload)
+                .map_err(|error| Error::Validation(nexo_domain::Text::verbatim(error.to_string())))
         }
         fn object(value: Option<Map<String, Value>>) -> Option<Value> {
             value.map(Value::Object)
         }
         fn answer<T: serde::Serialize>(value: T) -> Result<Value> {
-            serde_json::to_value(value).map_err(|error| Error::Infrastructure(error.to_string()))
+            serde_json::to_value(value).map_err(|error| {
+                Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+            })
         }
         let database = &self.database;
         match operation {
@@ -193,7 +196,7 @@ impl Application {
                     .await?;
                 Ok(serde_json::json!({ "entries": answer(entries)? }))
             }
-            _ => Err(Error::Validation("Unknown database operation".into())),
+            _ => Err(Error::Validation(text!("Unknown database operation"))),
         }
     }
 }

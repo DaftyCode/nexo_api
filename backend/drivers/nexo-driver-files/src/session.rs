@@ -13,6 +13,7 @@ use duckdb::{
 use nexo_driver_sdk::{
     DriverError, Result, Value, ValueKind, limits,
     statements::{ExecuteParams, ExecuteResult, Page},
+    text,
 };
 use std::{sync::Arc, time::Instant};
 use tokio::sync::{mpsc, oneshot};
@@ -44,7 +45,9 @@ pub(crate) enum Command {
 }
 
 pub(crate) fn no_cursor() -> DriverError {
-    DriverError::invalid("The result is no longer open: run the statement again")
+    DriverError::invalid(text!(
+        "The result is no longer open: run the statement again"
+    ))
 }
 
 /// The rows of a stream of batches, one at a time.

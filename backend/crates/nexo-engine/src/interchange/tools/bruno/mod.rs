@@ -76,8 +76,9 @@ fn collection(
 /// requests inherit, and `environments/*.bru` are its environments.
 pub(super) fn folder(files: &[Value], report: &mut Report) -> Result<Vec<Document>> {
     if files.len() > MAX_FILES {
-        return Err(Error::Validation(format!(
-            "A Bruno collection can have at most {MAX_FILES} files"
+        return Err(Error::Validation(nexo_domain::text!(
+            "A Bruno collection can have at most {max_files} files",
+            max_files = MAX_FILES
         )));
     }
     let paths: Vec<(String, &str)> = files
@@ -95,9 +96,9 @@ pub(super) fn folder(files: &[Value], report: &mut Report) -> Result<Vec<Documen
         .filter(|(path, _)| path == "bruno.json" || path.ends_with("/bruno.json"))
         .min_by_key(|(path, _)| path.len())
         .ok_or_else(|| {
-            Error::Validation(
-                "Choose the folder of a Bruno collection, the one with bruno.json".into(),
-            )
+            Error::Validation(nexo_domain::text!(
+                "Choose the folder of a Bruno collection, the one with bruno.json"
+            ))
         })?;
     let base = config.0.trim_end_matches("bruno.json").to_string();
     let inside: Files = paths

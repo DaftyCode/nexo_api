@@ -54,12 +54,17 @@ impl DriverProcess {
         #[cfg(windows)]
         command.creation_flags(0x08000000);
         let mut child = command.spawn().map_err(|error| {
-            DriverError::internal(format!("The {module} driver could not be started: {error}"))
+            DriverError::internal(nexo_driver_sdk::text!(
+                "The {module} driver could not be started: {error}",
+                module,
+                error
+            ))
         })?;
         let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
         let (Some(input), Some(output), Some(errors)) = pipes else {
-            return Err(DriverError::internal(format!(
-                "The {module} driver started without its pipes"
+            return Err(DriverError::internal(nexo_driver_sdk::text!(
+                "The {module} driver started without its pipes",
+                module
             )));
         };
         tokio::spawn(log_lines(errors, module.clone(), secrets.clone(), log));
@@ -69,14 +74,16 @@ impl DriverProcess {
             Ok(Ok(hello)) => hello,
             Ok(Err(error)) => return Err(error),
             Err(_) => {
-                return Err(DriverError::timeout(format!(
-                    "The {module} driver did not answer when it started"
+                return Err(DriverError::timeout(nexo_driver_sdk::text!(
+                    "The {module} driver did not answer when it started",
+                    module
                 )));
             }
         };
         if hello.protocol != PROTOCOL_VERSION || hello.driver.id != module {
-            return Err(DriverError::unsupported(format!(
-                "The {module} module does not match this version of Nexo; update it"
+            return Err(DriverError::unsupported(nexo_driver_sdk::text!(
+                "The {module} module does not match this version of Nexo; update it",
+                module
             )));
         }
         Ok(Arc::new(Self {

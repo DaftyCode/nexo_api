@@ -3,7 +3,7 @@
 #![allow(dead_code)]
 use async_trait::async_trait;
 use nexo_application::ports::{ConnectionRoute, Forwarded, NetworkPolicy};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use nexo_driver_sdk::{protocol::ConnectParams, statements::ExecuteParams};
 use nexo_modules::{DriverHost, Folder, HostConfig};
 use std::{
@@ -28,8 +28,9 @@ impl NetworkPolicy for Policy {
     async fn resolve_destination(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>> {
         self.asked.lock().unwrap().push((host.to_owned(), port));
         if host.starts_with("private") {
-            return Err(Error::Validation(format!(
-                "Destination {host} is blocked by the egress policy"
+            return Err(Error::Validation(text!(
+                "Destination {host} is blocked by the egress policy",
+                host
             )));
         }
         Ok(vec![SocketAddr::from(([203, 0, 113, 7], port))])
@@ -38,8 +39,9 @@ impl NetworkPolicy for Policy {
         assert!(!route.is_direct());
         self.forwarded.lock().unwrap().push((host.to_owned(), port));
         if host.starts_with("private") {
-            return Err(Error::Validation(format!(
-                "Destination {host} is blocked by the egress policy"
+            return Err(Error::Validation(text!(
+                "Destination {host} is blocked by the egress policy",
+                host
             )));
         }
         Ok(Forwarded {

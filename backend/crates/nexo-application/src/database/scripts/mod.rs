@@ -7,7 +7,7 @@ use crate::{
     ports::{ScriptCall, ScriptDatabase, SqlCall},
 };
 use async_trait::async_trait;
-use nexo_domain::{DocumentKind, Error, Result, WorkspaceId};
+use nexo_domain::{DocumentKind, Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value, json};
 
 mod admin;
@@ -69,7 +69,10 @@ fn document(value: Option<&Value>, what: &str) -> Result<Map<String, Value>> {
     match value {
         None | Some(Value::Null) => Ok(Map::new()),
         Some(Value::Object(fields)) => Ok(fields.clone()),
-        Some(_) => Err(Error::Validation(format!("The {what} must be a document"))),
+        Some(_) => Err(Error::Validation(text!(
+            "The {what} must be a document",
+            what
+        ))),
     }
 }
 
@@ -80,7 +83,7 @@ fn count(options: &Map<String, Value>, key: &str) -> Result<Option<u64>> {
         Some(value) => value
             .as_u64()
             .map(Some)
-            .ok_or_else(|| Error::Validation(format!("{key} is a whole number"))),
+            .ok_or_else(|| Error::Validation(text!("{key} is a whole number", key))),
     }
 }
 
@@ -111,9 +114,9 @@ impl ScriptDatabase for Application {
                 document.id.as_str() == call.connection || document.name == call.connection
             })
             .ok_or_else(|| {
-                Error::Validation(format!(
-                    "No saved MongoDB connection is named {}",
-                    call.connection
+                Error::Validation(text!(
+                    "No saved MongoDB connection is named {connection}",
+                    connection = call.connection
                 ))
             })?;
         let mut base = Map::new();
@@ -181,9 +184,9 @@ impl ScriptDatabase for Application {
                 let pipeline = match argument(0) {
                     Some(Value::Array(stages)) => stages.clone(),
                     _ => {
-                        return Err(Error::Validation(
-                            "The pipeline is an array of stages".into(),
-                        ));
+                        return Err(Error::Validation(text!(
+                            "The pipeline is an array of stages"
+                        )));
                     }
                 };
                 let mut fields =
@@ -203,9 +206,9 @@ impl ScriptDatabase for Application {
                     ("insertOne", Some(document @ Value::Object(_))) => vec![document.clone()],
                     ("insertMany", Some(Value::Array(documents))) => documents.clone(),
                     _ => {
-                        return Err(Error::Validation(
-                            "insertOne takes a document, insertMany an array of documents".into(),
-                        ));
+                        return Err(Error::Validation(text!(
+                            "insertOne takes a document, insertMany an array of documents"
+                        )));
                     }
                 };
                 let answer = self

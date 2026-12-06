@@ -5,6 +5,7 @@ use mysql_async::{ClientIdentity, SslOpts};
 use nexo_driver_sdk::{
     DriverError, Result,
     protocol::{ConnectParams, TlsMode},
+    text,
 };
 
 /// The statements a new session runs first: its character set, time zone and read-only mode.
@@ -15,17 +16,19 @@ pub(super) fn setup(params: &ConnectParams) -> Result<Vec<String>> {
             "charset" => {
                 if value.is_empty() || !value.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
                 {
-                    return Err(DriverError::invalid(format!(
-                        "{value} is not a character set"
+                    return Err(DriverError::invalid(text!(
+                        "{value} is not a character set",
+                        value
                     )));
                 }
                 statements.push(format!("SET NAMES {value}"));
             }
             "time_zone" => statements.push(format!("SET time_zone = {}", literal(value))),
             other => {
-                return Err(DriverError::invalid(format!(
-                    "MySQL has no setting {other}; use {}",
-                    SETTINGS.join(", ")
+                return Err(DriverError::invalid(text!(
+                    "MySQL has no setting {other}; use {value}",
+                    other,
+                    value = SETTINGS.join(", ")
                 )));
             }
         }
@@ -69,9 +72,9 @@ pub(super) fn tls(params: &ConnectParams) -> Result<Option<SslOpts>> {
         }
         (None, None) => {}
         _ => {
-            return Err(DriverError::tls(
-                "A client certificate needs its key, and a key its certificate",
-            ));
+            return Err(DriverError::tls(text!(
+                "A client certificate needs its key, and a key its certificate"
+            )));
         }
     }
     Ok(Some(options))

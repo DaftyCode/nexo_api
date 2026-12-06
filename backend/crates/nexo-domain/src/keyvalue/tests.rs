@@ -42,7 +42,13 @@ fn dangerous_commands_are_named_with_their_subcommand() {
         );
     }
     let subscribe = classify_command(&args("SUBSCRIBE news"));
-    assert!(subscribe.refused.unwrap().contains("realtime panel"));
+    assert!(
+        subscribe
+            .refused
+            .unwrap()
+            .as_str()
+            .contains("realtime panel")
+    );
     assert!(classify_command(&args("GET k")).refused.is_none());
 }
 

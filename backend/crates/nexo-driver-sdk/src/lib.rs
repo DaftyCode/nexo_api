@@ -42,6 +42,7 @@ mod serve;
 pub mod statements;
 #[cfg(test)]
 mod tests;
+pub mod text;
 #[cfg(feature = "tls")]
 pub mod tls;
 pub mod value;
@@ -52,10 +53,12 @@ pub use driver::{Driver, HostLink};
 pub use error::{DriverError, ErrorCode, Result};
 pub use peer::{Handler, Peer};
 pub use serve::{run, serve};
+pub use text::Text;
 pub use value::{Column, Value, ValueKind};
 
-/// Version of the protocol. A host refuses a driver that speaks another one.
-pub const PROTOCOL_VERSION: u32 = 1;
+/// Version of the protocol. A host refuses a driver that speaks another one. Version 2: an
+/// error, a notice or a warning brings the template of its message and its values.
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// Names of the methods, as they travel.
 pub mod methods {

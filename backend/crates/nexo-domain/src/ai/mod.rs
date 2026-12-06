@@ -3,7 +3,7 @@
 //! of Nexo: the call goes from the person's computer to the provider they chose.
 pub mod local;
 
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 use serde::{Deserialize, Serialize};
 
 /// Messages a conversation sends at most.
@@ -36,7 +36,7 @@ impl Provider {
         Self::ALL
             .into_iter()
             .find(|provider| provider.as_str() == text)
-            .ok_or_else(|| Error::Validation(format!("Nexo has no AI provider {text}")))
+            .ok_or_else(|| Error::Validation(text!("Nexo has no AI provider {text}", text)))
     }
     pub fn as_str(self) -> &'static str {
         match self {
@@ -65,12 +65,12 @@ impl Provider {
             (Self::Openai, None) => "https://api.openai.com/v1",
             (Self::Gemini, None) => "https://generativelanguage.googleapis.com/v1beta",
             (Self::Compatible, None) => {
-                return Err(Error::Validation(
-                    "Write the address of the server, such as https://api.mistral.ai/v1".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "Write the address of the server, such as https://api.mistral.ai/v1"
+                )));
             }
             (Self::Local, None) => {
-                return Err(Error::Validation("The local model is not running".into()));
+                return Err(Error::Validation(text!("The local model is not running")));
             }
             (_, Some(url)) => url,
         };
@@ -78,8 +78,9 @@ impl Provider {
         if !(lower.starts_with("https://") || lower.starts_with("http://"))
             || url.contains(char::is_whitespace)
         {
-            return Err(Error::Validation(format!(
-                "{url} is not the address of an API (http:// or https://)"
+            return Err(Error::Validation(text!(
+                "{url} is not the address of an API (http:// or https://)",
+                url
             )));
         }
         Ok(url.trim_end_matches('/').to_owned())
@@ -107,7 +108,7 @@ pub fn effort(text: Option<&str>) -> Result<Option<&'static str>> {
             .into_iter()
             .find(|level| *level == text)
             .map(Some)
-            .ok_or_else(|| Error::Validation(format!("{text} is not a level of effort"))),
+            .ok_or_else(|| Error::Validation(text!("{text} is not a level of effort", text))),
     }
 }
 
@@ -116,8 +117,9 @@ pub fn effort(text: Option<&str>) -> Result<Option<&'static str>> {
 /// provider wants turns that alternate.
 pub fn conversation(messages: Vec<Message>, system: Option<&str>) -> Result<Vec<Message>> {
     if messages.len() > MAX_MESSAGES {
-        return Err(Error::Validation(format!(
-            "A conversation sends at most {MAX_MESSAGES} messages: start a new one"
+        return Err(Error::Validation(text!(
+            "A conversation sends at most {max_messages} messages: start a new one",
+            max_messages = MAX_MESSAGES
         )));
     }
     let characters = messages
@@ -126,8 +128,9 @@ pub fn conversation(messages: Vec<Message>, system: Option<&str>) -> Result<Vec<
         .sum::<usize>()
         + system.map_or(0, |system| system.chars().count());
     if characters > MAX_CHARACTERS {
-        return Err(Error::Validation(format!(
-            "A conversation sends at most {MAX_CHARACTERS} characters: start a new one"
+        return Err(Error::Validation(text!(
+            "A conversation sends at most {max_characters} characters: start a new one",
+            max_characters = MAX_CHARACTERS
         )));
     }
     let mut joined: Vec<Message> = Vec::new();
@@ -148,7 +151,7 @@ pub fn conversation(messages: Vec<Message>, system: Option<&str>) -> Result<Vec<
         joined.remove(0);
     }
     if joined.last().is_none_or(|last| last.role != Role::User) {
-        return Err(Error::Validation("Write what you want to ask".into()));
+        return Err(Error::Validation(text!("Write what you want to ask")));
     }
     Ok(joined)
 }

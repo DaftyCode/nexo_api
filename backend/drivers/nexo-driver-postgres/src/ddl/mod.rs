@@ -12,6 +12,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result,
     ddl::{CheckModel, ColumnModel, DdlModel, ForeignKeyModel, IndexModel, KeyModel, TableModel},
+    text,
 };
 
 const COLUMNS: &str = "SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), NOT a.attnotnull, \
@@ -87,17 +88,23 @@ pub(crate) async fn model(connection: &PgConnection, path: &[String]) -> Result<
                 ..DdlModel::default()
             });
         }
-        return Err(DriverError::invalid("Only a table has a structure to edit"));
+        return Err(DriverError::invalid(text!(
+            "Only a table has a structure to edit"
+        )));
     };
     if schemas != "schemas" || !matches!(folder.as_str(), "tables" | "foreign-tables") {
-        return Err(DriverError::invalid("Only a table has a structure to edit"));
+        return Err(DriverError::invalid(text!(
+            "Only a table has a structure to edit"
+        )));
     }
     let params: [&(dyn tokio_postgres::types::ToSql + Sync); 2] = [schema, name];
     let sql = |base: &str| base.replace("RELATION", RELATION);
     let columns = query(&client, &sql(COLUMNS), &params).await?;
     if columns.is_empty() {
-        return Err(DriverError::invalid(format!(
-            "There is no table {schema}.{name}"
+        return Err(DriverError::invalid(text!(
+            "There is no table {schema}.{name}",
+            schema,
+            name
         )));
     }
     let mut table = TableModel {

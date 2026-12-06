@@ -20,7 +20,7 @@ impl NetworkPolicy for Open {
     ) -> Result<Vec<std::net::SocketAddr>> {
         Ok(tokio::net::lookup_host((host, port))
             .await
-            .map_err(|e| Error::Infrastructure(e.to_string()))?
+            .map_err(|e| Error::Infrastructure(nexo_domain::Text::verbatim(e.to_string())))?
             .collect())
     }
     fn restrictive(&self) -> bool {

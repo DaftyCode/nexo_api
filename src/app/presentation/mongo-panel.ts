@@ -32,6 +32,7 @@ import {
 } from '../domain/mongo';
 import { readRoute, routeProblem } from '../domain/route';
 import { PanelModel, emptyModel, storedValue, typedSecrets } from './mongo-panel/model';
+import { MessagePipe } from './message-pipe';
 
 type Tab = 'server' | 'authentication' | 'tls' | 'options' | 'route';
 export type { PanelModel } from './mongo-panel/model';
@@ -42,7 +43,7 @@ export type { PanelModel } from './mongo-panel/model';
  * the egress policy before anything is sent.
  */
 @Component({
-  imports: [TranslocoPipe, FormField, MongoConnectionSettings],
+  imports: [MessagePipe, TranslocoPipe, FormField, MongoConnectionSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-mongo-panel',
   styleUrl: './mongo-panel.scss',

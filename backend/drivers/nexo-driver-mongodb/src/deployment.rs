@@ -1,5 +1,6 @@
 //! What a deployment is: its topology, members, version and flavor.
 use super::*;
+use nexo_driver_sdk::text;
 
 pub(super) fn client(options: ClientOptions) -> Result<Client> {
     Client::with_options(options).map_err(errors::driver)
@@ -17,9 +18,9 @@ pub(super) async fn command(client: &Client, command: Document) -> Result<Docume
 pub(super) fn address(address: &ServerAddress) -> Result<(String, u16)> {
     match address {
         ServerAddress::Tcp { host, port } => Ok((host.clone(), port.unwrap_or(27017))),
-        _ => Err(Error::Validation(
-            "Only servers reached over TCP are supported".into(),
-        )),
+        _ => Err(Error::Validation(text!(
+            "Only servers reached over TCP are supported"
+        ))),
     }
 }
 
@@ -61,7 +62,7 @@ pub(super) async fn describe(
     (options, connection): (&ClientOptions, &DatabaseConnection),
     seeds: &[(String, u16)],
     direct: bool,
-    refusals: &mut HashMap<String, Option<String>>,
+    refusals: &mut HashMap<String, Option<nexo_driver_sdk::Text>>,
 ) -> Result<ConnectionReport> {
     let hello = command(client, doc! {"hello": 1}).await?;
     let started = Instant::now();
@@ -110,7 +111,7 @@ pub(super) async fn describe(
                     .and_then(|parsed| address(&parsed));
                 let reason = match parsed {
                     Ok((host, port)) => MongoDriver::refusal(link, connection, &host, port).await,
-                    Err(error) => Some(error.to_string()),
+                    Err(error) => Some(nexo_driver_sdk::Text::verbatim(error.to_string())),
                 };
                 refusals.insert(member.clone(), reason.clone());
                 reason
@@ -120,7 +121,8 @@ pub(super) async fn describe(
             address: member,
             role: role.into(),
             allowed: reason.is_none(),
-            reason,
+            reason: reason.as_ref().map(ToString::to_string),
+            reason_text: reason,
         });
     }
 

@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, viewChild } from '@angular/core';
 import type { Report } from '../application/report-use-cases';
 import { WorkspaceState } from './workspace-state';
+import { MessagePipe } from './message-pipe';
 
 /**
  * A report as it will be printed: a run, a request with its response, or the documentation
@@ -10,7 +11,7 @@ import { WorkspaceState } from './workspace-state';
  * printers.
  */
 @Component({
-  imports: [TranslocoPipe, DatePipe],
+  imports: [MessagePipe, TranslocoPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-report-preview',
   styleUrl: './report-preview.scss',

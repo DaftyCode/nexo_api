@@ -1,12 +1,13 @@
 //! Calling a method: metadata, the request, the connection and the streams.
 use super::*;
+use nexo_domain::text;
 
 pub(crate) fn status_error(status: Status) -> Error {
-    invalid(format!(
-        "{} {:?}: {}",
-        status.code() as i32,
-        status.code(),
-        status.message()
+    invalid(text!(
+        "{number} {code}: {message}",
+        number = status.code() as i32,
+        code = format!("{:?}", status.code()),
+        message = status.message()
     ))
 }
 pub(super) fn metadata(value: &Value) -> Result<MetadataMap> {
@@ -39,7 +40,7 @@ pub(super) fn metadata(value: &Value) -> Result<MetadataMap> {
     };
     let mut map = MetadataMap::new();
     for (key, value) in rows {
-        let error = || invalid(format!("Invalid metadata {key}"));
+        let error = || invalid(text!("Invalid metadata {key}", key));
         if key.ends_with("-bin") {
             let name = MetadataKey::from_bytes(key.as_bytes()).map_err(|_| error())?;
             map.append_bin(name, BinaryMetadataValue::from_bytes(value.as_bytes()));
@@ -74,9 +75,10 @@ pub async fn request(payload: &Value, egress: &Policy, loopback_ports: &[u16]) -
             return Ok(listed);
         };
         if !reflection.services.iter().any(|service| service == name) {
-            return Err(invalid(format!(
-                "The server does not offer {name}. Available: {}",
-                reflection.services.join(", ")
+            return Err(invalid(text!(
+                "The server does not offer {name}. Available: {value}",
+                name,
+                value = reflection.services.join(", ")
             )));
         }
         let pool = reflection
@@ -84,18 +86,18 @@ pub async fn request(payload: &Value, egress: &Policy, loopback_ports: &[u16]) -
             .await?;
         let service = pool
             .get_service_by_name(name)
-            .ok_or_else(|| invalid(format!("The server did not describe {name}")))?;
+            .ok_or_else(|| invalid(text!("The server did not describe {name}", name)))?;
         let method = method_of(&service, payload)?;
         return invoke(client, method, payload, timeout).await;
     }
     let proto = payload["proto"].as_str().unwrap_or("");
     if proto.trim().is_empty() {
-        return Err(invalid(
-            "Provide a .proto service definition or use server reflection",
-        ));
+        return Err(invalid(text!(
+            "Provide a .proto service definition or use server reflection"
+        )));
     }
     if proto.len() > MAX_PROTO {
-        return Err(invalid("Proto definition is too large"));
+        return Err(invalid(text!("Proto definition is too large")));
     }
     let pool = compile(proto)?;
     let services: Vec<String> = pool
@@ -123,18 +125,18 @@ pub(super) async fn connect(
     let address = payload["url"]
         .as_str()
         .filter(|u| !u.trim().is_empty())
-        .ok_or_else(|| invalid("Enter the gRPC server address (host:port)"))?;
+        .ok_or_else(|| invalid(text!("Enter the gRPC server address (host:port)")))?;
     let tls = payload["tls"] == true;
     let uri = format!(
         "{}://{}",
         if tls { "https" } else { "http" },
         address.trim()
     );
-    let parsed =
-        url::Url::parse(&uri).map_err(|_| invalid("Enter the gRPC server address (host:port)"))?;
+    let parsed = url::Url::parse(&uri)
+        .map_err(|_| invalid(text!("Enter the gRPC server address (host:port)")))?;
     let host = parsed
         .host_str()
-        .ok_or_else(|| invalid("Enter the gRPC server address (host:port)"))?
+        .ok_or_else(|| invalid(text!("Enter the gRPC server address (host:port)")))?
         .to_string();
     let port = parsed.port_or_known_default().unwrap_or(443);
     let dialer = crate::route::Dialer::new(
@@ -151,7 +153,7 @@ pub(super) async fn connect(
             .min(120_000),
     );
     let mut endpoint = Endpoint::from_shared(uri)
-        .map_err(|error| invalid(error.to_string()))?
+        .map_err(|error| invalid(Text::verbatim(error.to_string())))?
         .connect_timeout(Duration::from_secs(15))
         .timeout(timeout);
     if tls {
@@ -166,7 +168,7 @@ pub(super) async fn connect(
         }
         endpoint = endpoint
             .tls_config(config)
-            .map_err(|error| invalid(error.to_string()))?;
+            .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
     }
     // Every connection of the channel takes the route, within the egress policy.
     let target = host.clone();
@@ -183,7 +185,12 @@ pub(super) async fn connect(
     let channel = endpoint
         .connect_with_connector(connector)
         .await
-        .map_err(|error| invalid(format!("14 Unavailable: {}", source_chain(&error))))?;
+        .map_err(|error| {
+            invalid(text!(
+                "14 Unavailable: {value}",
+                value = source_chain(&error)
+            ))
+        })?;
     Ok((Grpc::new(channel), timeout))
 }
 
@@ -197,13 +204,13 @@ pub(super) async fn invoke(
     client
         .ready()
         .await
-        .map_err(|error| invalid(error.to_string()))?;
+        .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
     let path = http::uri::PathAndQuery::try_from(format!(
         "/{}/{}",
         method.parent_service().full_name(),
         method.name()
     ))
-    .map_err(|error| invalid(error.to_string()))?;
+    .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
     let codec = DynamicCodec(method.output());
     let input = method.input();
     let messages: Vec<DynamicMessage> = if method.is_client_streaming() {

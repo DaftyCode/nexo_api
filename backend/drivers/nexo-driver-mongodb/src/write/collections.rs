@@ -1,6 +1,7 @@
 //! Creating, renaming and dropping collections and databases, and replacing the validation
 //! rules of a collection.
 use super::*;
+use nexo_driver_sdk::text;
 
 /// Options of a new collection Nexo passes to `create`.
 pub(super) const CREATE_OPTIONS: [&str; 9] = [
@@ -27,8 +28,9 @@ pub async fn change(client: &Client, change: CollectionChange) -> Result<()> {
             let mut command = doc! {"create": &collection};
             for (key, value) in document(options, "options")?.unwrap_or_default() {
                 if !CREATE_OPTIONS.contains(&key.as_str()) {
-                    return Err(Error::Validation(format!(
-                        "Unknown collection option {key}"
+                    return Err(Error::Validation(text!(
+                        "Unknown collection option {key}",
+                        key
                     )));
                 }
                 command.insert(key, value);

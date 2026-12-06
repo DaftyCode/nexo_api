@@ -6,6 +6,7 @@ use crate::{Application, operations::Operation};
 use nexo_domain::{
     DocumentId, DocumentKind, Error, Result, WorkspaceId,
     sql::{Dialect, split},
+    text,
 };
 use serde_json::{Value, json};
 
@@ -32,9 +33,9 @@ impl Application {
             let id = DocumentId::parse(script.as_str().unwrap_or_default())?;
             let document = self.workspaces.document(&id).await?;
             if document.kind != DocumentKind::SqlScript || &document.workspace_id != workspace {
-                return Err(Error::Validation(
-                    "A script of the task no longer exists".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "A script of the task no longer exists"
+                )));
             }
             let sql = document.value["sql"]
                 .as_str()

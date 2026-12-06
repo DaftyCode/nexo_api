@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 /** The version of the driver protocol of `nexo-driver-sdk`. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 

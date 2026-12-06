@@ -9,10 +9,10 @@ mod walk;
 
 pub(super) use tools::tools;
 
-use super::Reader;
+use super::{Reader, argument};
 use crate::{Application, datasource::classify_sql, operations::Operation};
 use hidden::Hidden;
-use nexo_domain::{Document, DocumentKind, Error, Result, WorkspaceId, sql::StatementKind};
+use nexo_domain::{Document, DocumentKind, Error, Result, WorkspaceId, sql::StatementKind, text};
 use serde_json::{Map, Value, json};
 
 /// Rows an agent gets at most from a query.
@@ -20,13 +20,6 @@ pub const MCP_ROWS: u64 = 100;
 /// Bytes of rows in one answer; later rows are left out.
 const MCP_BYTES: usize = 64 * 1024;
 
-fn text(arguments: &Value, key: &str) -> Result<String> {
-    arguments[key]
-        .as_str()
-        .filter(|value| !value.trim().is_empty())
-        .map(String::from)
-        .ok_or_else(|| Error::Validation(format!("arguments.{key} is required")))
-}
 fn path(arguments: &Value) -> Vec<String> {
     arguments["path"]
         .as_array()
@@ -104,7 +97,7 @@ impl Application {
                 .collect();
             return Ok(json!({ "connections": connections }));
         }
-        let wanted = text(arguments, "connection")?;
+        let wanted = argument(arguments, "connection")?;
         let saved = self
             .mcp_sql_connections(&workspace, reader)
             .await?
@@ -115,7 +108,7 @@ impl Application {
             name,
             "sql_list_tables" | "sql_describe_table" | "sql_query" | "sql_explain"
         ) {
-            return Err(Error::Validation(format!("Unknown SQL tool {name}")));
+            return Err(Error::Validation(text!("Unknown SQL tool {name}", name)));
         }
         let session = format!("mcp-{}", uuid::Uuid::new_v4().simple());
         self.datasource(
@@ -151,7 +144,7 @@ impl Application {
             "sql_describe_table" => {
                 let path = path(arguments);
                 if path.is_empty() {
-                    return Err(Error::Validation("arguments.path is required".into()));
+                    return Err(Error::Validation(text!("arguments.path is required")));
                 }
                 self.datasource(
                     Operation::DbDescribe,
@@ -160,7 +153,7 @@ impl Application {
                 .await
             }
             "sql_explain" => {
-                let sql = text(arguments, "sql")?;
+                let sql = argument(arguments, "sql")?;
                 self.datasource(
                     Operation::DbExplain,
                     json!({"session": session, "statement": format!("{session}-plan"), "sql": sql,
@@ -179,13 +172,13 @@ impl Application {
         saved: &Document,
         session: &str,
     ) -> Result<Value> {
-        let sql = text(arguments, "sql")?;
+        let sql = argument(arguments, "sql")?;
         let driver = saved.value["driver"].as_str().unwrap_or_default();
         let kind = classify_sql(&sql, driver);
         if kind != StatementKind::Read {
-            return Err(Error::Validation(
-                "MCP agents can only read: this statement is not a query".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "MCP agents can only read: this statement is not a query"
+            )));
         }
         let limit = arguments["limit"].as_u64().unwrap_or(20).clamp(1, MCP_ROWS);
         let answer = self

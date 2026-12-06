@@ -182,15 +182,27 @@ fn a_refused_call_says_why() {
         failure(429, "{}", Some("20")),
         "Too many requests: try again in 20 s"
     );
-    assert!(failure(429, "", None).starts_with("Too many requests: try again in a moment"));
-    assert!(failure(529, "", None).contains("overloaded"));
-    assert!(failure(503, "", None).contains("failed"));
-    assert!(failure(404, "{\"message\": \"no model\"}", None).ends_with("(no model)"));
+    assert!(
+        failure(429, "", None)
+            .as_str()
+            .starts_with("Too many requests: try again in a moment")
+    );
+    assert!(failure(529, "", None).as_str().contains("overloaded"));
+    assert!(failure(503, "", None).as_str().contains("failed"));
+    assert!(
+        failure(404, "{\"message\": \"no model\"}", None)
+            .as_str()
+            .ends_with("(no model)")
+    );
     assert_eq!(
         failure(418, "teapot", None),
         "The provider answered HTTP 418 (teapot)"
     );
-    assert!(failure(400, "{\"error\": \"plain\"}", None).ends_with("(plain)"));
+    assert!(
+        failure(400, "{\"error\": \"plain\"}", None)
+            .as_str()
+            .ends_with("(plain)")
+    );
 }
 
 #[test]

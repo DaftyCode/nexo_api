@@ -1,4 +1,5 @@
 //! Limits every driver keeps, so the interface and the host stay responsive.
+use crate::text;
 use std::time::Duration;
 
 /// Rows in a page when the request does not say.
@@ -36,9 +37,9 @@ pub async fn opening<T>(
     };
     let started = tokio::time::Instant::now();
     let late = || {
-        crate::DriverError::timeout(format!(
-            "The connection did not open within {} s",
-            limit.as_secs().max(1)
+        crate::DriverError::timeout(text!(
+            "The connection did not open within {value} s",
+            value = limit.as_secs().max(1)
         ))
     };
     match CONNECTING
@@ -86,9 +87,9 @@ mod tests {
         // an error before it keeps its own message.
         let step = opening(Some(30), async {
             std::thread::sleep(Duration::from_millis(40));
-            Err::<(), _>(crate::DriverError::network(
-                "db:5432 did not answer in time",
-            ))
+            Err::<(), _>(crate::DriverError::network(text!(
+                "db:5432 did not answer in time"
+            )))
         })
         .await
         .unwrap_err();
@@ -100,7 +101,7 @@ mod tests {
             )
         );
         let early = opening(Some(2_000), async {
-            Err::<(), _>(crate::DriverError::auth("Wrong password"))
+            Err::<(), _>(crate::DriverError::auth(text!("Wrong password")))
         })
         .await
         .unwrap_err();

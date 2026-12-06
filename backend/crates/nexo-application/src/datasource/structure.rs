@@ -8,7 +8,7 @@ use crate::{
     payloads::{DbDdlModelPayload, DbDdlPlanPayload},
     ports::DataSources,
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 
 impl Application {
@@ -32,9 +32,9 @@ impl Application {
     ) -> Result<Value> {
         let session = self.sql_sessions.get(session_name(&payload.session)?)?;
         if session.read_only {
-            return Err(Error::Validation(format!(
-                "The connection {} is read-only: its structure cannot change",
-                session.name
+            return Err(Error::Validation(text!(
+                "The connection {name} is read-only: its structure cannot change",
+                name = session.name
             )));
         }
         let request = json!({

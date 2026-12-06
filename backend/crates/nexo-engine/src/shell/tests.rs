@@ -3,6 +3,7 @@
 use super::*;
 use async_trait::async_trait;
 use nexo_application::ports::{ScriptCall, ScriptDatabase};
+use nexo_domain::text;
 use std::sync::Mutex;
 
 #[derive(Default)]
@@ -22,7 +23,7 @@ impl ScriptDatabase for Fake {
             }
             "countDocuments" => Ok(json!(3)),
             "drop" | "dropDatabase" if call.confirm.as_deref() != Some("orders") => Err(
-                Error::Validation("Type the name of the collection to confirm: orders".into()),
+                Error::Validation(text!("Type the name of the collection to confirm: orders")),
             ),
             "drop" => Ok(json!(true)),
             other => Ok(json!({ "method": other })),

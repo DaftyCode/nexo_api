@@ -13,6 +13,7 @@ use crate::{connection::PgConnection, errors::database, values};
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Property, Section, TreeNode},
+    text,
 };
 use tokio_postgres::{Client, Row, types::ToSql};
 
@@ -55,7 +56,7 @@ pub(crate) fn node(
 }
 
 pub(crate) fn unknown() -> DriverError {
-    DriverError::invalid("There is no such object")
+    DriverError::invalid(text!("There is no such object"))
 }
 
 /// Runs a catalog query.

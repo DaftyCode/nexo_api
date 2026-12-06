@@ -2,6 +2,7 @@ mod remotes;
 mod repository;
 
 use super::*;
+use nexo_domain::text;
 use std::sync::Mutex;
 
 /// Records the destinations checked, and refuses `blocked.test`.
@@ -14,8 +15,9 @@ impl NetworkPolicy for Policy {
     async fn check_destination(&self, host: &str, port: u16) -> Result<()> {
         self.checked.lock().unwrap().push((host.into(), port));
         if host == "blocked.test" {
-            Err(Error::Validation(format!(
-                "Destination {host} is blocked by the egress policy"
+            Err(Error::Validation(text!(
+                "Destination {host} is blocked by the egress policy",
+                host
             )))
         } else {
             Ok(())
@@ -72,7 +74,7 @@ fn plain_git(directory: &Path, args: &[&str]) {
 }
 fn message_of(result: Result<Value>) -> String {
     match result {
-        Err(Error::Validation(message)) => message,
+        Err(Error::Validation(message)) => message.into_string(),
         other => panic!("expected a validation error, got {other:?}"),
     }
 }
@@ -85,33 +87,41 @@ fn network_failures_say_what_to_do() {
         "git@example.com: Permission denied (publickey).",
     ] {
         assert!(
-            network_failure(stderr).unwrap().contains("credentials"),
+            network_failure(stderr)
+                .unwrap()
+                .as_str()
+                .contains("credentials"),
             "{stderr}"
         );
     }
     assert!(
         network_failure("Host key verification failed.")
             .unwrap()
+            .as_str()
             .contains("known_hosts")
     );
     assert!(
         network_failure("fatal: Not possible to fast-forward, aborting.")
             .unwrap()
+            .as_str()
             .contains("rebase")
     );
     assert!(
         network_failure(" ! [rejected]        main -> main (fetch first)")
             .unwrap()
+            .as_str()
             .contains("Pull first")
     );
     assert!(
         network_failure(" ! [rejected] main -> main (stale info)")
             .unwrap()
+            .as_str()
             .contains("Fetch")
     );
     assert!(
         network_failure("error: failed to push some refs: stale info")
             .unwrap()
+            .as_str()
             .contains("Fetch")
     );
     assert!(
@@ -119,6 +129,7 @@ fn network_failures_say_what_to_do() {
             "error: Your local changes to the following files would be overwritten by merge"
         )
         .unwrap()
+        .as_str()
         .contains("stash")
     );
     assert_eq!(network_failure("fatal: something else"), None);

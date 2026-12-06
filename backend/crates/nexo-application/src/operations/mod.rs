@@ -1,10 +1,10 @@
 //! Operations clients may run, as types. Adding one makes every exhaustive `match` (the
 //! engine dispatch) fail to compile until it is handled, and the TypeScript contract test
 //! fails until `src/app/application/operations.ts` is regenerated.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 
 macro_rules! operations {
-    ($(#[$meta:meta])* $name:ident, $error:literal, { $($variant:ident => $text:literal),+ $(,)? }) => {
+    ($(#[$meta:meta])* $name:ident, $error:expr, { $($variant:ident => $text:literal),+ $(,)? }) => {
         $(#[$meta])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum $name {
@@ -20,7 +20,7 @@ macro_rules! operations {
             pub fn parse(text: &str) -> Result<Self> {
                 match text {
                     $($text => Ok(Self::$variant),)+
-                    _ => Err(Error::Validation($error.into())),
+                    _ => Err(Error::Validation($error)),
                 }
             }
         }
@@ -34,7 +34,7 @@ macro_rules! operations {
 
 operations!(
     /// Execution engine operations.
-    Operation, "Unknown execution operation", {
+    Operation, text!("Unknown execution operation"), {
         Request => "request",
         Run => "run",
         RunPause => "run.pause",
@@ -191,7 +191,7 @@ operations!(
 
 operations!(
     /// Git operations on a workspace project, local and with its remotes.
-    GitOperation, "Unsupported Git operation", {
+    GitOperation, text!("Unsupported Git operation"), {
         Init => "init",
         Status => "status",
         Diff => "diff",

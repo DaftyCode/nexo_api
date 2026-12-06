@@ -1,3 +1,4 @@
+import { Message } from './messages';
 /**
  * Database modules: each database engine is a driver Nexo downloads when it is first needed,
  * so the computer keeps only the ones in use. The backend answers these shapes.
@@ -29,6 +30,8 @@ export interface InstallProgress {
   received: number;
   total: number;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
 }
 
 /** Whether a module's driver can run now. */

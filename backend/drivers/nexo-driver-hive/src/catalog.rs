@@ -5,6 +5,7 @@ use crate::{session::Session, thrift::Thrift};
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Ddl, ObjectDescription, Property, Section, TreeNode},
+    text,
 };
 
 /// Rows a list of the tree reads at most.
@@ -42,9 +43,9 @@ pub fn quote(name: &str) -> String {
     format!("`{}`", name.replace('`', "``"))
 }
 
-fn checked<'a>(path: &'a [String], depth: usize, what: &str) -> Result<&'a [String]> {
+fn checked(path: &[String], depth: usize) -> Result<&[String]> {
     if path.len() != depth || path.iter().any(|part| part.is_empty()) {
-        return Err(DriverError::invalid(format!("Only {what} has this")));
+        return Err(DriverError::invalid(text!("Only a table has this")));
     }
     Ok(path)
 }
@@ -103,7 +104,7 @@ pub async fn tree(session: &Session, path: &[String]) -> Result<Vec<TreeNode>> {
 
 /// A table or a view by `DESCRIBE FORMATTED`: its columns, then its details by section.
 pub async fn describe(session: &Session, path: &[String]) -> Result<ObjectDescription> {
-    let path = checked(path, 2, "a table")?;
+    let path = checked(path, 2)?;
     let sql = format!("DESCRIBE FORMATTED {}.{}", quote(&path[0]), quote(&path[1]));
     let operation = session.start(&sql).await?;
     let (_, rows) = session.read_all(operation, NODES).await?;
@@ -147,7 +148,7 @@ pub async fn describe(session: &Session, path: &[String]) -> Result<ObjectDescri
 }
 
 pub async fn ddl(session: &Session, path: &[String]) -> Result<Ddl> {
-    let path = checked(path, 2, "a table")?;
+    let path = checked(path, 2)?;
     let sql = format!("SHOW CREATE TABLE {}.{}", quote(&path[0]), quote(&path[1]));
     let operation = session.start(&sql).await?;
     let (_, rows) = session.read_all(operation, NODES).await?;

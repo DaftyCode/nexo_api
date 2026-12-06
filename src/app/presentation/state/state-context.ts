@@ -1,5 +1,8 @@
 import { signal } from '@angular/core';
-import { failureCode } from '../../application/ports';
+import { ApiFailure, failureCode } from '../../application/ports';
+import { Lookup, sayMessage } from '../../domain/messages';
+import { TranslocoService } from '@jsverse/transloco';
+import { lookupOf } from '../message-pipe';
 import { WorkspaceUseCases } from '../../application/workspace-use-cases';
 import { TabsStore } from '../tabs-store';
 
@@ -34,6 +37,11 @@ export function named(title: string, name: string): Toast {
 
 /** Feedback shared by the workspace: global error, notice, toast and busy indicator. */
 export class StatusStore {
+  /** Finds the messages of the backend in the active language; none without a translator. */
+  private readonly lookup: Lookup;
+  constructor(translator?: TranslocoService) {
+    this.lookup = translator ? lookupOf(translator) : () => undefined;
+  }
   readonly error = signal('');
   readonly notice = signal('');
   readonly busy = signal(false);
@@ -88,10 +96,15 @@ export class StatusStore {
       this.busy.set(false);
     }
   }
-  /** Errors with a stable backend code use a translated message; others keep their text. */
+  /**
+   * What went wrong, in the active language: errors with a stable code use their message
+   * (`error.<code>`), and the backend's own messages are said from their template and values.
+   * A server's words, and text the catalogs lack, keep their text.
+   */
   describe(error: unknown) {
     const code = failureCode(error);
     if (code && translatedCodes.has(code)) return `error.${code}`;
+    if (error instanceof ApiFailure && error.said) return sayMessage(error.said, this.lookup);
     return error instanceof Error ? error.message : String(error);
   }
 }

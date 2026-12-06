@@ -77,7 +77,9 @@ describe('reports', () => {
   });
 
   it('hide credential headers of a response and leave binary bodies out', () => {
-    const shown = reportResponse(response({ error: 'slow' }));
+    const shown = reportResponse(
+      response({ error: 'slow', errorText: { text: 'slow', template: 'slow' } }),
+    );
     expect(shown.headers[1].value).toBe(masked);
     expect(shown.body.text).toBe('{\n  "id": 1\n}');
     expect(shown.error).toBe('slow');
@@ -99,11 +101,16 @@ describe('reports', () => {
       id: 'r1',
       state: 'failed',
       error: 'Stopped',
+      errorText: { text: 'Stopped', template: 'Stopped' },
       duration: 340,
       results: [
         result('login', 0),
         result('orders', 0, { status: 500, statusText: 'Error' }),
-        result('login', 1, { error: 'timeout', status: 0 }),
+        result('login', 1, {
+          error: 'timeout',
+          errorText: { text: 'timeout', template: 'timeout' },
+          status: 0,
+        }),
         { ...response(), request: 'not an object' } as ExecutionResponse,
       ],
       assertions: [
@@ -138,6 +145,8 @@ describe('reports', () => {
       ['', 0, []],
     ]);
     expect(report.requests[1]).toMatchObject({ method: 'GET', status: 500, failed: true });
+    expect(report.errorText).toEqual({ text: 'Stopped', template: 'Stopped' });
+    expect(report.requests[2].errorText).toEqual({ text: 'timeout', template: 'timeout' });
     expect(report.requests[3]).toMatchObject({ method: '', url: '' });
     expect(report.other.map((a) => a.name)).toEqual(['orphan']);
     expect(runReport({ ...run, error: undefined, duration: undefined }, '')).toMatchObject({

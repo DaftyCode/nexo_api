@@ -62,7 +62,7 @@ fn anthropic_events_become_text_stop_and_usage() {
     );
     assert_eq!(
         deltas(Provider::Anthropic, &failed),
-        [Delta::Failed("Overloaded".into())]
+        [Delta::Failed(nexo_domain::Text::verbatim("Overloaded"))]
     );
     assert!(
         deltas(
@@ -127,7 +127,7 @@ fn openai_and_gemini_chunks_become_text_stop_and_usage() {
     let error = event("message", json!({"error": {"message": "bad model"}}));
     assert_eq!(
         deltas(Provider::Openai, &error),
-        [Delta::Failed("bad model".into())]
+        [Delta::Failed(nexo_domain::Text::verbatim("bad model"))]
     );
     let gemini = event(
         "message",
@@ -151,6 +151,6 @@ fn openai_and_gemini_chunks_become_text_stop_and_usage() {
     let gemini_error = event("message", json!({"error": {"message": "quota"}}));
     assert_eq!(
         deltas(Provider::Gemini, &gemini_error),
-        [Delta::Failed("quota".into())]
+        [Delta::Failed(nexo_domain::Text::verbatim("quota"))]
     );
 }

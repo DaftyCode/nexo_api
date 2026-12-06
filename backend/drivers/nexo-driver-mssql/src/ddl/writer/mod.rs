@@ -128,9 +128,9 @@ impl DdlWriter for SqlServerWriter {
     }
     fn alter_column(&self, table: &TableModel, before: &ColumnModel, after: &ColumnModel) -> Step {
         if before.identity != after.identity {
-            return Step::Unsupported(format!(
-                "SQL Server cannot add or remove the identity of {} in place: copy the table into a new one",
-                after.name
+            return Step::Unsupported(nexo_driver_sdk::text!(
+                "SQL Server cannot add or remove the identity of {column} in place: copy the table into a new one",
+                column = after.name
             ));
         }
         let mut statements = Vec::new();

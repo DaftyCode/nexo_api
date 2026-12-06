@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import type { DatabaseUseCases } from '../../application/database-use-cases';
 import { GridView, emptyView } from '../../domain/db/grid/view';
 import { ResultTab, addResult, closeResults, rerunResult } from '../../domain/db/results';
+import { Message } from '../../domain/messages';
 
 /** A line of the «Messages» panel: what ran without rows, warnings of the server, errors. */
 export interface SqlMessage {
@@ -10,6 +11,8 @@ export interface SqlMessage {
   /** A message key, or text as it came. */
   text: string;
   params?: Record<string, string>;
+  /** A message of the driver, said from its template instead. */
+  said?: Message;
   at: number;
   /** Where the error is in the editor, from 1. */
   line?: number;

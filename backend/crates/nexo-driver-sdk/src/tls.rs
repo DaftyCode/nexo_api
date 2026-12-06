@@ -3,6 +3,7 @@
 use crate::{
     DriverError, Result,
     protocol::{TlsMode, TlsSettings},
+    text,
 };
 use rustls::{
     ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
@@ -48,8 +49,14 @@ impl ServerCertVerifier for AcceptAny {
     }
 }
 
+/// A certificate or key that cannot be read: `what` is `CA certificate`, `client
+/// certificate` or `client key`.
 fn invalid(what: &str, error: impl std::fmt::Display) -> DriverError {
-    DriverError::tls(format!("Invalid {what}: {error}"))
+    DriverError::tls(match what {
+        "CA certificate" => text!("Invalid CA certificate: {error}", error),
+        "client certificate" => text!("Invalid client certificate: {error}", error),
+        _ => text!("Invalid client key: {error}", error),
+    })
 }
 
 /// The provider every driver uses.
@@ -73,7 +80,7 @@ pub fn client_config(settings: &TlsSettings) -> Result<Option<Arc<ClientConfig>>
     let provider = provider();
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
-        .map_err(|error| DriverError::tls(error.to_string()))?;
+        .map_err(|error| DriverError::tls(crate::Text::verbatim(error.to_string())))?;
     let builder = if settings.mode == TlsMode::Verify {
         let mut roots = RootCertStore::empty();
         for certificate in rustls_native_certs::load_native_certs().certs {
@@ -108,9 +115,9 @@ pub fn client_config(settings: &TlsSettings) -> Result<Option<Arc<ClientConfig>>
         }
         (None, None) => builder.with_no_client_auth(),
         _ => {
-            return Err(DriverError::tls(
-                "A client certificate needs its key, and a key its certificate",
-            ));
+            return Err(DriverError::tls(text!(
+                "A client certificate needs its key, and a key its certificate"
+            )));
         }
     };
     Ok(Some(Arc::new(config)))

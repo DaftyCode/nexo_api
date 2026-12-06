@@ -20,7 +20,7 @@ pub enum Step {
     /// Not in place: the table is created again and its rows copied (SQLite).
     Rebuild,
     /// Not at all, and why.
-    Unsupported(String),
+    Unsupported(crate::Text),
 }
 impl Step {
     pub fn one(sql: impl Into<String>) -> Self {
@@ -61,7 +61,8 @@ pub trait DdlWriter: Send + Sync {
 #[serde(rename_all = "camelCase", default)]
 pub struct DdlPlan {
     pub statements: Vec<String>,
-    pub warnings: Vec<String>,
+    /// What the person should know first, as messages the interface translates.
+    pub warnings: Vec<crate::Text>,
     /// The engine rolls changes of structure back: the statements can go in a transaction.
     pub transactional: bool,
 }

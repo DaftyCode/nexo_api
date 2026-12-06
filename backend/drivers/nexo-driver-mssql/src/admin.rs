@@ -6,6 +6,7 @@
 use nexo_driver_sdk::{
     DriverError, Result,
     admin::{AdminCatalog, AdminQuery, KillMode, numeric_id},
+    text,
 };
 
 pub struct SqlServerAdmin;
@@ -73,9 +74,9 @@ impl AdminCatalog for SqlServerAdmin {
                 sql: format!("KILL {id}"),
                 params: Vec::new(),
             }),
-            KillMode::Cancel => Err(DriverError::unsupported(
-                "SQL Server cancels the statement of another session only by ending the session",
-            )),
+            KillMode::Cancel => Err(DriverError::unsupported(text!(
+                "SQL Server cancels the statement of another session only by ending the session"
+            ))),
         }
     }
 }

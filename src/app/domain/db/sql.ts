@@ -1,3 +1,4 @@
+import { Message } from '../messages';
 /**
  * What the SQL editor decides before a statement leaves: its variables replaced, the
  * confirmation it needs (as the backend will demand it), names written for the engine, and
@@ -137,6 +138,8 @@ export interface HistoryEntry {
   rows?: number;
   affected?: number | null;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
 }
 
 export function readHistory(id: string, value: unknown): HistoryEntry | undefined {

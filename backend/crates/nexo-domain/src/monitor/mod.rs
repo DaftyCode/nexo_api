@@ -6,7 +6,7 @@ mod cron;
 
 pub use cron::Cron;
 
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 use serde_json::Value;
 
 /// Minutes a monitor can run every: those that divide an hour, so it runs at the same
@@ -50,11 +50,10 @@ impl Schedule {
         match value.get("unit").and_then(Value::as_str) {
             Some("minutes") if EVERY_MINUTES.contains(&every) => Ok(Self::Every(every)),
             Some("hours") if EVERY_HOURS.contains(&every) => Ok(Self::Every(every * 60)),
-            _ => Err(Error::Validation(
+            _ => Err(Error::Validation(text!(
                 "A monitor runs every 1, 2, 3, 4, 5, 6, 10, 12, 15, 20 or 30 minutes, every \
                  1, 2, 3, 4, 6, 8, 12 or 24 hours, or on a cron expression"
-                    .into(),
-            )),
+            ))),
         }
     }
 
@@ -104,14 +103,17 @@ fn text<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
 /// Checks the value of a `monitor` document.
 pub fn validate(value: &Value) -> Result<()> {
     if text(value, "collection").is_none() {
-        return Err(Error::Validation("Choose the collection to run".into()));
+        return Err(Error::Validation(text!("Choose the collection to run")));
     }
     for field in ["folder", "environment"] {
         if value
             .get(field)
             .is_some_and(|v| !v.is_null() && !v.is_string())
         {
-            return Err(Error::Validation(format!("Invalid {field} of the monitor")));
+            return Err(Error::Validation(text!(
+                "Invalid {field} of the monitor",
+                field
+            )));
         }
     }
     Schedule::read(value.get("schedule").unwrap_or(&Value::Null))?;
@@ -122,29 +124,34 @@ pub fn validate(value: &Value) -> Result<()> {
             .is_none_or(|v| v.as_u64().is_some_and(|n| range.contains(&n)))
     };
     if !within("iterations", 1..=MAX_ITERATIONS) {
-        return Err(Error::Validation(format!(
-            "A monitor runs between 1 and {MAX_ITERATIONS} iterations"
+        return Err(Error::Validation(text!(
+            "A monitor runs between 1 and {max_iterations} iterations",
+            max_iterations = MAX_ITERATIONS
         )));
     }
     if !within("delay", 0..=MAX_DELAY) {
-        return Err(Error::Validation(format!(
-            "The delay between requests is at most {MAX_DELAY} ms"
+        return Err(Error::Validation(text!(
+            "The delay between requests is at most {max_delay} ms",
+            max_delay = MAX_DELAY
         )));
     }
     if value
         .get("data")
         .is_some_and(|v| !v.is_null() && !v.is_array())
     {
-        return Err(Error::Validation(
-            "The iteration data of a monitor is a JSON array".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "The iteration data of a monitor is a JSON array"
+        )));
     }
     for flag in ["paused", "notify", "allowChanges"] {
         if value
             .get(flag)
             .is_some_and(|v| !v.is_null() && !v.is_boolean())
         {
-            return Err(Error::Validation(format!("Invalid {flag} of the monitor")));
+            return Err(Error::Validation(text!(
+                "Invalid {flag} of the monitor",
+                flag
+            )));
         }
     }
     Ok(())

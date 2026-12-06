@@ -25,9 +25,12 @@ import { PanelWatch } from './protocol-panel/watch';
 import { ProtocolSettings, defaultProtocolSettings } from './protocol-settings';
 import { Route, readRoute, storedRoute } from '../domain/route';
 import { RoutePicker } from './route-picker';
+import { MessagePipe } from './message-pipe';
+import { eventShown } from '../domain/messages';
 
 @Component({
   imports: [
+    MessagePipe,
     TranslocoPipe,
     FormField,
     KeyValueEditor,
@@ -54,6 +57,7 @@ export class ProtocolPanel {
   protected readonly connection = signal('');
   protected readonly status = signal('disconnected');
   protected readonly events = signal<StreamEvent[]>([]);
+  protected readonly shown = eventShown;
   protected readonly result = signal('');
   /** How a Socket.IO message writes binary data. */
   protected readonly binaryExample = '{"$binary": "<base64>"}';
@@ -290,8 +294,5 @@ export class ProtocolPanel {
   }
   protected setRoute(route: Route) {
     this.model.update((m) => ({ ...m, route }));
-  }
-  protected json(value: unknown) {
-    return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
   }
 }

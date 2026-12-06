@@ -30,6 +30,7 @@ use nexo_driver_sdk::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page,
         TransactionParams, TransactionState,
     },
+    text,
 };
 use std::{
     collections::HashMap,
@@ -46,9 +47,9 @@ impl SqliteDriver {
         let connections = self.connections.lock().unwrap();
         let connection = connections.get(name).cloned().ok_or_else(not_open)?;
         if connection.closed() {
-            return Err(DriverError::closed(
-                "The connection was closed: connect again",
-            ));
+            return Err(DriverError::closed(text!(
+                "The connection was closed: connect again"
+            )));
         }
         Ok(connection)
     }
@@ -89,15 +90,21 @@ impl Driver for SqliteDriver {
     async fn connect(&self, _host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         let name = params.connection.clone();
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid("Too many SQLite connections are open"));
+            return Err(DriverError::invalid(text!(
+                "Too many SQLite connections are open"
+            )));
         }
         if self.connections.lock().unwrap().contains_key(&name) {
-            return Err(DriverError::invalid("The connection is already open"));
+            return Err(DriverError::invalid(text!(
+                "The connection is already open"
+            )));
         }
         let (connection, server) = SqliteConnection::open(params).await?;
         let mut connections = self.connections.lock().unwrap();
         if connections.contains_key(&name) {
-            return Err(DriverError::invalid("The connection is already open"));
+            return Err(DriverError::invalid(text!(
+                "The connection is already open"
+            )));
         }
         connections.insert(name, Arc::new(connection));
         Ok(server)

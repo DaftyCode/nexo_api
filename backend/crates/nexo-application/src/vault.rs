@@ -66,20 +66,19 @@ pub(crate) fn redact_error(error: Error, values: &[(String, String)]) -> Error {
         }
         message
     };
+    // The words and the values of a message: its template is Nexo's own and holds none.
+    let hide = |text: &str| redact(text.to_owned());
     match error {
-        Error::Validation(message) => Error::Validation(redact(message)),
-        Error::Unavailable(message) => Error::Unavailable(redact(message)),
-        Error::Infrastructure(message) => Error::Infrastructure(redact(message)),
         Error::Database {
             code,
             message,
             detail,
         } => Error::Database {
             code,
-            message: redact(message),
+            message: message.map(&hide),
             detail: detail.map(|detail| redact_value(detail, &redact)),
         },
-        other => other,
+        other => other.map_text(&hide),
     }
 }
 

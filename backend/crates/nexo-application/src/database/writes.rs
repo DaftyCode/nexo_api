@@ -10,7 +10,7 @@ use crate::{
     payloads::{self, MongoConnection},
     ports::{DocumentChange, DocumentWrite, WriteResult, WriteTarget},
 };
-use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId};
+use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value, json};
 
 /// Database changes kept per workspace; older ones are deleted when a new one is saved.
@@ -33,10 +33,9 @@ fn target(
 /// A write to many documents needs the number the person confirmed.
 pub(super) fn expected(many: bool, expected: Option<u64>) -> Result<Option<u64>> {
     if many && expected.is_none() {
-        return Err(Error::Validation(
+        return Err(Error::Validation(text!(
             "Count the documents first: a write to many documents needs the number confirmed"
-                .into(),
-        ));
+        )));
     }
     Ok(expected.filter(|_| many))
 }
@@ -53,14 +52,14 @@ impl Application {
         let id = DocumentId::parse(payload["connectionId"].as_str().unwrap_or_default())?;
         let stored = self.workspaces.document(&id).await?;
         if stored.kind != DocumentKind::Connection || stored.workspace_id != workspace {
-            return Err(Error::Validation(
-                "Choose a saved connection of this workspace".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Choose a saved connection of this workspace"
+            )));
         }
         if stored.value.get("readOnly") == Some(&Value::Bool(true)) {
-            return Err(Error::Validation(format!(
-                "The connection {} is read-only: Nexo refuses its writes",
-                stored.name
+            return Err(Error::Validation(text!(
+                "The connection {name} is read-only: Nexo refuses its writes",
+                name = stored.name
             )));
         }
         let sent: MongoConnection = read(&payload["connection"])?;
@@ -71,7 +70,7 @@ impl Application {
             Operation::MongoInsert => {
                 let p: payloads::MongoInsertPayload = read(&payload)?;
                 if p.documents.is_empty() {
-                    return Err(Error::Validation("Add at least one document".into()));
+                    return Err(Error::Validation(text!("Add at least one document")));
                 }
                 let target = target(p.database, p.collection, p.write_concern);
                 let documents = p.documents.into_iter().map(Value::Object).collect();
@@ -135,16 +134,16 @@ impl Application {
                     || change.workspace_id != workspace
                     || change.value["connection"] != Value::String(id.to_string())
                 {
-                    return Err(Error::Validation(
-                        "That change is not one of this connection".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "That change is not one of this connection"
+                    )));
                 }
                 let changes: Vec<DocumentChange> =
                     serde_json::from_value(change.value["changes"].clone()).unwrap_or_default();
                 if changes.is_empty() {
-                    return Err(Error::Validation(
-                        "This change cannot be undone: it was too large to record, or changed many documents".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "This change cannot be undone: it was too large to record, or changed many documents"
+                    )));
                 }
                 let target = target(
                     change.value["database"].as_str().unwrap_or_default().into(),
@@ -174,8 +173,9 @@ impl Application {
         let change = self
             .record_change(&workspace, &id, operation, &target, &result)
             .await?;
-        let mut answer = serde_json::to_value(&result)
-            .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        let mut answer = serde_json::to_value(&result).map_err(|error| {
+            Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+        })?;
         answer["change"] = Value::String(change);
         Ok(answer)
     }
@@ -189,8 +189,9 @@ impl Application {
         target: &WriteTarget,
         result: &WriteResult,
     ) -> Result<String> {
-        let changes = serde_json::to_value(&result.changes)
-            .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        let changes = serde_json::to_value(&result.changes).map_err(|error| {
+            Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+        })?;
         let kept = !result.changes.is_empty() && changes.to_string().len() <= CHANGE_BYTES;
         let id = uuid::Uuid::new_v4().to_string();
         let value = json!({

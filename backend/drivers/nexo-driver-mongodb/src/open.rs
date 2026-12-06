@@ -2,6 +2,7 @@
 //! it, and the description of what was opened.
 use super::*;
 use mongodb::options::Socks5Proxy;
+use nexo_driver_sdk::text;
 
 impl MongoDriver {
     /// Why Nexo may not reach a server, if it may not, as the host answers: a secret of the
@@ -12,11 +13,11 @@ impl MongoDriver {
         connection: &DatabaseConnection,
         host: &str,
         port: u16,
-    ) -> Option<String> {
+    ) -> Option<nexo_driver_sdk::Text> {
         link.check(&connection.name, host, port)
             .await
             .err()
-            .map(|error| error.message)
+            .map(|error| error.text())
     }
 
     /// Checks every server of a connection with the host, and opens it, through its proxy
@@ -38,11 +39,14 @@ impl MongoDriver {
                 .build()
         });
         let seeds: Vec<(String, u16)> = options.hosts.iter().map(address).collect::<Result<_>>()?;
-        let mut refusals: HashMap<String, Option<String>> = HashMap::new();
+        let mut refusals: HashMap<String, Option<nexo_driver_sdk::Text>> = HashMap::new();
         for (host, port) in &seeds {
             if let Some(reason) = Self::refusal(link, connection, host, *port).await {
-                return Err(Error::Validation(format!(
-                    "Nexo may not connect to {host}:{port}: {reason}"
+                return Err(Error::Validation(text!(
+                    "Nexo may not connect to {host}:{port}: {reason}",
+                    host,
+                    port,
+                    reason
                 )));
             }
             refusals.insert(format!("{host}:{port}"), None);

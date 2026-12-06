@@ -288,7 +288,7 @@ pub(crate) async fn ddl(connection: &MsConnection, path: &[String]) -> Result<Dd
             let mut found = indexes(connection, &db, &filter, &[]).await?;
             if found.is_empty() {
                 return Err(nexo_driver_sdk::DriverError::invalid(
-                    "This index belongs to a key: its DDL is the table's",
+                    nexo_driver_sdk::text!("This index belongs to a key: its DDL is the table's"),
                 ));
             }
             found.remove(0) + ";"

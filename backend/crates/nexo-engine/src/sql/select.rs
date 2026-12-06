@@ -3,6 +3,7 @@
 use super::filter::condition;
 use super::names::{Scope, literal, name, unsupported};
 use nexo_domain::Result;
+use nexo_domain::{Text, text};
 use serde_json::{Map, Value, json};
 use sqlparser::ast::{
     Distinct, DuplicateTreatment, Expr, FunctionArg, FunctionArgExpr, FunctionArguments,
@@ -31,20 +32,31 @@ fn aggregate(expr: &Expr, scope: &Scope) -> Result<Option<(String, Value)>> {
     };
     let function_name = name(&function.name).to_ascii_uppercase();
     if !AGGREGATES.contains(&function_name.as_str()) {
-        return Err(unsupported(format!("the function {}", function.name)));
+        return Err(unsupported(text!(
+            "the function {name}",
+            name = function.name
+        )));
     }
     let FunctionArguments::List(list) = &function.args else {
-        return Err(unsupported(expr));
+        return Err(unsupported(Text::verbatim(expr.to_string())));
     };
     if matches!(list.duplicate_treatment, Some(DuplicateTreatment::Distinct)) {
-        return Err(unsupported(format!("{function_name}(DISTINCT …)")));
+        return Err(unsupported(text!(
+            "{function}(DISTINCT …)",
+            function = function_name
+        )));
     }
     let argument = match list.args.as_slice() {
         [FunctionArg::Unnamed(FunctionArgExpr::Wildcard)] if function_name == "COUNT" => None,
         [FunctionArg::Unnamed(FunctionArgExpr::Expr(column))] if Scope::is_column(column) => {
             Some(scope.field(column)?)
         }
-        _ => return Err(unsupported(format!("{expr}: aggregates take one column"))),
+        _ => {
+            return Err(unsupported(text!(
+                "{expr}: aggregates take one column",
+                expr
+            )));
+        }
     };
     let lower = function_name.to_ascii_lowercase();
     let default = match &argument {
@@ -57,7 +69,7 @@ fn aggregate(expr: &Expr, scope: &Scope) -> Result<Option<(String, Value)>> {
             json!({ "$sum": { "$cond": [{ "$gt": [format!("${field}"), null] }, 1, 0] } })
         }
         (_, Some(field)) => json!({ format!("${lower}"): format!("${field}") }),
-        _ => return Err(unsupported(expr)),
+        _ => return Err(unsupported(Text::verbatim(expr.to_string()))),
     };
     Ok(Some((default, accumulator)))
 }
@@ -65,7 +77,7 @@ fn aggregate(expr: &Expr, scope: &Scope) -> Result<Option<(String, Value)>> {
 fn count(expr: &Expr, what: &str) -> Result<u64> {
     literal(expr)?
         .as_u64()
-        .ok_or_else(|| unsupported(format!("{what} {expr}: it is a whole number")))
+        .ok_or_else(|| unsupported(text!("{what} {expr}: it is a whole number", what, expr)))
 }
 
 pub(super) fn translate(
@@ -74,23 +86,25 @@ pub(super) fn translate(
     limit_clause: Option<&LimitClause>,
 ) -> Result<Value> {
     if matches!(select.distinct, Some(Distinct::Distinct | Distinct::On(_))) {
-        return Err(unsupported("DISTINCT: group by the columns instead"));
+        return Err(unsupported(text!("DISTINCT: group by the columns instead")));
     }
     if select.top.is_some()
         || select.into.is_some()
         || select.qualify.is_some()
         || !select.lateral_views.is_empty()
     {
-        return Err(unsupported("TOP, INTO, QUALIFY and LATERAL VIEW"));
+        return Err(unsupported(text!("TOP, INTO, QUALIFY and LATERAL VIEW")));
     }
     let [from] = select.from.as_slice() else {
-        return Err(unsupported("a query reads one collection: join the others"));
+        return Err(unsupported(text!(
+            "a query reads one collection: join the others"
+        )));
     };
     let TableFactor::Table {
         name: table, alias, ..
     } = &from.relation
     else {
-        return Err(unsupported("FROM reads a collection by its name"));
+        return Err(unsupported(text!("FROM reads a collection by its name")));
     };
     let collection = name(table);
     let mut scope = Scope {
@@ -118,7 +132,7 @@ pub(super) fn translate(
             }
             SelectItem::UnnamedExpr(expr) => (expr, None),
             SelectItem::ExprWithAlias { expr, alias } => (expr, Some(alias.value.clone())),
-            other => return Err(unsupported(format!("the column {other}"))),
+            other => return Err(unsupported(text!("the column {other}", other))),
         };
         if let Some((default, accumulator)) = aggregate(expr, &scope)? {
             outputs.push(Output::Aggregate {
@@ -132,14 +146,15 @@ pub(super) fn translate(
                 name: alias,
             });
         } else {
-            return Err(unsupported(format!(
-                "the column {expr}: only columns and COUNT, SUM, AVG, MIN, MAX"
+            return Err(unsupported(text!(
+                "the column {expr}: only columns and COUNT, SUM, AVG, MIN, MAX",
+                expr
             )));
         }
     }
     let groups = match &select.group_by {
         GroupByExpr::Expressions(exprs, modifiers) if modifiers.is_empty() => exprs.clone(),
-        _ => return Err(unsupported("GROUP BY ALL, ROLLUP and CUBE")),
+        _ => return Err(unsupported(text!("GROUP BY ALL, ROLLUP and CUBE"))),
     };
     let grouped = !groups.is_empty()
         || outputs
@@ -156,7 +171,7 @@ pub(super) fn translate(
                 )
             })
             .collect(),
-        Some(OrderByKind::All(_)) => return Err(unsupported("ORDER BY ALL")),
+        Some(OrderByKind::All(_)) => return Err(unsupported(text!("ORDER BY ALL"))),
     };
     let (skip, limit) = match limit_clause {
         None => (None, None),
@@ -174,13 +189,13 @@ pub(super) fn translate(
         Some(LimitClause::OffsetCommaLimit { offset, limit }) => {
             (Some(count(offset, "OFFSET")?), Some(count(limit, "LIMIT")?))
         }
-        Some(_) => return Err(unsupported("LIMIT BY")),
+        Some(_) => return Err(unsupported(text!("LIMIT BY"))),
     };
     if star && (grouped || !outputs.is_empty()) {
-        return Err(unsupported("* with other columns or groups"));
+        return Err(unsupported(text!("* with other columns or groups")));
     }
     if select.having.is_some() && !grouped {
-        return Err(unsupported("HAVING without GROUP BY"));
+        return Err(unsupported(text!("HAVING without GROUP BY")));
     }
     let renamed = outputs
         .iter()

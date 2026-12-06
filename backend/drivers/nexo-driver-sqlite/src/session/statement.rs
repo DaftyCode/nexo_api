@@ -8,6 +8,7 @@ use crate::{errors::database, values};
 use nexo_driver_sdk::{
     Result, Value, limits,
     statements::{ExecuteParams, ExecuteResult, Notice, ResultSet},
+    text,
 };
 use rusqlite::{Batch, fallible_iterator::FallibleIterator};
 use std::time::Instant;
@@ -179,12 +180,14 @@ fn execute(
             continue;
         }
         if next.is_some() {
-            result.notices.push(Notice {
-                severity: "warning".into(),
-                message: format!(
-                    "Statement {index} gave more rows than these {first_page}: run it alone to read them all"
+            result.notices.push(Notice::new(
+                "warning",
+                text!(
+                    "Statement {index} gave more rows than these {first_page}: run it alone to read them all",
+                    index,
+                    first_page
                 ),
-            });
+            ));
             continue;
         }
         result.cursor = Some(cursor.clone());
@@ -205,10 +208,13 @@ fn execute(
     if !shown {
         result.affected = changed;
         if matches!(word.as_str(), "INSERT" | "REPLACE") && changed.is_some_and(|rows| rows > 0) {
-            result.notices.push(Notice {
-                severity: "info".into(),
-                message: format!("Last inserted rowid: {}", conn.last_insert_rowid()),
-            });
+            result.notices.push(Notice::new(
+                "info",
+                text!(
+                    "Last inserted rowid: {rowid}",
+                    rowid = conn.last_insert_rowid()
+                ),
+            ));
         }
     }
     result.elapsed_ms = started.elapsed().as_millis() as u64;

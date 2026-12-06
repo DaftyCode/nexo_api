@@ -19,6 +19,7 @@ import {
   localReady,
 } from '../domain/ai';
 import { WorkspaceState, success } from './workspace-state';
+import { MessagePipe } from './message-pipe';
 
 /** How often an installation is asked how it goes. */
 const POLL = 1000;
@@ -29,7 +30,7 @@ const POLL = 1000;
  * chosen and why, and the way to delete it or to use a GGUF file of one's own.
  */
 @Component({
-  imports: [TranslocoPipe, FormField],
+  imports: [MessagePipe, TranslocoPipe, FormField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-ai-local',
   templateUrl: './ai-local.html',

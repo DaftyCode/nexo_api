@@ -1,3 +1,4 @@
+import { Message } from '../messages';
 /** Bytes of the two models Nexo downloads (Qwen3.5-9B and 4B, Q4_K_M), said before. */
 export const MODEL_SIZES = { large: 5_680_522_464, small: 2_740_937_888 };
 
@@ -14,6 +15,8 @@ export interface LocalAiStatus {
   recommended?: string | null;
   /** `ai.local.why.*`, or the reason it does not fit. */
   reason?: string | null;
+  /** The reason it does not fit, as the message to translate. */
+  reasonText?: Message | null;
   devices: { id: string; name: string; totalMib: number; freeMib: number }[];
   device?: string | null;
   ramFreeMib: number;
@@ -24,6 +27,8 @@ export interface LocalAiStatus {
   received: number;
   total: number;
   error?: string | null;
+  /** The same, as the message to translate. */
+  errorText?: Message | null;
 }
 
 /** The local model can answer: an engine and a model are there. */

@@ -2,7 +2,7 @@
 use super::{ModuleStore, failed};
 use crate::catalog::{ModuleEntry, executable_name};
 use aws_lc_rs::digest::{SHA256, digest};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::{
     fs,
     io::{Read, Write},
@@ -25,9 +25,9 @@ pub(crate) fn unpack(entry: &ModuleEntry, compressed: &[u8]) -> Result<Vec<u8>> 
     if compressed.len() as u64 != entry.compressed_size
         || sha256(compressed) != entry.compressed_sha256
     {
-        return Err(Error::Validation(format!(
-            "The {} module file is not the one this version of Nexo expects; it was not installed",
-            entry.name
+        return Err(Error::Validation(text!(
+            "The {name} module file is not the one this version of Nexo expects; it was not installed",
+            name = entry.name
         )));
     }
     let mut driver = Vec::with_capacity(entry.size as usize);
@@ -35,9 +35,10 @@ pub(crate) fn unpack(entry: &ModuleEntry, compressed: &[u8]) -> Result<Vec<u8>> 
         .take(entry.size + 1)
         .read_to_end(&mut driver)
         .map_err(|error| {
-            Error::Validation(format!(
-                "The {} module file is damaged: {error}",
-                entry.name
+            Error::Validation(text!(
+                "The {name} module file is damaged: {error}",
+                name = entry.name,
+                error
             ))
         })?;
     check(entry, &driver)?;
@@ -47,9 +48,9 @@ pub(crate) fn unpack(entry: &ModuleEntry, compressed: &[u8]) -> Result<Vec<u8>> 
 /// Whether `driver` is the driver the manifest names.
 pub(crate) fn check(entry: &ModuleEntry, driver: &[u8]) -> Result<()> {
     if driver.len() as u64 != entry.size || sha256(driver) != entry.sha256 {
-        return Err(Error::Validation(format!(
-            "The {} driver is not the one this version of Nexo expects; it was not installed",
-            entry.name
+        return Err(Error::Validation(text!(
+            "The {name} driver is not the one this version of Nexo expects; it was not installed",
+            name = entry.name
         )));
     }
     Ok(())
@@ -140,9 +141,9 @@ impl ModuleStore {
         if check(entry, &driver).is_err() {
             let _ = fs::remove_file(&path);
             tracing::warn!(target: "nexo::modules", module = %entry.id, "An installed driver changed on disk and was deleted");
-            return Err(Error::Validation(format!(
-                "The {} driver changed on disk and was deleted; install the module again",
-                entry.name
+            return Err(Error::Validation(text!(
+                "The {name} driver changed on disk and was deleted; install the module again",
+                name = entry.name
             )));
         }
         Ok(Some(path))

@@ -1,6 +1,6 @@
 //! Named instances (`server\instance`): the SQL Server Browser on UDP 1434 says which TCP
 //! port each one listens on. Its address comes from the host, as every other one.
-use nexo_driver_sdk::{DriverError, HostLink, Result};
+use nexo_driver_sdk::{DriverError, HostLink, Result, text};
 use std::time::Duration;
 use tokio::net::UdpSocket;
 
@@ -61,9 +61,11 @@ pub(crate) async fn port(
             return Ok(port);
         }
     }
-    Err(DriverError::network(format!(
+    Err(DriverError::network(text!(
         "The SQL Server Browser of {host} did not say where the instance {instance} is: \
-         is the Browser running, or give the instance's port instead"
+         is the Browser running, or give the instance's port instead",
+        host,
+        instance
     )))
 }
 

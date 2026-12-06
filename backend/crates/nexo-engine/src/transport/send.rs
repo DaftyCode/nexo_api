@@ -1,6 +1,7 @@
 //! Sending a request: signing it, each hop checked against the egress policy and the hosts
 //! its secrets allow, authentication challenges, redirects and the response.
 use super::*;
+use nexo_domain::{Text, text};
 
 /// What one hop of a request sends.
 struct HopRequest<'a> {
@@ -110,15 +111,15 @@ impl Transport {
             }
             redirects += 1;
             if redirects > 20 {
-                return Err(Error::Validation("Maximum redirect count exceeded".into()));
+                return Err(Error::Validation(text!("Maximum redirect count exceeded")));
             }
             url = url
                 .join(&location.unwrap_or_default())
-                .map_err(|_| Error::Validation("Invalid redirect location".into()))?;
+                .map_err(|_| Error::Validation(text!("Invalid redirect location")))?;
             if !["http", "https"].contains(&url.scheme()) {
-                return Err(Error::Validation(format!(
-                    "Unsupported URL protocol {}:",
-                    url.scheme()
+                return Err(Error::Validation(text!(
+                    "Unsupported URL protocol {scheme}:",
+                    scheme = url.scheme()
                 )));
             }
             if (status == 303 && method != "HEAD")
@@ -178,14 +179,14 @@ impl Transport {
         }
         let mut request = self.client.request(
             Method::from_bytes(hop.method.as_bytes())
-                .map_err(|_| Error::Validation("Invalid HTTP method".into()))?,
+                .map_err(|_| Error::Validation(text!("Invalid HTTP method")))?,
             url.clone(),
         );
         for (name, value) in &headers.0 {
             let name = HeaderName::from_bytes(name.as_bytes())
-                .map_err(|_| Error::Validation(format!("Invalid header name: {name}")))?;
+                .map_err(|_| Error::Validation(text!("Invalid header name: {name}", name)))?;
             let value = HeaderValue::from_str(value)
-                .map_err(|_| Error::Validation(format!("Invalid value for header {name}")))?;
+                .map_err(|_| Error::Validation(text!("Invalid value for header {name}", name)))?;
             request = request.header(name, value);
         }
         if let Some(data) = hop.body {
@@ -213,7 +214,7 @@ impl Transport {
         url: &Url,
         method: &str,
         started: Instant,
-        warnings: Vec<String>,
+        warnings: Vec<Text>,
     ) -> Result<Value> {
         let status = response.status();
         let response_headers: Vec<Value> = response
@@ -265,7 +266,8 @@ impl Transport {
             result["truncated"] = json!(true);
         }
         if !warnings.is_empty() {
-            result["warnings"] = json!(warnings);
+            // Each one as a message the interface translates: `{text, template, params}`.
+            result["warnings"] = Value::Array(warnings.iter().map(Text::json).collect());
         }
         Ok(result)
     }

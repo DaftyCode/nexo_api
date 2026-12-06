@@ -1,5 +1,6 @@
 //! Request bodies by mode, and response bodies decoded by their charset.
 use super::*;
+use nexo_domain::{Text, text};
 
 /// Decodes text with its declared charset; binary payloads are returned as base64.
 pub fn decode_body(bytes: &[u8], content_type: &str) -> (String, Option<&'static str>) {
@@ -60,9 +61,10 @@ pub(super) fn multipart(rows: &[Value]) -> Result<(String, Vec<u8>)> {
             let parts = crate::files::attached(row)?;
             if parts.len() < sources.len() {
                 let missing = &sources[parts.len()];
-                return Err(Error::Validation(format!(
-                    "Choose the file {missing} for the form-data field {}",
-                    string(row.get("key"))
+                return Err(Error::Validation(text!(
+                    "Choose the file {missing} for the form-data field {value}",
+                    missing,
+                    value = string(row.get("key"))
                 )));
             }
             for part in parts {
@@ -128,7 +130,7 @@ pub(super) fn request_body(
     method: &str,
     body_input: &Value,
     headers: &mut HeaderList,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<Text>,
 ) -> Result<Option<Vec<u8>>> {
     let mut body: Option<Vec<u8>> = None;
     let has_body = match body_input {
@@ -140,7 +142,7 @@ pub(super) fn request_body(
     };
     if method == "GET" || method == "HEAD" {
         if has_body {
-            warnings.push(format!("{method} requests are sent without a body"));
+            warnings.push(text!("{method} requests are sent without a body", method));
         }
         return Ok(None);
     }
@@ -181,8 +183,9 @@ pub(super) fn request_body(
                     body = Some(part.bytes);
                 }
                 None if !src.trim().is_empty() => {
-                    return Err(Error::Validation(format!(
-                        "Choose the file {src} to send as the body"
+                    return Err(Error::Validation(text!(
+                        "Choose the file {src} to send as the body",
+                        src
                     )));
                 }
                 None => {}
@@ -196,7 +199,10 @@ pub(super) fn request_body(
                 variables_text
             })
             .map_err(|error| {
-                Error::Validation(format!("GraphQL variables must be valid JSON: {error}"))
+                Error::Validation(text!(
+                    "GraphQL variables must be valid JSON: {error}",
+                    error
+                ))
             })?;
             body = Some(json!({"query": body_input["graphql"]["query"].as_str().unwrap_or(""), "variables": variables}).to_string().into_bytes());
             if !headers.has("content-type") {

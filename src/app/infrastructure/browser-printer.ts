@@ -21,7 +21,7 @@ export class BrowserPrinter implements PrintPort {
     this.sheet = sheet;
     window.addEventListener('afterprint', () => this.release(), { once: true });
     if ('__TAURI_INTERNALS__' in window) {
-      const { invoke } = await import('@tauri-apps/api/core');
+      const { invoke } = await import('./desktop-command');
       await invoke('print_page');
     } else {
       window.print();

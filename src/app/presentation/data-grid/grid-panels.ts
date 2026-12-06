@@ -6,6 +6,9 @@ import { Group, calculate, groupRows } from '../../domain/db/grid/calc';
 import { ResultColumn } from '../../domain/db/results';
 import type { GroupingSource } from './data-grid';
 import { ValueViewer } from './value-viewer';
+import { ApiFailure } from '../../application/ports';
+import { Message } from '../../domain/messages';
+import { MessagePipe } from '../message-pipe';
 
 export type PanelKind = 'none' | 'value' | 'meta' | 'calc' | 'group';
 
@@ -15,7 +18,7 @@ export type PanelKind = 'none' | 'value' | 'meta' | 'calc' | 'group';
  * server when the grid shows one table, otherwise over what was loaded, saying so).
  */
 @Component({
-  imports: [TranslocoPipe, DecimalPipe, ValueViewer],
+  imports: [TranslocoPipe, DecimalPipe, ValueViewer, MessagePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-grid-panels',
   templateUrl: './grid-panels.html',
@@ -38,7 +41,8 @@ export class GridPanels {
   protected readonly groupBy = signal<readonly number[]>([]);
   protected readonly serverGroups = signal<readonly Group[] | undefined>(undefined);
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  /** Why the server could not group: its English text, or the message to translate. */
+  protected readonly error = signal<string | Message>('');
   protected readonly groups = computed(
     () => this.serverGroups() ?? groupRows(this.rows(), this.groupBy()).slice(0, 500),
   );
@@ -71,7 +75,13 @@ export class GridPanels {
       const names = this.groupBy().map((column) => this.columns()[column].name);
       this.serverGroups.set(await source(names));
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : String(error));
+      this.error.set(
+        error instanceof ApiFailure && error.said
+          ? error.said
+          : error instanceof Error
+            ? error.message
+            : String(error),
+      );
     } finally {
       this.busy.set(false);
     }

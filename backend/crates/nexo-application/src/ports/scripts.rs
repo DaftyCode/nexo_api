@@ -5,6 +5,7 @@
 //! many documents and the name repeated to empty a collection.
 use async_trait::async_trait;
 use nexo_domain::Result;
+use nexo_domain::text;
 use serde_json::{Map, Value};
 
 /// A call of `nx.mongo(connection).db(database).collection(collection).method(...)`.
@@ -51,9 +52,9 @@ pub trait ScriptDatabase: Send + Sync {
     async fn script_call(&self, call: ScriptCall) -> Result<Value>;
     /// The answer of an `nx.sql` call: its columns and rows, or what it changed.
     async fn sql_call(&self, _call: SqlCall) -> Result<Value> {
-        Err(nexo_domain::Error::Validation(
-            "nx.sql is not available here: run the request in Nexo".into(),
-        ))
+        Err(nexo_domain::Error::Validation(text!(
+            "nx.sql is not available here: run the request in Nexo"
+        )))
     }
     /// Closes the sessions of a script's execution; a transaction left open is undone.
     async fn sql_end(&self, _run: &str) {}

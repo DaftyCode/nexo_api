@@ -8,6 +8,7 @@ import { buttons, clickButton } from '../../testing/controls';
 import { testProviders } from '../../testing/providers';
 import type { GridEditing } from './cell-editor';
 import { DataGrid } from './data-grid';
+import { ApiFailure } from '../../application/ports';
 
 @Component({
   imports: [DataGrid],
@@ -163,6 +164,20 @@ describe('the menus and panels of the data grid', () => {
     await clickButton(fixture, 'Group the whole table on the server', panel());
     await settle();
     expect(panel().textContent).toContain('no server');
+    // A message of Nexo is said from its template and values.
+    host.groups = new ApiFailure(
+      'Too many Redis connections are open',
+      'validation',
+      400,
+      undefined,
+      {
+        text: 'Too many Redis connections are open',
+        template: 'Too many Redis connections are open',
+      },
+    );
+    await clickButton(fixture, 'Group the whole table on the server', panel());
+    await settle();
+    expect(panel().textContent).toContain('Too many Redis connections are open');
     await clickButton(fixture, 'city', panel());
     await clickButton(fixture, 'id', panel());
     await settle();

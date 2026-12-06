@@ -1,5 +1,6 @@
 //! The API routes: workspaces, documents, execution, Git, the vault and MCP.
 use super::*;
+use nexo_domain::text;
 
 pub(super) async fn health(State(state): State<HttpState>) -> Json<Value> {
     Json(json!({
@@ -150,9 +151,9 @@ pub(super) async fn put_secret(
     Json(payload): Json<Value>,
 ) -> ApiResult<Value> {
     if payload.get("value").is_some_and(|value| !value.is_string()) {
-        return Err(ApiError(Error::Validation(
-            "A secret value must be text".into(),
-        )));
+        return Err(ApiError(Error::Validation(text!(
+            "A secret value must be text"
+        ))));
     }
     let allowed_hosts = match payload.get("allowedHosts") {
         None => None,
@@ -162,15 +163,15 @@ pub(super) async fn put_secret(
                 .map(|item| item.as_str().map(String::from))
                 .collect::<Option<Vec<_>>>()
                 .ok_or_else(|| {
-                    ApiError(Error::Validation(
-                        "Allowed domains must be a list of text".into(),
-                    ))
+                    ApiError(Error::Validation(text!(
+                        "Allowed domains must be a list of text"
+                    )))
                 })?,
         ),
         Some(_) => {
-            return Err(ApiError(Error::Validation(
-                "Allowed domains must be a list of text".into(),
-            )));
+            return Err(ApiError(Error::Validation(text!(
+                "Allowed domains must be a list of text"
+            ))));
         }
     };
     state

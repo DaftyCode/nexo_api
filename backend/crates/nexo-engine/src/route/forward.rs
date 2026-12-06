@@ -4,7 +4,7 @@
 //! SSH tunnel, as `ssh -L` does. The destination is reached once when the port opens, so a
 //! refusal or a server that cannot be reached is said at once and not as a closed socket.
 use super::Dialer;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::net::{Ipv4Addr, SocketAddr};
 use tokio::{
     net::{TcpListener, TcpStream},
@@ -32,10 +32,12 @@ pub async fn open(dialer: Dialer, host: String, port: u16) -> Result<Forward> {
     let first = dialer.connect(&host, port).await?;
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .await
-        .map_err(|error| Error::Infrastructure(format!("No local port to forward: {error}")))?;
+        .map_err(|error| {
+            Error::Infrastructure(text!("No local port to forward: {error}", error))
+        })?;
     let address = listener
         .local_addr()
-        .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?;
     let task = tokio::spawn(serve(listener, dialer, host, port, first)).abort_handle();
     Ok(Forward { address, task })
 }

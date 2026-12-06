@@ -1,6 +1,6 @@
 //! The archives of llama.cpp opened into the engine's folder: zip on Windows, tar.gz on Linux
 //! and macOS. No entry may land outside the folder.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::{
     fs::File,
     io::BufReader,
@@ -8,8 +8,12 @@ use std::{
 };
 
 fn failed(reason: impl std::fmt::Display) -> Error {
-    Error::Infrastructure(format!(
-        "The engine of the local model could not be unpacked: {reason}"
+    broken(nexo_domain::Text::verbatim(reason.to_string()))
+}
+fn broken(reason: nexo_domain::Text) -> Error {
+    Error::Infrastructure(text!(
+        "The engine of the local model could not be unpacked: {reason}",
+        reason
     ))
 }
 
@@ -28,7 +32,7 @@ pub(crate) fn unpack(archive: &Path, folder: &Path) -> Result<()> {
                     .name()
                     .map(|name| name.into_owned())
                     .unwrap_or_default();
-                return Err(failed(format!("{name} is outside the archive")));
+                return Err(broken(text!("{name} is outside the archive", name)));
             };
             let path = folder.join(relative);
             if entry.is_dir() {
@@ -56,12 +60,12 @@ pub(crate) fn unpack(archive: &Path, folder: &Path) -> Result<()> {
             // `unpack_in` refuses an entry whose path leaves the folder.
             if !entry.unpack_in(folder).map_err(failed)? {
                 let path = entry.path().map_err(failed)?.display().to_string();
-                return Err(failed(format!("{path} is outside the archive")));
+                return Err(broken(text!("{path} is outside the archive", path)));
             }
         }
         Ok(())
     } else {
-        Err(failed("not a zip or tar.gz archive"))
+        Err(broken(text!("not a zip or tar.gz archive")))
     }
 }
 

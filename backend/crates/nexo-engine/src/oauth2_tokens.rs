@@ -4,7 +4,7 @@
 //! reference as `{{vault:nexo-oauth2:<id>}}` / `{{vault:nexo-oauth2-id:<id>}}` so they are
 //! resolved and redacted like any secret, and its details (name, expiry, refresh token).
 //! Collections only store the reference and the token id, never the token.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Value, json};
 
 use crate::{auth::text, vault::Vault};
@@ -19,8 +19,8 @@ pub fn is_reserved(name: &str) -> bool {
     name.trim().starts_with(PREFIX)
 }
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// The variable a request uses for a stored token: its access token or, with
@@ -99,8 +99,8 @@ pub async fn details(vault: &Vault, id: &str) -> Result<Value> {
     let text = vault
         .get(&format!("{DETAILS}{id}"))
         .await
-        .map_err(|_| invalid("This token no longer exists"))?;
-    serde_json::from_str(&text).map_err(|_| invalid("This token is damaged; delete it"))
+        .map_err(|_| invalid(text!("This token no longer exists")))?;
+    serde_json::from_str(&text).map_err(|_| invalid(text!("This token is damaged; delete it")))
 }
 
 /// The stored tokens, newest first, without their values.

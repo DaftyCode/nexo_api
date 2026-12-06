@@ -14,6 +14,7 @@ pub(crate) use crate::{
     },
 };
 use async_trait::async_trait;
+use nexo_domain::text;
 pub(crate) use nexo_domain::{
     Document, DocumentId, DocumentKind, DocumentSummary, Error, Result, Revision, SecretSummary,
     Workspace, WorkspaceId, hosts::AllowedHosts,
@@ -171,8 +172,9 @@ impl SecretVault for Fake {
             return Ok(value.clone());
         }
         if name.contains("deleted") || self.missing.lock().unwrap().iter().any(|n| n == name) {
-            return Err(nexo_domain::Error::Validation(format!(
-                "Secret not found: {name}"
+            return Err(nexo_domain::Error::Validation(text!(
+                "Secret not found: {name}",
+                name
             )));
         }
         Ok(format!("secret-of-{name}"))

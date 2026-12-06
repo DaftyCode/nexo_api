@@ -9,7 +9,7 @@ mod from;
 #[cfg(test)]
 mod tests;
 
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 use sqlparser::{
     ast::{
@@ -46,12 +46,13 @@ fn dialect(name: &str) -> Box<dyn Dialect> {
 /// `{model}` of one `SELECT`, or `{unsupported}` with what it has that the model has not.
 pub fn parse(sql: &str, dialect_name: &str) -> Result<Value> {
     if sql.len() > MAX_SQL {
-        return Err(Error::Validation(format!(
-            "The SQL is longer than {MAX_SQL} characters"
+        return Err(Error::Validation(text!(
+            "The SQL is longer than {max_sql} characters",
+            max_sql = MAX_SQL
         )));
     }
     let statements = Parser::parse_sql(dialect(dialect_name).as_ref(), sql)
-        .map_err(|error| Error::Validation(format!("The SQL cannot be read: {error}")))?;
+        .map_err(|error| Error::Validation(text!("The SQL cannot be read: {error}", error)))?;
     let answer = match statements.as_slice() {
         [Statement::Query(query)] => query_model(query),
         [_] => unsupported("statements other than SELECT"),

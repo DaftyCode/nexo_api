@@ -6,6 +6,7 @@ import { DiffView } from '../diff/diff-view';
 import { FieldDifferences, ShownDifference } from '../diff/field-differences';
 import { CompareSide } from './compare-side';
 import { CompareStore } from './compare-store';
+import { MessagePipe } from '../message-pipe';
 
 /**
  * Compares two responses: chosen from the tabs, the history or a collection run, or the
@@ -13,7 +14,7 @@ import { CompareStore } from './compare-store';
  * headers and the body (field by field when both are JSON) and both bodies side by side.
  */
 @Component({
-  imports: [TranslocoPipe, FormField, CompareSide, FieldDifferences, DiffView],
+  imports: [MessagePipe, TranslocoPipe, FormField, CompareSide, FieldDifferences, DiffView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-response-compare',
   templateUrl: './response-compare.html',

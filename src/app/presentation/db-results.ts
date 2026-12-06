@@ -24,6 +24,7 @@ import { DbRowEdits, EDIT_ACTIONS, editAction } from './db-row-edits';
 import type { RowEditor } from './db-panel/row-editor';
 import { WorkspaceState } from './workspace-state';
 import type { SqlRunner } from './db-panel/sql-runner';
+import { MessagePipe } from './message-pipe';
 
 type Part = 'rows' | 'meta' | 'info' | 'summary' | 'chart' | 'spatial';
 /** The tab of the messages, beside the results. */
@@ -36,6 +37,7 @@ const MESSAGES = 'messages';
  */
 @Component({
   imports: [
+    MessagePipe,
     TranslocoPipe,
     FormField,
     DataGrid,

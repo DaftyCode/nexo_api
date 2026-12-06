@@ -7,7 +7,7 @@ use nexo_application::{
     operations::Operation,
     ports::{ExecutionGateway, SecretVault},
 };
-use nexo_domain::{Error, Result, SecretSummary, hosts::AllowedHosts};
+use nexo_domain::{Error, Result, SecretSummary, Text, hosts::AllowedHosts};
 use serde_json::{Map, Value, json};
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -64,8 +64,8 @@ use crate::{
     vault::{Vault, load_master_key},
 };
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 fn now_ms() -> u64 {
@@ -148,7 +148,9 @@ impl Engine {
         let datasets = self.datasets.clone();
         tokio::task::spawn_blocking(move || datasets.query(&payload))
             .await
-            .map_err(|error| Error::Infrastructure(error.to_string()))?
+            .map_err(|error| {
+                Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+            })?
     }
     /// Checks the destination, including IP literals that bypass DNS, and builds a client.
     async fn client_for(&self, url: &url::Url) -> Result<reqwest::Client> {

@@ -4,6 +4,7 @@ use crate::ports::{LocatedTool, NativeJob, NativeTools};
 use crate::testing::*;
 use async_trait::async_trait;
 use nexo_domain::native::Tool;
+use nexo_domain::text;
 
 #[derive(Default)]
 pub(super) struct Tools {
@@ -23,9 +24,9 @@ impl NativeTools for Tools {
     }
     async fn destination(&self, host: &str, _port: u16) -> Result<Option<String>> {
         if host == "blocked.test" {
-            return Err(Error::Validation(
-                "Destination blocked.test is blocked".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Destination blocked.test is blocked"
+            )));
         }
         Ok(None)
     }

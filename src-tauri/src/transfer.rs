@@ -1,6 +1,8 @@
 //! Files of MongoDB imports and exports, chosen by the person in a native dialog. The
 //! interface gets a handle, never the path, and reads or writes that file in chunks: nothing
 //! else of the file system is reachable, and the local service never sees a path.
+use crate::{Failure, failure, io};
+use nexo_domain::text;
 use serde::Serialize;
 use std::{
     collections::HashMap,
@@ -34,48 +36,58 @@ pub struct Chosen {
 }
 
 impl Files {
-    fn add(&self, opened: Opened) -> Result<String, String> {
-        let mut files = self.0.lock().map_err(|_| "The files are not available")?;
+    fn add(&self, opened: Opened) -> Result<String, Failure> {
+        let mut files = self
+            .0
+            .lock()
+            .map_err(|_| failure(text!("The files are not available")))?;
         if files.len() >= MAX_OPEN {
-            return Err("Too many files are open; finish an import or export first".into());
+            return Err(failure(text!(
+                "Too many files are open; finish an import or export first"
+            )));
         }
         let handle = uuid::Uuid::new_v4().to_string();
         files.insert(handle.clone(), opened);
         Ok(handle)
     }
-    fn read(&self, handle: &str, offset: u64, length: u64) -> Result<Vec<u8>, String> {
-        let mut files = self.0.lock().map_err(|_| "The files are not available")?;
+    fn read(&self, handle: &str, offset: u64, length: u64) -> Result<Vec<u8>, Failure> {
+        let mut files = self
+            .0
+            .lock()
+            .map_err(|_| failure(text!("The files are not available")))?;
         let Some(Opened::Read(file)) = files.get_mut(handle) else {
-            return Err("The file is not open".into());
+            return Err(failure(text!("The file is not open")));
         };
-        file.seek(SeekFrom::Start(offset))
-            .map_err(|error| error.to_string())?;
+        file.seek(SeekFrom::Start(offset)).map_err(io)?;
         let mut bytes = Vec::new();
         file.take(length.min(MAX_CHUNK))
             .read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
+            .map_err(io)?;
         Ok(bytes)
     }
-    fn write(&self, handle: &str, bytes: &[u8]) -> Result<(), String> {
-        let mut files = self.0.lock().map_err(|_| "The files are not available")?;
+    fn write(&self, handle: &str, bytes: &[u8]) -> Result<(), Failure> {
+        let mut files = self
+            .0
+            .lock()
+            .map_err(|_| failure(text!("The files are not available")))?;
         let Some(Opened::Write { file, .. }) = files.get_mut(handle) else {
-            return Err("The file is not open".into());
+            return Err(failure(text!("The file is not open")));
         };
-        file.write_all(bytes).map_err(|error| error.to_string())
+        file.write_all(bytes).map_err(io)
     }
     /// Closes a file; `discard` deletes a file being written, such as a cancelled export.
-    fn close(&self, handle: &str, discard: bool) -> Result<(), String> {
+    fn close(&self, handle: &str, discard: bool) -> Result<(), Failure> {
         let removed = self
             .0
             .lock()
-            .map_err(|_| "The files are not available")?
+            .map_err(|_| failure(text!("The files are not available")))?
             .remove(handle);
         match removed {
             Some(Opened::Write { file, path }) => {
-                file.sync_all().map_err(|error| error.to_string())?;
+                file.sync_all().map_err(io)?;
                 drop(file);
                 if discard {
-                    std::fs::remove_file(path).map_err(|error| error.to_string())?;
+                    std::fs::remove_file(path).map_err(io)?;
                 }
                 Ok(())
             }
@@ -96,7 +108,7 @@ pub async fn transfer_open(
     window: tauri::Window,
     files: tauri::State<'_, Files>,
     extensions: Vec<String>,
-) -> Result<Option<Chosen>, String> {
+) -> Result<Option<Chosen>, Failure> {
     let mut dialog = rfd::AsyncFileDialog::new().set_parent(&window);
     if !extensions.is_empty() {
         dialog = dialog.add_filter("Data", &extensions);
@@ -105,8 +117,8 @@ pub async fn transfer_open(
         return Ok(None);
     };
     let path = picked.path().to_path_buf();
-    let file = File::open(&path).map_err(|error| error.to_string())?;
-    let size = file.metadata().map_err(|error| error.to_string())?.len();
+    let file = File::open(&path).map_err(io)?;
+    let size = file.metadata().map_err(io)?.len();
     let handle = files.add(Opened::Read(file))?;
     Ok(Some(Chosen {
         handle,
@@ -122,7 +134,7 @@ pub fn transfer_read(
     handle: String,
     offset: u64,
     length: u64,
-) -> Result<Response, String> {
+) -> Result<Response, Failure> {
     Ok(Response::new(files.read(&handle, offset, length)?))
 }
 
@@ -133,7 +145,7 @@ pub async fn transfer_save(
     files: tauri::State<'_, Files>,
     name: String,
     extension: String,
-) -> Result<Option<Chosen>, String> {
+) -> Result<Option<Chosen>, Failure> {
     let picked = rfd::AsyncFileDialog::new()
         .set_parent(&window)
         .set_file_name(&name)
@@ -144,7 +156,7 @@ pub async fn transfer_save(
         return Ok(None);
     };
     let path = picked.path().to_path_buf();
-    let file = File::create(&path).map_err(|error| error.to_string())?;
+    let file = File::create(&path).map_err(io)?;
     let handle = files.add(Opened::Write {
         file,
         path: path.clone(),
@@ -162,7 +174,7 @@ pub fn transfer_write(
     files: tauri::State<'_, Files>,
     handle: String,
     text: String,
-) -> Result<(), String> {
+) -> Result<(), Failure> {
     files.write(&handle, text.as_bytes())
 }
 
@@ -172,15 +184,15 @@ pub fn transfer_write(
 pub fn transfer_write_bytes(
     files: tauri::State<'_, Files>,
     request: tauri::ipc::Request<'_>,
-) -> Result<(), String> {
+) -> Result<(), Failure> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected the bytes of the file".into());
+        return Err(failure(text!("Expected the bytes of the file")));
     };
     let handle = request
         .headers()
         .get("x-handle")
         .and_then(|value| value.to_str().ok())
-        .ok_or("The file is not open")?;
+        .ok_or_else(|| failure(text!("The file is not open")))?;
     files.write(handle, bytes)
 }
 
@@ -189,7 +201,7 @@ pub fn transfer_close(
     files: tauri::State<'_, Files>,
     handle: String,
     discard: bool,
-) -> Result<(), String> {
+) -> Result<(), Failure> {
     files.close(&handle, discard)
 }
 

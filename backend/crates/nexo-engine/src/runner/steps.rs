@@ -1,6 +1,7 @@
 //! The requests of a run in order, with the scripts, variables and authorization each one
 //! inherits from its folders.
 use super::*;
+use nexo_domain::text;
 
 pub(super) fn rows(map: &Map<String, Value>) -> Vec<Value> {
     map.iter()
@@ -93,11 +94,11 @@ pub(super) fn authorized_step(payload: &Value) -> Result<(Value, Step)> {
     let step = steps
         .into_iter()
         .next()
-        .ok_or_else(|| Error::Validation("Nothing to authorize".into()))?;
+        .ok_or_else(|| Error::Validation(text!("Nothing to authorize")))?;
     if !step.request()["auth"].is_object() {
-        return Err(Error::Validation(
-            "No authorization is set for this request".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "No authorization is set for this request"
+        )));
     }
     Ok((collection, step))
 }

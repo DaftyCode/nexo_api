@@ -12,8 +12,9 @@ use crate::{
     ports::DataSources,
 };
 use nexo_domain::{
-    Error, Result,
+    Error, Result, Text,
     keyvalue::{classify_command, split_command},
+    text,
 };
 use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,8 +24,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) const SUBSCRIPTION_PREFIX: &str = "redis-sub-";
 static SUBSCRIPTIONS: AtomicU64 = AtomicU64::new(0);
 
-fn refused(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn refused(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// Bytes as the driver takes them: text, or `binary`.
@@ -91,19 +92,19 @@ impl Application {
     ) -> Result<Value> {
         let session = self.sql_sessions.get(session_name(&p.session)?)?;
         if session.read_only {
-            return Err(refused(format!(
-                "The connection {} is read-only: Nexo changes no key",
-                session.name
+            return Err(refused(text!(
+                "The connection {name} is read-only: Nexo changes no key",
+                name = session.name
             )));
         }
         let confirmed = p.confirm.unwrap_or(false);
         if p.action == "delete" && !confirmed {
-            return Err(refused("Confirm that the key is deleted"));
+            return Err(refused(text!("Confirm that the key is deleted")));
         }
         if session.rules.confirm_writes && !confirmed {
-            return Err(refused(format!(
-                "The connection {} asks to confirm each change: confirm it first",
-                session.name
+            return Err(refused(text!(
+                "The connection {name} asks to confirm each change: confirm it first",
+                name = session.name
             )));
         }
         let fields: Vec<Value> = p.fields.unwrap_or_default();
@@ -129,33 +130,38 @@ impl Application {
         let args: Vec<Value> = match (p.args, p.line) {
             (Some(args), _) if !args.is_empty() => args,
             (_, Some(line)) => split_command(&line)
-                .ok_or_else(|| refused("A quote of the command is not closed"))?
+                .ok_or_else(|| refused(text!("A quote of the command is not closed")))?
                 .into_iter()
                 .map(argument)
                 .collect(),
             _ => Vec::new(),
         };
         if args.is_empty() {
-            return Err(refused("Write a command"));
+            return Err(refused(text!("Write a command")));
         }
         let class = classify_command(&args.iter().map(word).collect::<Vec<_>>());
         if let Some(why) = class.refused {
             return Err(refused(why));
         }
         if session.read_only && class.writes() {
-            return Err(refused(format!(
-                "The connection {} is read-only: Nexo runs only commands that read ({} is not one)",
-                session.name, class.name
+            return Err(refused(text!(
+                "The connection {name} is read-only: Nexo runs only commands that read ({name2} is not one)",
+                name = session.name,
+                name2 = class.name
             )));
         }
         let typed = p.confirm_name.as_deref().map(str::trim).unwrap_or_default();
         if class.dangerous && !typed.eq_ignore_ascii_case(&class.name) {
-            return Err(refused(format!("Type {} to confirm it", class.name)));
+            return Err(refused(text!(
+                "Type {name} to confirm it",
+                name = class.name
+            )));
         }
         if session.rules.confirm_writes && class.writes() && !p.confirm.unwrap_or(false) {
-            return Err(refused(format!(
-                "The connection {} asks to confirm each change: confirm {} first",
-                session.name, class.name
+            return Err(refused(text!(
+                "The connection {name} asks to confirm each change: confirm {name2} first",
+                name = session.name,
+                name2 = class.name
             )));
         }
         let answer = sources
@@ -264,9 +270,9 @@ impl Application {
                 json!({"closed": true})
             }
             Operation::RealtimeSend => {
-                return Err(refused(
-                    "A subscription only receives: publish from the console with PUBLISH",
-                ));
+                return Err(refused(text!(
+                    "A subscription only receives: publish from the console with PUBLISH"
+                )));
             }
             _ => return Ok(None),
         };

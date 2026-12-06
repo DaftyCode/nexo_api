@@ -11,7 +11,7 @@ use crate::{
     transport::{Options, Transport, parse_url, read_limited},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result, shared};
+use nexo_domain::{Error, Result, shared, text};
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use url::Url;
@@ -28,9 +28,9 @@ fn url(payload: &Value) -> Result<Url> {
         .trim();
     let url = parse_url(text)?;
     if !matches!(url.scheme(), "http" | "https") || !shared::is_shared_file(url.path()) {
-        return Err(Error::Validation(format!(
-            "A shared collection on a server is an http or https URL ending in {}",
-            shared::EXTENSION
+        return Err(Error::Validation(text!(
+            "A shared collection on a server is an http or https URL ending in {value}",
+            value = shared::EXTENSION
         )));
     }
     Ok(url)
@@ -71,11 +71,12 @@ async fn transport(url: &Url, egress: &Policy, ports: &[u16]) -> Result<Transpor
 /// What a refused call means to the person.
 fn refused(status: u16) -> Error {
     match status {
-        401 | 403 => {
-            Error::Validation("The server refused the credentials of the shared collection".into())
-        }
-        _ => Error::Validation(format!(
-            "The server of the shared collection answered HTTP {status}"
+        401 | 403 => Error::Validation(text!(
+            "The server refused the credentials of the shared collection"
+        )),
+        _ => Error::Validation(text!(
+            "The server of the shared collection answered HTTP {status}",
+            status
         )),
     }
 }

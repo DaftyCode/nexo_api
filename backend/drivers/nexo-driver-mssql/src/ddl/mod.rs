@@ -11,6 +11,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     ddl::{CheckModel, ColumnModel, DdlModel, ForeignKeyModel, IndexModel, KeyModel, TableModel},
+    text,
 };
 use std::collections::BTreeMap;
 
@@ -68,10 +69,14 @@ pub(crate) async fn model(connection: &MsConnection, path: &[String]) -> Result<
         });
     }
     let [databases, db, schemas, schema, tables, name] = path else {
-        return Err(DriverError::invalid("Only a table has a structure to edit"));
+        return Err(DriverError::invalid(text!(
+            "Only a table has a structure to edit"
+        )));
     };
     if databases != "databases" || schemas != "schemas" || tables != "tables" {
-        return Err(DriverError::invalid("Only a table has a structure to edit"));
+        return Err(DriverError::invalid(text!(
+            "Only a table has a structure to edit"
+        )));
     }
     let db = database(db);
     let id = object(&db);
@@ -90,8 +95,10 @@ pub(crate) async fn model(connection: &MsConnection, path: &[String]) -> Result<
     )
     .await?;
     if columns.rows.is_empty() {
-        return Err(DriverError::invalid(format!(
-            "There is no table {schema}.{name}"
+        return Err(DriverError::invalid(text!(
+            "There is no table {schema}.{name}",
+            schema,
+            name
         )));
     }
     let mut table = TableModel {

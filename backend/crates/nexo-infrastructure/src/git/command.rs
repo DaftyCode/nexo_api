@@ -1,6 +1,7 @@
 //! Running Git: a clean environment, the allowed protocols, the credential helpers, time
 //! limits and what a network failure means.
 use super::*;
+use nexo_domain::text;
 
 /// Git with nothing of the person's configuration: no hooks, helpers or filesystem monitors
 /// configured elsewhere run, and only HTTPS and SSH reach the network.
@@ -58,14 +59,14 @@ pub(super) async fn run_for(mut command: Command, limit: Duration) -> Result<std
     tokio::time::timeout(limit, command.output())
         .await
         .map_err(|_| {
-            Error::Validation(format!(
-                "Git did not finish within {} seconds",
-                limit.as_secs()
+            Error::Validation(text!(
+                "Git did not finish within {as_secs} seconds",
+                as_secs = limit.as_secs()
             ))
         })?
         .map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
-                Error::Validation("Git is not installed or not on PATH".into())
+                Error::Validation(text!("Git is not installed or not on PATH"))
             } else {
                 err(error)
             }
@@ -112,7 +113,7 @@ pub(super) fn helper_args(helpers: &[String]) -> Vec<String> {
 }
 
 /// What failed in a network operation, said so the person knows what to do.
-pub(super) fn network_failure(stderr: &str) -> Option<&'static str> {
+pub(super) fn network_failure(stderr: &str) -> Option<nexo_domain::Text> {
     let text = stderr.to_ascii_lowercase();
     if [
         "authentication failed",
@@ -127,30 +128,32 @@ pub(super) fn network_failure(stderr: &str) -> Option<&'static str> {
     .iter()
     .any(|pattern| text.contains(pattern))
     {
-        Some(
-            "Git could not sign in to the remote. Set up your Git credentials: Git Credential Manager for HTTPS, or an SSH key loaded in your SSH agent.",
-        )
+        Some(text!(
+            "Git could not sign in to the remote. Set up your Git credentials: Git Credential Manager for HTTPS, or an SSH key loaded in your SSH agent."
+        ))
     } else if text.contains("host key verification failed") {
-        Some(
-            "The SSH host is not trusted yet. Connect once with ssh from a terminal to add it to known_hosts, then try again.",
-        )
+        Some(text!(
+            "The SSH host is not trusted yet. Connect once with ssh from a terminal to add it to known_hosts, then try again."
+        ))
     } else if text.contains("not possible to fast-forward")
         || text.contains("diverging branches")
         || text.contains("have diverged")
     {
-        Some(
-            "Your branch and the remote have different commits. Pull with rebase, or push your branch with force with lease if yours should win. Nothing was changed.",
-        )
+        Some(text!(
+            "Your branch and the remote have different commits. Pull with rebase, or push your branch with force with lease if yours should win. Nothing was changed."
+        ))
     } else if text.contains("stale info") {
-        Some(
-            "The remote branch changed since your last fetch. Fetch, check the changes, and push again. Nothing was changed on the remote.",
-        )
+        Some(text!(
+            "The remote branch changed since your last fetch. Fetch, check the changes, and push again. Nothing was changed on the remote."
+        ))
     } else if text.contains("[rejected]") || text.contains("non-fast-forward") {
-        Some(
-            "The remote has commits that your branch does not. Pull first, then push. Nothing was changed on the remote.",
-        )
+        Some(text!(
+            "The remote has commits that your branch does not. Pull first, then push. Nothing was changed on the remote."
+        ))
     } else if text.contains("would be overwritten") {
-        Some("Commit or stash your changes before pulling. Nothing was changed.")
+        Some(text!(
+            "Commit or stash your changes before pulling. Nothing was changed."
+        ))
     } else {
         None
     }
@@ -169,7 +172,11 @@ pub(super) fn network_result(output: std::process::Output) -> Result<Value> {
     }
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
     match network_failure(&stderr) {
-        Some(advice) => Err(Error::Validation(format!("{advice}\n\n{stderr}"))),
+        Some(advice) => Err(Error::Validation(text!(
+            "{advice}\n\n{stderr}",
+            advice,
+            stderr
+        ))),
         None => Ok(output_json(&output)),
     }
 }

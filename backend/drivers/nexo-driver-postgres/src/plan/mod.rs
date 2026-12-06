@@ -10,6 +10,7 @@ use nexo_driver_sdk::{
         number, text_of,
     },
     statements::ExecuteResult,
+    text,
 };
 use serde_json::{Map, Value as Json};
 
@@ -70,7 +71,7 @@ impl PlanReader for PostgresPlans {
 
 /// The plan of what `EXPLAIN (FORMAT JSON)` wrote.
 pub fn read(original: &str) -> Result<PlanRead> {
-    let unreadable = || DriverError::internal("PostgreSQL answered a plan Nexo cannot read");
+    let unreadable = || DriverError::internal(text!("PostgreSQL answered a plan Nexo cannot read"));
     let json: Json = serde_json::from_str(original).map_err(|_| unreadable())?;
     let top = json
         .as_array()

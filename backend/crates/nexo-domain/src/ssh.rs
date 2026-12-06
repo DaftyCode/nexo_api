@@ -1,7 +1,7 @@
 //! SSH profiles (`ssh-profile` documents): how Nexo reaches a bastion to tunnel requests and
 //! connections through it. The document says where and as whom; the password or private key
 //! and its passphrase are vault secrets it names, never values of its own.
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 use serde_json::Value;
 
 /// How a profile signs in.
@@ -23,13 +23,13 @@ pub fn validate_profile(value: &Value) -> Result<()> {
         .iter()
         .any(|field| value.get(field).is_some_and(|v| !v.is_null()))
     {
-        return Err(Error::Validation(
-            "Keep the password and the private key of an SSH profile in the vault".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "Keep the password and the private key of an SSH profile in the vault"
+        )));
     }
     let host = text(value, "host");
     if host.is_empty() || host.chars().any(char::is_whitespace) {
-        return Err(Error::Validation("Enter the host of the SSH server".into()));
+        return Err(Error::Validation(text!("Enter the host of the SSH server")));
     }
     if let Some(port) = value.get("port").filter(|port| !port.is_null()) {
         let valid = port
@@ -37,22 +37,22 @@ pub fn validate_profile(value: &Value) -> Result<()> {
             .or_else(|| port.as_str().and_then(|text| text.trim().parse().ok()))
             .is_some_and(|port| (1..=65_535).contains(&port));
         if !valid {
-            return Err(Error::Validation("Invalid SSH port".into()));
+            return Err(Error::Validation(text!("Invalid SSH port")));
         }
     }
     if text(value, "username").is_empty() {
-        return Err(Error::Validation("Enter the user of the SSH server".into()));
+        return Err(Error::Validation(text!("Enter the user of the SSH server")));
     }
     let auth = text(value, "auth");
     if !AUTH_METHODS.contains(&auth) {
-        return Err(Error::Validation(
-            "Choose how the SSH profile signs in: password or key".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "Choose how the SSH profile signs in: password or key"
+        )));
     }
     if text(value, "secret").is_empty() {
-        return Err(Error::Validation(
-            "An SSH profile names the vault secret of its password or key".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "An SSH profile names the vault secret of its password or key"
+        )));
     }
     Ok(())
 }

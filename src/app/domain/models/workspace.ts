@@ -1,3 +1,4 @@
+import { Message } from '../messages';
 /** Workspaces, their documents, runs, tabs and collections. */
 
 import type { Assertion, ExecutionResponse, RequestDraft } from './requests';
@@ -29,6 +30,8 @@ export interface Run {
   assertions: Assertion[];
   logs: unknown[];
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
   duration?: number;
   environment?: unknown;
   globals?: unknown;

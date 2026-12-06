@@ -5,7 +5,7 @@ use crate::{
 };
 use nexo_domain::{
     Document, DocumentId, DocumentKind, DocumentSummary, Error, Result, Revision, SecretSummary,
-    Workspace, WorkspaceId, hosts::AllowedHosts,
+    Workspace, WorkspaceId, hosts::AllowedHosts, text,
 };
 use serde_json::Value;
 
@@ -44,9 +44,9 @@ impl Application {
             return Err(Error::NotFound);
         }
         if workspaces.len() == 1 {
-            return Err(Error::Validation(
-                "Keep at least one workspace; create another one first".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Keep at least one workspace; create another one first"
+            )));
         }
         self.workspaces.delete_workspace(id).await
     }
@@ -153,9 +153,9 @@ impl Application {
         allowed_hosts: Option<&[String]>,
     ) -> Result<()> {
         if value.is_none() && allowed_hosts.is_none() {
-            return Err(Error::Validation(
-                "Send a secret value, its allowed domains or both".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Send a secret value, its allowed domains or both"
+            )));
         }
         let hosts = allowed_hosts.map(AllowedHosts::parse).transpose()?;
         self.secrets.put(name, value, hosts.as_ref()).await

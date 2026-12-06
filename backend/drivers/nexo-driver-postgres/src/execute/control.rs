@@ -3,6 +3,7 @@ use crate::{connection::PgConnection, errors::database};
 use nexo_driver_sdk::{
     DriverError, Result, net,
     statements::{TransactionAction, TransactionState},
+    text,
 };
 use tokio_postgres::NoTls;
 
@@ -51,8 +52,9 @@ impl PgConnection {
                         format!(" ISOLATION LEVEL {level}")
                     }
                     Some(level) => {
-                        return Err(DriverError::invalid(format!(
-                            "PostgreSQL has no isolation level {level}"
+                        return Err(DriverError::invalid(text!(
+                            "PostgreSQL has no isolation level {level}",
+                            level
                         )));
                     }
                 };

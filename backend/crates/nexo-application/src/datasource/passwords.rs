@@ -3,7 +3,7 @@
 //! PostgreSQL pgpass file when the connection says so. Shell commands that give a password
 //! (DBeaver's) are left out on purpose: they would run anything.
 use crate::{Application, ports::SqlConnection};
-use nexo_domain::{Error, Result, sql::pgpass_password};
+use nexo_domain::{Error, Result, sql::pgpass_password, text};
 use serde_json::{Value, json};
 
 /// Where a connection's password comes from, when not from the vault.
@@ -40,7 +40,7 @@ impl Application {
             Source::Vault => return Ok(()),
             Source::Asked => typed.or(remembered).ok_or_else(|| Error::Database {
                 code: "password".into(),
-                message: "Type the password of the connection".into(),
+                message: text!("Type the password of the connection"),
                 detail: None,
             })?,
             Source::Pgpass => self.pgpass_password(connection).await?,
@@ -55,11 +55,11 @@ impl Application {
         let files = self
             .user_files
             .as_ref()
-            .ok_or_else(|| Error::Unavailable("The pgpass file cannot be read here".into()))?;
+            .ok_or_else(|| Error::Unavailable(text!("The pgpass file cannot be read here")))?;
         let text = files
             .pgpass()
             .await?
-            .ok_or_else(|| Error::Validation("There is no pgpass file for this user".into()))?;
+            .ok_or_else(|| Error::Validation(text!("There is no pgpass file for this user")))?;
         let host = connection
             .host
             .clone()
@@ -69,8 +69,12 @@ impl Application {
         // As libpq: the database is the user's name when the connection names none.
         let database = connection.database.clone().unwrap_or_else(|| user.clone());
         pgpass_password(&text, &host, port, &database, &user).ok_or_else(|| {
-            Error::Validation(format!(
-                "The pgpass file has no line for {host}:{port}, database {database} as {user}"
+            Error::Validation(text!(
+                "The pgpass file has no line for {host}:{port}, database {database} as {user}",
+                host,
+                port,
+                database,
+                user
             ))
         })
     }

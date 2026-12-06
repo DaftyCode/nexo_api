@@ -8,6 +8,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, HostLink, Result,
     protocol::{ConnectParams, ServerInfo, TlsMode},
+    text,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -204,5 +205,5 @@ impl std::ops::Deref for ClientRef<'_> {
 }
 
 pub(crate) fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }

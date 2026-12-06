@@ -1,6 +1,7 @@
 //! The browser sign-in: where the server sends the person back, PKCE, the authorization
 //! URL and what comes back.
 use super::*;
+use nexo_domain::text;
 
 /// Nexo's callback page, the counterpart of Postman's `https://oauth.pstmn.io/v1/browser-callback`.
 /// It forwards the provider's answer to the one-time port on this computer named in `state`.
@@ -35,10 +36,13 @@ pub fn callback(auth: &Map<String, Value>) -> Result<Callback> {
     if enabled(auth, "useBrowser") {
         return Ok(Callback::Relay);
     }
-    let redirect = non_empty(auth, "redirect_uri")
-        .ok_or_else(|| invalid("Enter the Callback URL or select Authorize using browser"))?;
+    let redirect = non_empty(auth, "redirect_uri").ok_or_else(|| {
+        invalid(text!(
+            "Enter the Callback URL or select Authorize using browser"
+        ))
+    })?;
     let url = Url::parse(&redirect)
-        .map_err(|_| invalid(format!("The Callback URL is not valid: {redirect}")))?;
+        .map_err(|_| invalid(text!("The Callback URL is not valid: {redirect}", redirect)))?;
     let loopback = url.scheme() == "http"
         && matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
     Ok(if loopback {
@@ -60,9 +64,9 @@ pub fn pkce_verifier(auth: &Map<String, Value>, random: &[u8]) -> Result<Option<
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"-._~".contains(&b));
             if !valid {
-                return Err(invalid(
-                    "The Code Verifier must have 43 to 128 letters, digits or - . _ ~",
-                ));
+                return Err(invalid(text!(
+                    "The Code Verifier must have 43 to 128 letters, digits or - . _ ~"
+                )));
             }
             Ok(Some(verifier))
         }
@@ -90,11 +94,11 @@ pub fn authorization_url(
     challenge: Option<&(String, &'static str)>,
     nonce: Option<&str>,
 ) -> Result<Url> {
-    let address = non_empty(auth, "authUrl").ok_or_else(|| invalid("Enter the Auth URL"))?;
+    let address = non_empty(auth, "authUrl").ok_or_else(|| invalid(text!("Enter the Auth URL")))?;
     let mut url = Url::parse(&address)
-        .map_err(|_| invalid(format!("The Auth URL is not valid: {address}")))?;
+        .map_err(|_| invalid(text!("The Auth URL is not valid: {address}", address)))?;
     if !["http", "https"].contains(&url.scheme()) {
-        return Err(invalid("The Auth URL must use HTTP or HTTPS"));
+        return Err(invalid(text!("The Auth URL must use HTTP or HTTPS")));
     }
     let response_type = if grant(auth) == "implicit" {
         non_empty(auth, "responseType").unwrap_or_else(|| "token".into())
@@ -162,17 +166,19 @@ pub fn read_return(
             .filter(|v| !v.is_empty())
     };
     if let Some(error) = get("error") {
-        let description = get("error_description")
-            .map(|d| format!(": {d}"))
-            .unwrap_or_default();
-        return Err(invalid(format!(
-            "The sign-in was refused ({error}){description}"
-        )));
+        return Err(invalid(match get("error_description") {
+            Some(description) => text!(
+                "The sign-in was refused ({error}): {description}",
+                error,
+                description
+            ),
+            None => text!("The sign-in was refused ({error})", error),
+        }));
     }
     if get("state").unwrap_or("") != expected_state {
-        return Err(invalid(
-            "The answer does not belong to this sign-in (state mismatch)",
-        ));
+        return Err(invalid(text!(
+            "The answer does not belong to this sign-in (state mismatch)"
+        )));
     }
     if let Some(code) = get("code") {
         return Ok(Returned::Code(code.to_string()));

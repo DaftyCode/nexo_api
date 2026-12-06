@@ -17,6 +17,7 @@ use nexo_domain::{
     Error, Result,
     ai::local::{self, Backend, Device},
     hosts::AllowedHosts,
+    text,
 };
 use serde_json::Value;
 use server::Running;
@@ -34,7 +35,7 @@ struct Progress {
     installing: bool,
     received: u64,
     total: u64,
-    error: Option<String>,
+    error: Option<nexo_domain::Text>,
 }
 
 struct Inner {
@@ -179,10 +180,10 @@ impl nexo_application::ports::LocalModel for LocalModels {
             *running = None;
         }
         let (_, engine) = self.engine().ok_or_else(|| {
-            Error::Validation("Download the local model in Settings → AI assistant".into())
+            Error::Validation(text!("Download the local model in Settings → AI assistant"))
         })?;
         let (_, _, model) = self.model().ok_or_else(|| {
-            Error::Validation("Download the local model in Settings → AI assistant".into())
+            Error::Validation(text!("Download the local model in Settings → AI assistant"))
         })?;
         let (_, chosen) = self.devices(&engine).await;
         let server = server::start(&engine, &model, chosen.as_ref().map(|d| d.id.as_str())).await?;
@@ -233,6 +234,7 @@ impl LocalModels {
                 Ok(plan) => plan.reason.to_owned(),
                 Err(error) => error.to_string(),
             }),
+            reason_text: plan.as_ref().err().map(|error| error.text().json()),
             devices: devices.iter().map(device).collect(),
             device: chosen.map(|d| d.id),
             ram_free_mib: ram,
@@ -242,7 +244,8 @@ impl LocalModels {
             installing: progress.installing,
             received: progress.received,
             total: progress.total,
-            error: progress.error,
+            error: progress.error.as_ref().map(ToString::to_string),
+            error_text: progress.error.as_ref().map(nexo_domain::Text::json),
         })
     }
 }

@@ -32,6 +32,7 @@ use nexo_driver_sdk::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page,
         TransactionParams, TransactionState,
     },
+    text,
 };
 use std::{
     collections::HashMap,
@@ -53,10 +54,10 @@ pub struct IgniteDriver {
 }
 
 fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 fn closed_result() -> DriverError {
-    DriverError::invalid("The result was closed: run it again")
+    DriverError::invalid(text!("The result was closed: run it again"))
 }
 
 /// The time zone of a session: an IANA name or an offset, nothing else.
@@ -66,8 +67,9 @@ fn time_zone(params: &ConnectParams) -> Result<String> {
         .keys()
         .find(|key| !SETTINGS.contains(&key.as_str()))
     {
-        return Err(DriverError::invalid(format!(
-            "Ignite has no setting {unknown}"
+        return Err(DriverError::invalid(text!(
+            "Ignite has no setting {unknown}",
+            unknown
         )));
     }
     let zone = params
@@ -80,7 +82,10 @@ fn time_zone(params: &ConnectParams) -> Result<String> {
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || "/_+-:".contains(c));
     if !valid || zone.len() > 64 {
-        return Err(DriverError::invalid(format!("{zone} is not a time zone")));
+        return Err(DriverError::invalid(text!(
+            "{zone} is not a time zone",
+            zone
+        )));
     }
     Ok(zone)
 }
@@ -93,9 +98,9 @@ impl IgniteDriver {
     fn keep(&self, connection: &Connection, cursor: Cursor) -> Result<String> {
         let mut cursors = connection.cursors.lock().unwrap();
         if cursors.len() >= limits::CURSORS {
-            return Err(DriverError::invalid(
-                "Too many results are still open: close some",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many results are still open: close some"
+            )));
         }
         let id = format!("c{}", self.cursors.fetch_add(1, Ordering::Relaxed) + 1);
         cursors.insert(id.clone(), cursor);
@@ -142,7 +147,9 @@ impl Driver for IgniteDriver {
 
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid("Too many Ignite connections are open"));
+            return Err(DriverError::invalid(text!(
+                "Too many Ignite connections are open"
+            )));
         }
         let connection = Self::open(host, &params).await?;
         let info = statements::server(&connection, &params);
@@ -252,9 +259,9 @@ impl Driver for IgniteDriver {
             .isolation
             .is_some_and(|level| !level.trim().is_empty())
         {
-            return Err(DriverError::unsupported(
-                "Ignite's transactions have one isolation: serializable",
-            ));
+            return Err(DriverError::unsupported(text!(
+                "Ignite's transactions have one isolation: serializable"
+            )));
         }
         self.connection(&params.connection)?
             .transaction(params.action)

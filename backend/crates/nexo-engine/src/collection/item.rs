@@ -1,5 +1,6 @@
 //! A request as a collection item, with what it inherits from its folders.
 use super::*;
+use nexo_domain::text;
 
 /// Converts the request shapes accepted from the interface, MCP and the CLI into a
 /// collection item. Items already in the collection format pass through.
@@ -77,8 +78,9 @@ pub fn request_item(input: &Value) -> Result<Value> {
                 .filter(|p| !p.trim().is_empty())
             {
                 let parsed: Value = serde_json::from_str(parameters).map_err(|error| {
-                    Error::Validation(format!(
-                        "Authorization parameters must be valid JSON: {error}"
+                    Error::Validation(text!(
+                        "Authorization parameters must be valid JSON: {error}",
+                        error
                     ))
                 })?;
                 if let Some(object) = parsed.as_object() {

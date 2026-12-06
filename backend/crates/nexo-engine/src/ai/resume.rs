@@ -46,9 +46,9 @@ impl Assistant {
         let call = {
             let mut turns = chat.turns.lock().unwrap();
             let Some((native, calls)) = turns.pending.take() else {
-                return Err(Error::Validation(
-                    "The answer is not waiting for tools".into(),
-                ));
+                return Err(Error::Validation(nexo_domain::text!(
+                    "The answer is not waiting for tools"
+                )));
             };
             let results = match wire::tools::results(turns.settings.provider, &calls, &answers) {
                 Ok(results) => results,

@@ -7,7 +7,7 @@ use crate::{
     payloads,
     vault::{is_oauth2_token, vault_references},
 };
-use nexo_domain::{Error, Result, WorkspaceId};
+use nexo_domain::{Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value};
 
 /// Payload fields that only the backend may set; values sent by clients are discarded.
@@ -70,7 +70,7 @@ impl Application {
         let mut payload = match payload {
             Value::Object(map) => map,
             Value::Null => Map::new(),
-            _ => return Err(Error::Validation("Expected an object".into())),
+            _ => return Err(Error::Validation(text!("Expected an object"))),
         };
         for field in INTERNAL_FIELDS {
             payload.remove(field);
@@ -78,7 +78,7 @@ impl Application {
         // Checked against the operation's type before anything else reads it.
         let Value::Object(mut payload) = payloads::validate(operation, Value::Object(payload))?
         else {
-            return Err(Error::Validation("Expected an object".into()));
+            return Err(Error::Validation(text!("Expected an object")));
         };
         if let Some(workspace) = payload.get("workspace").and_then(Value::as_str) {
             let workspace = WorkspaceId::parse(workspace)?;
@@ -97,9 +97,9 @@ impl Application {
                 );
             }
         } else if operation.needs_workspace() {
-            return Err(Error::Validation(
-                "Choose a workspace for this operation".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Choose a workspace for this operation"
+            )));
         }
         Ok(payload)
     }

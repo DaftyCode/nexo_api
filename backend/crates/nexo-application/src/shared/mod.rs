@@ -10,7 +10,7 @@ mod share;
 mod sync;
 
 use crate::{Application, operations::Operation};
-use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared};
+use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared, text};
 use serde_json::{Map, Value, json};
 
 pub(super) fn text(payload: &Map<String, Value>, name: &str) -> String {
@@ -31,18 +31,18 @@ pub(super) fn location(payload: &Map<String, Value>) -> Result<Value> {
         if !(lower.starts_with("https://") || lower.starts_with("http://"))
             || !shared::is_shared_file(path)
         {
-            return Err(Error::Validation(format!(
-                "A shared collection on a server is an http or https URL ending in {}",
-                shared::EXTENSION
+            return Err(Error::Validation(text!(
+                "A shared collection on a server is an http or https URL ending in {value}",
+                value = shared::EXTENSION
             )));
         }
         return Ok(json!({"kind": "url", "url": url}));
     }
     let path = text(payload, "path");
     if !shared::is_shared_file(&path) {
-        return Err(Error::Validation(format!(
-            "A shared collection is a file ending in {}",
-            shared::EXTENSION
+        return Err(Error::Validation(text!(
+            "A shared collection is a file ending in {value}",
+            value = shared::EXTENSION
         )));
     }
     Ok(json!({"kind": "folder", "path": path}))
@@ -78,7 +78,8 @@ fn status(link: &Document) -> Value {
     json!({"collection": value["collection"], "name": link.name, "path": place(&value["location"]),
            "kind": value["location"]["kind"],
            "encrypted": !value["keyName"].is_null(), "environments": environments,
-           "conflicts": conflicts, "error": value["error"], "synced": value["synced"]})
+           "conflicts": conflicts, "error": value["error"], "errorText": value["errorText"],
+           "synced": value["synced"]})
 }
 
 impl Application {
@@ -89,7 +90,7 @@ impl Application {
         payload: Map<String, Value>,
     ) -> Result<Value> {
         if operation.is_shared_file() {
-            return Err(Error::Validation("This operation is Nexo's own".into()));
+            return Err(Error::Validation(text!("This operation is Nexo's own")));
         }
         let workspace = WorkspaceId::parse(text(&payload, "workspace"))?;
         match operation {
@@ -146,7 +147,7 @@ impl Application {
 
     async fn record_shared_error(&self, id: &DocumentId, error: &Error) {
         if let Ok(mut link) = self.workspaces.document(id).await {
-            link.value["error"] = json!(error.to_string());
+            error.text().put(&mut link.value, "error");
             let _ = self.workspaces.save(link).await;
         }
     }

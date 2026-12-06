@@ -76,11 +76,11 @@
           <span class="status-pill failed">{{ status(compared.result.status.target) }}</span>
         }
         @for (
-          error of [compared.result.status.source.error, compared.result.status.target.error];
+          side of [compared.result.status.source, compared.result.status.target];
           track $index
         ) {
-          @if (error) {
-            <span class="danger">{{ error }}</span>
+          @if (side.error) {
+            <span class="danger">{{ side.error | message: side.errorText }}</span>
           }
         }
       </dd>

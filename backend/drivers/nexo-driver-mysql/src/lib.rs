@@ -32,6 +32,7 @@ use nexo_driver_sdk::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page,
         TransactionParams, TransactionState,
     },
+    text,
 };
 use std::{
     collections::HashMap,
@@ -48,9 +49,9 @@ impl MysqlDriver {
         let connections = self.connections.lock().unwrap();
         let connection = connections.get(name).cloned().ok_or_else(not_open)?;
         if connection.closed() {
-            return Err(DriverError::closed(
-                "The server closed the connection: connect again",
-            ));
+            return Err(DriverError::closed(text!(
+                "The server closed the connection: connect again"
+            )));
         }
         Ok(connection)
     }
@@ -102,12 +103,16 @@ impl Driver for MysqlDriver {
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         let name = params.connection.clone();
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid("Too many MySQL connections are open"));
+            return Err(DriverError::invalid(text!(
+                "Too many MySQL connections are open"
+            )));
         }
         let (connection, server) = MyConnection::open(host.clone(), params).await?;
         let mut connections = self.connections.lock().unwrap();
         if connections.contains_key(&name) {
-            return Err(DriverError::invalid("The connection is already open"));
+            return Err(DriverError::invalid(text!(
+                "The connection is already open"
+            )));
         }
         connections.insert(name, Arc::new(connection));
         Ok(server)
@@ -167,9 +172,9 @@ impl Driver for MysqlDriver {
         let server = self.connection(&params.connection)?.server;
         // MySQL measures no single-table change; MariaDB's `ANALYZE` measures any.
         if params.mode == ExplainMode::Actual && params.writes && !server.mariadb {
-            return Err(DriverError::unsupported(
-                "MySQL measures only queries: explain this change without running it",
-            ));
+            return Err(DriverError::unsupported(text!(
+                "MySQL measures only queries: explain this change without running it"
+            )));
         }
         nexo_driver_sdk::explain::run(self, params, &plan::MysqlPlans { server }).await
     }

@@ -37,6 +37,7 @@ import type { DbTab } from './db-panel/tabs-store';
 import { ModuleDownload } from './module-download';
 import { PanelTask } from './panel-task';
 import { named } from './workspace-state';
+import { MessagePipe } from './message-pipe';
 
 export type { EditorPage } from './db-connection-editor/pages';
 
@@ -47,6 +48,7 @@ export type { EditorPage } from './db-connection-editor/pages';
  */
 @Component({
   imports: [
+    MessagePipe,
     TranslocoPipe,
     FormField,
     DbEngineGallery,

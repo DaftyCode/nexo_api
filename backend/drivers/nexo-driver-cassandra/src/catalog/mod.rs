@@ -12,7 +12,7 @@ pub(crate) use ddl::ddl;
 pub(crate) use describe::describe;
 
 use crate::connection::{rows, text};
-use nexo_driver_sdk::{DriverError, Result, protocol::TreeNode};
+use nexo_driver_sdk::{DriverError, Result, protocol::TreeNode, text};
 use scylla::client::session::Session;
 
 /// The folder of the roles; no keyspace name has a dot.
@@ -61,7 +61,7 @@ fn folder(name: &str, label: &str) -> TreeNode {
     }
 }
 pub(crate) fn unknown() -> DriverError {
-    DriverError::invalid("There is no such object in the tree")
+    DriverError::invalid(text!("There is no such object in the tree"))
 }
 
 /// The names in the first column of a catalog query of a keyspace.

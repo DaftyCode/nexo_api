@@ -5,7 +5,7 @@ use nexo_driver_sdk::{
     DriverError, HostLink, Result,
     http::{self, Call},
     protocol::{ConnectParams, TlsMode, TlsSettings},
-    tls,
+    text, tls,
 };
 use serde_json::{Value as Json, json};
 use std::sync::Mutex;
@@ -65,12 +65,12 @@ fn profile_message(profile: &Json) -> Option<String> {
 fn classify(status: u16, message: &str) -> DriverError {
     let first = message.lines().next().unwrap_or_default().to_owned();
     match status {
-        401 => DriverError::auth(first),
-        403 => DriverError::permission(first),
+        401 => DriverError::auth(nexo_driver_sdk::Text::verbatim(first)),
+        403 => DriverError::permission(nexo_driver_sdk::Text::verbatim(first)),
         _ if first.contains("PARSE ERROR") || first.contains("VALIDATION ERROR") => {
-            DriverError::syntax(first)
+            DriverError::syntax(nexo_driver_sdk::Text::verbatim(first))
         }
-        _ => DriverError::invalid(first),
+        _ => DriverError::invalid(nexo_driver_sdk::Text::verbatim(first)),
     }
 }
 
@@ -131,7 +131,9 @@ impl Drill {
                 *self.cookie.lock().unwrap() = Some(cookie);
                 Ok(())
             }
-            _ => Err(DriverError::auth("Drill refused the user or the password")),
+            _ => Err(DriverError::auth(text!(
+                "Drill refused the user or the password"
+            ))),
         }
     }
 
@@ -165,7 +167,7 @@ impl Drill {
             }
             return answer.json();
         }
-        Err(DriverError::auth("The session of Drill expired"))
+        Err(DriverError::auth(text!("The session of Drill expired")))
     }
 
     /// Runs a statement, at most `limit` rows.
@@ -206,7 +208,7 @@ impl Drill {
         };
         match message.filter(|message| !message.trim().is_empty()) {
             Some(message) => classify(200, &message),
-            None => DriverError::invalid(format!("Drill says the query is {state}")),
+            None => DriverError::invalid(text!("Drill says the query is {state}", state)),
         }
     }
 

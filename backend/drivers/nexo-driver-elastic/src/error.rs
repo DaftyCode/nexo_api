@@ -25,15 +25,15 @@ pub(crate) fn answer_error(answer: &Answer) -> DriverError {
         format!("{kind}: {reason}")
     };
     match answer.status {
-        401 => DriverError::auth(message),
-        403 => DriverError::permission(message),
-        408 | 504 => DriverError::timeout(message),
+        401 => DriverError::auth(nexo_driver_sdk::Text::verbatim(message)),
+        403 => DriverError::permission(nexo_driver_sdk::Text::verbatim(message)),
+        408 | 504 => DriverError::timeout(nexo_driver_sdk::Text::verbatim(message)),
         _ if kind.contains("parsing")
             || kind.contains("verification")
             || kind.contains("syntax") =>
         {
-            DriverError::syntax(message)
+            DriverError::syntax(nexo_driver_sdk::Text::verbatim(message))
         }
-        _ => DriverError::invalid(message),
+        _ => DriverError::invalid(nexo_driver_sdk::Text::verbatim(message)),
     }
 }

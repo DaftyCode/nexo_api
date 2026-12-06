@@ -2,7 +2,7 @@
 //! long and what it changed or why it failed; never its results.
 use super::sessions::Session;
 use crate::Application;
-use nexo_domain::{Document, DocumentId, DocumentKind};
+use nexo_domain::{Document, DocumentId, DocumentKind, Text};
 use serde_json::{Value, json};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -27,7 +27,7 @@ impl Application {
         session: &Session,
         sql: &str,
         took: Duration,
-        outcome: Result<&Value, String>,
+        outcome: Result<&Value, Text>,
     ) {
         let first_line = sql.trim().lines().next().unwrap_or_default();
         let mut name = cut(first_line, NAME).to_owned();
@@ -53,7 +53,7 @@ impl Application {
                 value["affected"] = result["affected"].clone();
                 value["more"] = json!(!result["cursor"].is_null());
             }
-            Err(error) => value["error"] = json!(error),
+            Err(error) => error.put(&mut value, "error"),
         }
         let Ok(id) = DocumentId::parse(uuid::Uuid::new_v4().to_string()) else {
             return;

@@ -38,7 +38,11 @@ async fn apply(
     for statement in &planned.statements {
         run(client, "edit", statement).await.unwrap();
     }
-    planned.warnings
+    planned
+        .warnings
+        .into_iter()
+        .map(|warning| warning.text)
+        .collect()
 }
 
 async fn model(client: &Client, name: &str) -> TableModel {

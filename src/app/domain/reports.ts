@@ -1,3 +1,4 @@
+import { Message } from './messages';
 import {
   Assertion,
   Collection,
@@ -88,6 +89,8 @@ export interface ReportResponse {
   time: number;
   size: number;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
   headers: KeyValue[];
   body: { text: string; cut: boolean };
   binary: boolean;
@@ -102,6 +105,7 @@ export function reportResponse(response: ExecutionResponse): ReportResponse {
     time: safe.time,
     size: safe.size,
     ...(safe.error ? { error: safe.error } : {}),
+    ...(safe.errorText ? { errorText: safe.errorText } : {}),
     headers: safe.headers ?? [],
     body: binary ? { text: '', cut: false } : reportText(safe.body),
     binary,
@@ -123,6 +127,8 @@ export interface RunReport {
   collection: string;
   state: string;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
   duration: number;
   totals: {
     requests: number;
@@ -140,6 +146,8 @@ export interface RunReport {
     statusText: string;
     time: number;
     error?: string;
+    /** The same, as the message to translate. */
+    errorText?: Message;
     failed: boolean;
     assertions: Assertion[];
   }[];
@@ -170,6 +178,7 @@ export function runReport(run: Run, collection: string): RunReport {
       statusText: result.statusText,
       time: result.time,
       ...(result.error ? { error: result.error } : {}),
+      ...(result.errorText ? { errorText: result.errorText } : {}),
       failed: !!result.error || result.status >= 400 || own.some((a) => !a.passed),
       assertions: own,
     };
@@ -179,6 +188,7 @@ export function runReport(run: Run, collection: string): RunReport {
     collection,
     state: run.state,
     ...(run.error ? { error: run.error } : {}),
+    ...(run.errorText ? { errorText: run.errorText } : {}),
     duration: run.duration ?? 0,
     totals: {
       requests: requests.length,

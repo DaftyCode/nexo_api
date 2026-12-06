@@ -59,3 +59,9 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+# curve25519-dalek 4.1.3, reached only by the MySQL driver through mysql_common's
+# client_ed25519 (MariaDB ed25519 sign-in). The bug is in the AVX-512 backend, which 4.x
+# builds only on nightly with an unstable cfg; Nexo builds on stable. Remove when
+# mysql_common moves to curve25519-dalek 5.1.
+{ id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4 via mysql_common; AVX-512 backend only on nightly" },

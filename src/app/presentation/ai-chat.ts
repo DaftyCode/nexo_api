@@ -25,6 +25,7 @@ import { AiSettingsPanel } from './ai-settings';
 import { DbSection } from './db-panel/section';
 import { Splitter } from './splitter';
 import { WorkspaceState, success } from './workspace-state';
+import { MessagePipe } from './message-pipe';
 
 /** The narrowest the chat gets, and the room it always leaves to what it sits beside. */
 const WIDTH = { min: 280, room: 320 };
@@ -37,7 +38,15 @@ const WIDTH = { min: 280, room: 320 };
  * panel shows its settings.
  */
 @Component({
-  imports: [TranslocoPipe, FormField, AiSettingsPanel, AiAnswer, AiConversations, Splitter],
+  imports: [
+    MessagePipe,
+    TranslocoPipe,
+    FormField,
+    AiSettingsPanel,
+    AiAnswer,
+    AiConversations,
+    Splitter,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-ai-chat',
   host: { '[class.ai-floating]': 'floating()' },

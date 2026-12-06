@@ -1,5 +1,6 @@
 //! Reading and writing the encrypted vault file: AES-256-GCM bound to its path and version.
 use super::*;
+use nexo_domain::text;
 
 impl Vault {
     pub(super) fn aad(&self, name: &str, hosts: &[String]) -> Vec<u8> {
@@ -34,8 +35,9 @@ impl Vault {
     }
     pub(super) fn decrypt(&self, name: &str, entry: &Entry) -> Result<String> {
         let failure = || {
-            Error::Validation(format!(
-                "Secret {name} cannot be decrypted with the current master key"
+            Error::Validation(text!(
+                "Secret {name} cannot be decrypted with the current master key",
+                name
             ))
         };
         let iv = hex::decode(&entry.iv).ok_or_else(failure)?;
@@ -105,9 +107,9 @@ impl Vault {
     ) -> Result<()> {
         let name = validate_name(name)?;
         if value.is_some_and(|value| value.len() > 64 * 1024) {
-            return Err(Error::Validation(
-                "Secret values must be text up to 64 KB".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Secret values must be text up to 64 KB"
+            )));
         }
         let _guard = self.lock.lock().await;
         let mut entries = self.read()?;
@@ -115,7 +117,7 @@ impl Vault {
         let value = match (value, current) {
             (Some(value), _) => value.to_string(),
             (None, Some(entry)) => self.decrypt(name, entry)?,
-            (None, None) => return Err(Error::Validation(format!("Secret not found: {name}"))),
+            (None, None) => return Err(Error::Validation(text!("Secret not found: {name}", name))),
         };
         let hosts = match hosts {
             Some(hosts) => hosts.to_vec(),

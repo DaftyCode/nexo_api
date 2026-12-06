@@ -13,7 +13,7 @@
 //! inside its Basic header, and the authorization address the browser opens.
 use crate::oauth2::TokenRequest;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result, hosts::AllowedHosts};
+use nexo_domain::{Error, Result, hosts::AllowedHosts, text};
 use serde_json::{Map, Value};
 use url::Url;
 
@@ -48,7 +48,7 @@ pub fn restricted(payload: &Value) -> Vec<Restricted> {
 /// The error of a secret that would leave for a host it is not allowed on. It names the
 /// secret, never its value.
 pub fn denied(name: &str, host: &str) -> Error {
-    Error::Validation(format!("Secret {name} cannot be sent to {host}"))
+    Error::Validation(text!("Secret {name} cannot be sent to {host}", name, host))
 }
 
 fn references(value: &Value, name: &str) -> bool {

@@ -11,7 +11,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Map, Value, json};
 
 use super::jwt::{self, SigningKey};
@@ -19,8 +19,8 @@ use super::{Outgoing, first};
 
 const DEFAULT_EXPIRY: u64 = 3600;
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// The additional claims: a JSON object, or text holding one; blank means none.
@@ -31,9 +31,9 @@ fn claims(value: Option<&Value>) -> Result<Map<String, Value>> {
         Some(Value::String(text)) if text.trim().is_empty() => Ok(Map::new()),
         Some(Value::String(text)) => match serde_json::from_str(text.trim()) {
             Ok(Value::Object(object)) => Ok(object),
-            _ => Err(invalid("Failed to parse claims")),
+            _ => Err(invalid(text!("Failed to parse claims"))),
         },
-        Some(_) => Err(invalid("Failed to parse claims")),
+        Some(_) => Err(invalid(text!("Failed to parse claims"))),
     }
 }
 
@@ -77,7 +77,7 @@ fn pem(label: &str, base64: &str) -> String {
 /// The private key as PEM: Postman removes line breaks and quotes, decodes the text as a URI
 /// component and reads Atlassian's data URIs, whose key id must match `kid`.
 fn private_key(kid: &str, stored: &str) -> Result<String> {
-    let failed = || invalid("Failed to parse private key.");
+    let failed = || invalid(text!("Failed to parse private key."));
     let joined: String = stored
         .chars()
         .filter(|c| *c != '\n' && *c != '\r')
@@ -98,11 +98,11 @@ fn private_key(kid: &str, stored: &str) -> Result<String> {
         let (id, base64) = uri
             .strip_prefix("application/pkcs8;kid=")
             .and_then(|rest| rest.split_once(";base64,"))
-            .ok_or_else(|| invalid("Malformed Data URI"))?;
+            .ok_or_else(|| invalid(text!("Malformed Data URI")))?;
         if id != kid {
-            return Err(invalid(
-                "Supplied key id does not match the one included in data uri.",
-            ));
+            return Err(invalid(text!(
+                "Supplied key id does not match the one included in data uri."
+            )));
         }
         STANDARD.decode(base64).map_err(|_| failed())?;
         return Ok(pem("PRIVATE KEY", base64));
@@ -136,14 +136,14 @@ pub fn sign(auth: &Map<String, Value>, request: &mut Outgoing) -> Result<()> {
     let stored_key = first(auth, &["privateKey"]);
     let jti = claim_text(&payload, "jti", &uuid::Uuid::new_v4().to_string());
     if kid.is_empty() || issuer.is_empty() || audience == json!("") || stored_key.is_empty() {
-        return Err(invalid("One or more of required claims missing"));
+        return Err(invalid(text!("One or more of required claims missing")));
     }
     let algorithm = match first(auth, &["alg", "algorithm"]) {
         blank if blank.is_empty() => "RS256".to_string(),
         algorithm => algorithm,
     };
     if algorithm.starts_with("HS") || !jwt::ALGORITHMS.contains(&algorithm.as_str()) {
-        return Err(invalid("invalid algorithm"));
+        return Err(invalid(text!("invalid algorithm")));
     }
     let key = private_key(&kid, &stored_key)?;
 

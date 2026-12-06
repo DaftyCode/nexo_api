@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from './desktop-command';
 import { TransferFilesPort, TransferSource, TransferTarget } from '../application/ports';
 
 /** A file chosen in the browser, read in slices. */

@@ -133,7 +133,7 @@ fn creates_and_drops_a_table() {
     );
     let dropped = plan(&writer, &params(Some(table()), None)).unwrap();
     assert_eq!(dropped.statements, ["DROP TABLE \"items\""]);
-    assert!(dropped.warnings[0].contains("all its rows"));
+    assert!(dropped.warnings[0].as_str().contains("all its rows"));
     let mut nameless = table();
     nameless.name.clear();
     assert!(plan(&writer, &params(None, Some(nameless))).is_err());
@@ -180,13 +180,13 @@ fn changes_a_table_in_order_and_warns_of_what_may_fail() {
         planned
             .warnings
             .iter()
-            .any(|w| w.contains("old is dropped"))
+            .any(|w| w.as_str().contains("old is dropped"))
     );
     assert!(
         planned
             .warnings
             .iter()
-            .any(|w| w.contains("from text to varchar(20)"))
+            .any(|w| w.as_str().contains("from text to varchar(20)"))
     );
 }
 
@@ -207,6 +207,16 @@ fn an_engine_that_cannot_change_in_place_rebuilds_the_table() {
             "CREATE INDEX items_label ON \"items\"",
         ]
     );
-    assert!(planned.warnings.iter().any(|w| w.contains("created again")));
-    assert!(planned.warnings.iter().any(|w| w.contains("half way")));
+    assert!(
+        planned
+            .warnings
+            .iter()
+            .any(|w| w.as_str().contains("created again"))
+    );
+    assert!(
+        planned
+            .warnings
+            .iter()
+            .any(|w| w.as_str().contains("half way"))
+    );
 }

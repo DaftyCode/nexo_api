@@ -3,6 +3,7 @@ use super::ImportParams;
 use crate::{
     DriverError, Result,
     protocol::{Dialect, ParameterStyle},
+    text,
 };
 
 /// Bound values a statement takes, at most: SQL Server's limit is 2 100.
@@ -35,18 +36,20 @@ fn placeholder(dialect: &Dialect, at: usize) -> String {
 /// Refuses a batch without columns, or with a row that has not one value per column.
 pub(super) fn check(params: &ImportParams) -> Result<()> {
     if params.columns.is_empty() {
-        return Err(DriverError::invalid("An import needs at least one column"));
+        return Err(DriverError::invalid(text!(
+            "An import needs at least one column"
+        )));
     }
     if let Some(row) = params
         .rows
         .iter()
         .position(|row| row.len() != params.columns.len())
     {
-        return Err(DriverError::invalid(format!(
-            "Row {} has {} values for {} columns",
-            params.first + row as u64,
-            params.rows[row].len(),
-            params.columns.len()
+        return Err(DriverError::invalid(text!(
+            "Row {value} has {value2} values for {columns_count} columns",
+            value = params.first + row as u64,
+            value2 = params.rows[row].len(),
+            columns_count = params.columns.len()
         )));
     }
     Ok(())
@@ -77,13 +80,14 @@ pub fn insert(dialect: &Dialect, params: &ImportParams, rows: usize) -> Result<S
 pub fn upsert(dialect: &Dialect, params: &ImportParams) -> Result<String> {
     check(params)?;
     if params.key.is_empty() {
-        return Err(DriverError::invalid(
-            "Inserting or updating needs the columns that name a row",
-        ));
+        return Err(DriverError::invalid(text!(
+            "Inserting or updating needs the columns that name a row"
+        )));
     }
     if let Some(missing) = params.key.iter().find(|key| !params.columns.contains(key)) {
-        return Err(DriverError::invalid(format!(
-            "The key column {missing} is not imported"
+        return Err(DriverError::invalid(text!(
+            "The key column {missing} is not imported",
+            missing
         )));
     }
     let quoted = |column: &String| name(dialect, column);

@@ -13,6 +13,7 @@ import { ConnectionImport } from '../domain/db/import';
 import { DbSection } from './db-panel/section';
 import { PanelTask } from './panel-task';
 import { success } from './workspace-state';
+import { MessagePipe } from './message-pipe';
 
 /** The tools a file comes from, as they are written; a list of URLs is said in words. */
 const SOURCES: Record<ConnectionImport['source'], string> = {
@@ -29,7 +30,7 @@ const SOURCES: Record<ConnectionImport['source'], string> = {
  * those that cannot come and why, and what each one still needs (no password comes).
  */
 @Component({
-  imports: [TranslocoPipe, FormField],
+  imports: [MessagePipe, TranslocoPipe, FormField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-db-connection-import',
   templateUrl: './db-connection-import.html',

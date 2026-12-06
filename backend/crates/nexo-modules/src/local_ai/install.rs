@@ -7,12 +7,13 @@ use nexo_application::ports::LocalStatus;
 use nexo_domain::{
     Error, Result,
     ai::local::{self, Backend},
+    text,
 };
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
 fn io(error: std::io::Error) -> Error {
-    Error::Infrastructure(error.to_string())
+    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
 }
 
 /// Deletes what `folder` holds but `keep`.
@@ -62,7 +63,7 @@ impl LocalModels {
             let outcome = this.run(wanted, model).await;
             let mut progress = this.0.progress.lock().unwrap();
             progress.installing = false;
-            progress.error = outcome.err().map(|error| error.to_string());
+            progress.error = outcome.err().map(|error| error.text());
         });
     }
 
@@ -122,7 +123,7 @@ impl LocalModels {
         std::fs::create_dir_all(&downloads).map_err(io)?;
         loop {
             let assets = local::engine(&platform, backend).ok_or_else(|| {
-                Error::Unavailable(format!("Nexo has no local model for {platform}"))
+                Error::Unavailable(text!("Nexo has no local model for {platform}", platform))
             })?;
             let name = format!("{}-{}", local::ENGINE_BUILD, backend.as_str());
             let folder = engines.join(&name);
@@ -144,11 +145,13 @@ impl LocalModels {
                 let (archive, into) = (file.clone(), folder.clone());
                 tokio::task::spawn_blocking(move || unpack::unpack(&archive, &into))
                     .await
-                    .map_err(|error| Error::Infrastructure(error.to_string()))??;
+                    .map_err(|error| {
+                        Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+                    })??;
                 let _ = std::fs::remove_file(&file);
             }
             let server = unpack::server_in(&folder).ok_or_else(|| {
-                Error::Infrastructure("The engine of the local model has no llama-server".into())
+                Error::Infrastructure(text!("The engine of the local model has no llama-server"))
             })?;
             if backend == Backend::Cuda && hardware.vulkan {
                 let devices = local::devices(&server::list_devices(&server).await);
@@ -181,9 +184,9 @@ impl LocalModels {
             .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut magic))
             .is_ok();
         if !gguf || !readable || &magic != b"GGUF" {
-            return Err(Error::Validation(format!(
-                "{} is not a GGUF model file",
-                path.display()
+            return Err(Error::Validation(text!(
+                "{path} is not a GGUF model file",
+                path = path.display()
             )));
         }
         self.choose(json!({"file": path})).await?;

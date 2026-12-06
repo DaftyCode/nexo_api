@@ -55,7 +55,7 @@
                   <dd>{{ 'units.duration' | transloco: { v0: run.duration } }}</dd>
                 </dl>
                 @if (run.error) {
-                  <p class="report-failed">{{ run.error }}</p>
+                  <p class="report-failed">{{ run.error | message: run.errorText }}</p>
                 }
                 @for (request of run.requests; track $index) {
                   <section class="report-block" [class.failed]="request.failed">
@@ -77,7 +77,7 @@
                       {{ 'units.duration' | transloco: { v0: request.time } }}
                     </p>
                     @if (request.error) {
-                      <p class="report-failed">{{ request.error }}</p>
+                      <p class="report-failed">{{ request.error | message: request.errorText }}</p>
                     }
                     @for (assertion of request.assertions; track $index) {
                       <p class="report-test" [class.failed]="!assertion.passed">
@@ -153,7 +153,7 @@
                     {{ 'units.size' | transloco: { v0: (response.size / 1024).toFixed(2) } }}
                   </p>
                   @if (response.error) {
-                    <p class="report-failed">{{ response.error }}</p>
+                    <p class="report-failed">{{ response.error | message: response.errorText }}</p>
                   }
                   @if (response.headers.length) {
                     <h3>{{ 'Headers' | transloco }}</h3>

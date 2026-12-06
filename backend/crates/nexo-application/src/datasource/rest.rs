@@ -4,13 +4,14 @@
 use super::{Application, redacted, sessions::session_name};
 use crate::{payloads::DbRestRequestPayload, ports::DataSources};
 use nexo_domain::{
-    Error, Result,
+    Error, Result, Text,
     rest_api::{RequestKind, classify_request},
+    text,
 };
 use serde_json::{Value, json};
 
-fn refused(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn refused(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 impl Application {
@@ -24,21 +25,23 @@ impl Application {
         let writes = class.kind == RequestKind::Write;
         let what = format!("{} {}", p.method.trim().to_ascii_uppercase(), p.path.trim());
         if session.read_only && writes {
-            return Err(refused(format!(
-                "The connection {} is read-only: Nexo sends only requests that read ({what} is not one)",
-                session.name
+            return Err(refused(text!(
+                "The connection {name} is read-only: Nexo sends only requests that read ({what} is not one)",
+                name = session.name,
+                what
             )));
         }
         if let Some(name) = &class.confirm {
             let typed = p.confirm_name.as_deref().map(str::trim).unwrap_or_default();
             if typed != name {
-                return Err(refused(format!("Type {name} to confirm it")));
+                return Err(refused(text!("Type {name} to confirm it", name)));
             }
         }
         if session.rules.confirm_writes && writes && !p.confirm.unwrap_or(false) {
-            return Err(refused(format!(
-                "The connection {} asks to confirm each change: confirm {what} first",
-                session.name
+            return Err(refused(text!(
+                "The connection {name} asks to confirm each change: confirm {what} first",
+                name = session.name,
+                what
             )));
         }
         let mut request = json!({"method": p.method, "path": p.path});

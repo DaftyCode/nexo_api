@@ -19,6 +19,7 @@ use crate::{
 use nexo_domain::{
     Error, Result, WorkspaceId,
     sql::{Dialect, SessionSettings, StatementKind},
+    text,
 };
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -175,11 +176,15 @@ impl Application {
                 }
                 Ok(_) => {}
                 Err(error) if session.ignore_startup_errors => {
-                    failed.push(json!({"sql": sql, "error": error.to_string()}));
+                    let mut failure = json!({"sql": sql});
+                    error.text().put(&mut failure, "error");
+                    failed.push(failure);
                 }
                 Err(error) => {
-                    return Err(Error::Validation(format!(
-                        "The startup query «{sql}» failed: {error}"
+                    return Err(Error::Validation(text!(
+                        "The startup query «{sql}» failed: {error}",
+                        sql,
+                        error
                     )));
                 }
             }
@@ -222,16 +227,17 @@ impl Application {
             redacted(sources.transaction(&name, "manual", None).await, &session)?;
         }
         if !rerunnable(operation, &payload, &session) {
-            let said = if lost {
-                " Its open transaction was lost."
-            } else {
-                ""
-            };
             return Err(Error::Database {
                 code: "reconnected".into(),
-                message: format!(
-                    "The connection had closed: Nexo opened it again and ran nothing.{said} Run it again."
-                ),
+                message: if lost {
+                    text!(
+                        "The connection had closed: Nexo opened it again and ran nothing. Its open transaction was lost. Run it again."
+                    )
+                } else {
+                    text!(
+                        "The connection had closed: Nexo opened it again and ran nothing. Run it again."
+                    )
+                },
                 detail: Some(json!({"transactionLost": lost})),
             });
         }

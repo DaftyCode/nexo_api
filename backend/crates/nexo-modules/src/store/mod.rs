@@ -9,7 +9,7 @@ pub(crate) use files::{sha256, unpack};
 use crate::catalog::{Manifest, ModuleEntry, executable_name, valid_id};
 use crate::host::Executables;
 use nexo_application::ports::{ModuleState, ModuleSummary};
-use nexo_domain::{Error, Result, hosts::AllowedHosts};
+use nexo_domain::{Error, Result, hosts::AllowedHosts, text};
 use reqwest::Url;
 use std::{
     fs,
@@ -95,10 +95,14 @@ pub struct ModuleStore {
 
 /// A file of a module that could not be read or written.
 pub(crate) fn failed(what: &str, error: std::io::Error) -> Error {
-    Error::Infrastructure(format!("The {what} module could not be stored: {error}"))
+    Error::Infrastructure(text!(
+        "The {what} module could not be stored: {error}",
+        what,
+        error
+    ))
 }
 fn not_installed(id: &str) -> Error {
-    Error::Validation(format!("The {id} module is not installed"))
+    Error::Validation(text!("The {id} module is not installed", id))
 }
 
 impl ModuleStore {
@@ -114,7 +118,10 @@ impl ModuleStore {
     /// The entry of a module this version of Nexo can install.
     pub fn entry(&self, id: &str) -> Result<&ModuleEntry> {
         self.config.manifest.entry(id).ok_or_else(|| {
-            Error::Validation(format!("There is no {id} module for this version of Nexo"))
+            Error::Validation(text!(
+                "There is no {id} module for this version of Nexo",
+                id
+            ))
         })
     }
     /// Where the release asset of a module is downloaded from.
@@ -122,7 +129,7 @@ impl ModuleStore {
         self.config
             .source
             .join(&entry.file)
-            .map_err(|error| Error::Infrastructure(error.to_string()))
+            .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
     }
     fn version_dir(&self, id: &str) -> PathBuf {
         self.config
@@ -154,9 +161,9 @@ impl ModuleStore {
         if let Some(entry) = modules.iter().find(|entry| entry.sha256 == hash) {
             return Ok((entry, content.to_vec()));
         }
-        Err(Error::Validation(format!(
-            "This file is not a module of Nexo {} for this computer",
-            self.config.manifest.version
+        Err(Error::Validation(text!(
+            "This file is not a module of Nexo {version} for this computer",
+            version = self.config.manifest.version
         )))
     }
     /// Installs the copy of a module that came with Nexo.
@@ -174,7 +181,7 @@ impl ModuleStore {
     /// one, checked again, or the copy that came with Nexo, installed first.
     pub fn executable_path(&self, id: &str) -> Result<PathBuf> {
         if !valid_id(id) {
-            return Err(Error::Validation("Invalid module name".into()));
+            return Err(Error::Validation(text!("Invalid module name")));
         }
         if let Some(path) = self.development_driver(id) {
             return Ok(path);
@@ -270,7 +277,7 @@ impl ModuleStore {
 impl Executables for ModuleStore {
     fn executable(&self, module: &str) -> nexo_driver_sdk::Result<PathBuf> {
         self.executable_path(module).map_err(|error| {
-            let message = error.to_string();
+            let message = crate::sdk_text(&error.text());
             match error {
                 Error::Validation(_) => nexo_driver_sdk::DriverError::unsupported(message),
                 _ => nexo_driver_sdk::DriverError::internal(message),

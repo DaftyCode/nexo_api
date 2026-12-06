@@ -16,7 +16,7 @@ mod watch;
 mod writes;
 
 use crate::{Application, operations::Operation, vault::redact_error};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value};
 
 #[cfg(test)]
@@ -31,15 +31,18 @@ pub(crate) const DATABASE_PAGE: u64 = 50;
 
 /// Reads a payload already checked against its type.
 fn read<T: serde::de::DeserializeOwned>(payload: &Value) -> Result<T> {
-    serde_json::from_value(payload.clone()).map_err(|error| Error::Validation(error.to_string()))
+    serde_json::from_value(payload.clone())
+        .map_err(|error| Error::Validation(nexo_domain::Text::verbatim(error.to_string())))
 }
 
 /// Refuses unless `confirm` repeats the name of what is dropped or emptied.
 fn confirmed(confirm: Option<&str>, name: &str, what: &str) -> Result<()> {
     if confirm.map(str::trim) != Some(name) {
-        return Err(Error::Validation(format!(
-            "Type the name of the {what} to confirm: {name}"
-        )));
+        return Err(Error::Validation(match what {
+            "index" => text!("Type the name of the index to confirm: {name}", name),
+            "database" => text!("Type the name of the database to confirm: {name}", name),
+            _ => text!("Type the name of the collection to confirm: {name}", name),
+        }));
     }
     Ok(())
 }

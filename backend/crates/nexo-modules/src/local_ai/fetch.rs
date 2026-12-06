@@ -4,7 +4,7 @@
 use crate::download::PolicyResolver;
 use aws_lc_rs::digest::{Context, SHA256};
 use nexo_application::ports::NetworkPolicy;
-use nexo_domain::{Error, Result, hosts::AllowedHosts};
+use nexo_domain::{Error, Result, hosts::AllowedHosts, text};
 use reqwest::{Url, header, redirect};
 use std::{path::Path, sync::Arc, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -13,7 +13,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 const REDIRECTS: usize = 5;
 
 fn failed(reason: impl std::fmt::Display) -> Error {
-    Error::Unavailable(format!("The local model could not be downloaded: {reason}"))
+    Error::Unavailable(text!(
+        "The local model could not be downloaded: {reason}",
+        reason
+    ))
 }
 
 /// The client of the downloads: HTTPS (HTTP only for a test server), redirections only to
@@ -48,7 +51,7 @@ pub(crate) fn client(
         .read_timeout(Duration::from_secs(60))
         .user_agent(concat!("Nexo/", env!("CARGO_PKG_VERSION")))
         .build()
-        .map_err(|error| Error::Infrastructure(error.to_string()))
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -68,7 +71,9 @@ pub(crate) async fn fetch(
 ) -> Result<()> {
     let url = Url::parse(url).map_err(failed)?;
     let part = target.with_extension("part");
-    let io = |error: std::io::Error| Error::Infrastructure(error.to_string());
+    let io = |error: std::io::Error| {
+        Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+    };
     let mut hash = Context::new(&SHA256);
     let mut have = 0u64;
     if let Ok(mut file) = tokio::fs::File::open(&part).await {
@@ -120,9 +125,9 @@ pub(crate) async fn fetch(
         if have > size {
             drop(file);
             let _ = tokio::fs::remove_file(&part).await;
-            return Err(Error::Validation(
-                "The download is larger than Nexo expects; it was not installed".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "The download is larger than Nexo expects; it was not installed"
+            )));
         }
         hash.update(&chunk);
         file.write_all(&chunk).await.map_err(io)?;
@@ -133,8 +138,9 @@ pub(crate) async fn fetch(
     let found = hex(hash.finish().as_ref());
     if have != size || found != sha256 {
         let _ = tokio::fs::remove_file(&part).await;
-        return Err(Error::Validation(format!(
-            "The download does not match what Nexo expects (SHA-256 {found}); it was not installed"
+        return Err(Error::Validation(text!(
+            "The download does not match what Nexo expects (SHA-256 {found}); it was not installed",
+            found
         )));
     }
     tokio::fs::rename(&part, target).await.map_err(io)

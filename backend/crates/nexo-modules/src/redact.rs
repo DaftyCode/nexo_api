@@ -42,9 +42,15 @@ impl Secrets {
             other => other,
         }
     }
+    /// The error without the secrets: in its English text, in the values of its message
+    /// (its template is the driver's own words) and in its detail.
     pub fn error(&self, mut error: DriverError) -> DriverError {
         error.message = self.text(&error.message);
-        error.detail = error.detail.map(|detail| self.value(detail));
+        let params = std::mem::take(&mut *error.params);
+        if let Value::Object(params) = self.value(Value::Object(params)) {
+            *error.params = params;
+        }
+        error.detail = error.detail.map(|detail| Box::new(self.value(*detail)));
         error
     }
 }
@@ -65,13 +71,16 @@ mod tests {
             secrets.text("password hunter2-long, then hunter2 and abc"),
             "password [REDACTED], then [REDACTED] and abc"
         );
-        let error = DriverError::auth("no hunter2 here")
+        let password = "hunter2";
+        let error = DriverError::auth(nexo_driver_sdk::text!("no {password} here", password))
             .with_detail(json!({"sent": ["hunter2", 5], "user": "ana"}));
         let error = secrets.error(error);
         assert_eq!(error.message, "no [REDACTED] here");
+        assert_eq!(error.params["password"], "[REDACTED]");
+        assert_eq!(error.template.as_deref(), Some("no {password} here"));
         assert_eq!(
-            error.detail,
-            Some(json!({"sent": ["[REDACTED]", 5], "user": "ana"}))
+            error.detail.as_deref(),
+            Some(&json!({"sent": ["[REDACTED]", 5], "user": "ana"}))
         );
     }
 }

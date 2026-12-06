@@ -13,6 +13,7 @@ import type { ParameterStyle } from '../../domain/db/sql-params';
 import { RowEditor } from './row-editor';
 import type { DbSection } from './section';
 import { SqlResults } from './sql-results';
+import { readMessage } from '../../domain/messages';
 
 /**
  * The session of a SQL tab (`editor:<tab>`, or the one the tabs of its connection share when
@@ -147,12 +148,20 @@ export abstract class SqlSession {
         },
       );
       this.server.set(server);
-      for (const failed of server.startup ?? [])
+      for (const failed of server.startup ?? []) {
+        const error = readMessage(failed.errorText) ?? { text: failed.error };
         this.results.note({
           kind: 'warning',
           text: 'db.startup.failed',
           params: { v0: failed.sql, v1: failed.error },
+          // Said from the same key, with the error in the person's language too.
+          said: {
+            text: failed.error,
+            template: 'db.startup.failed',
+            params: { v0: failed.sql, v1: error },
+          },
         });
+      }
       this.transaction.set(transaction);
       this.status.set('open');
       return true;

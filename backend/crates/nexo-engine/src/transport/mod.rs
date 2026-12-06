@@ -11,7 +11,7 @@ pub use body::decode_body;
 use body::multipart;
 use body::{request_body, request_headers};
 use cookie_store::{CookieStore, RawCookie};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use reqwest::{Method, header::HeaderName, header::HeaderValue};
 use serde_json::{Value, json};
 use std::{
@@ -84,7 +84,10 @@ pub fn transport_settings(value: &Value) -> Result<Value> {
     match value {
         Value::String(text) if text.trim().is_empty() => Ok(json!({})),
         Value::String(text) => serde_json::from_str(text).map_err(|error| {
-            Error::Validation(format!("Transport settings must be valid JSON: {error}"))
+            Error::Validation(text!(
+                "Transport settings must be valid JSON: {error}",
+                error
+            ))
         }),
         Value::Object(_) => Ok(value.clone()),
         _ => Ok(json!({})),
@@ -163,11 +166,11 @@ pub struct Transport {
 
 pub fn parse_url(text: &str) -> Result<Url> {
     let url =
-        Url::parse(text).map_err(|_| Error::Validation("A complete URL is required".into()))?;
+        Url::parse(text).map_err(|_| Error::Validation(text!("A complete URL is required")))?;
     if !["http", "https"].contains(&url.scheme()) {
-        return Err(Error::Validation(format!(
-            "Unsupported URL protocol {}:",
-            url.scheme()
+        return Err(Error::Validation(text!(
+            "Unsupported URL protocol {scheme}:",
+            scheme = url.scheme()
         )));
     }
     Ok(url)
@@ -188,7 +191,7 @@ pub fn guarded_client(
             loopback_ports,
         }))
         .build()
-        .map_err(|error| Error::Infrastructure(error.to_string()))
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
 }
 /// Reads a response body as text, failing once it exceeds `limit` bytes.
 pub async fn read_limited(mut response: reqwest::Response, limit: usize) -> Result<String> {
@@ -196,9 +199,9 @@ pub async fn read_limited(mut response: reqwest::Response, limit: usize) -> Resu
     while let Some(chunk) = response.chunk().await.map_err(request_error)? {
         bytes.extend_from_slice(&chunk);
         if bytes.len() > limit {
-            return Err(Error::Validation(format!(
-                "Response exceeds {} MB",
-                limit / 1024 / 1024
+            return Err(Error::Validation(text!(
+                "Response exceeds {value} MB",
+                value = limit / 1024 / 1024
             )));
         }
     }
@@ -212,9 +215,9 @@ pub(crate) fn request_error(error: reqwest::Error) -> Error {
         source = cause.source();
     }
     if error.is_timeout() {
-        message = "The request timed out".into();
+        return Error::Validation(text!("The request timed out"));
     }
-    Error::Validation(message)
+    Error::Validation(nexo_domain::Text::verbatim(message))
 }
 
 #[cfg(test)]

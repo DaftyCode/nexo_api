@@ -4,7 +4,7 @@
 //! the GPU and the context to the memory free when it loads. What it chose is read from its
 //! log, which says it from verbosity 4 without writing what is asked.
 use super::lifetime;
-use nexo_domain::{Error, Result, ai::local::FIT_MARGIN_MIB};
+use nexo_domain::{Error, Result, ai::local::FIT_MARGIN_MIB, text};
 use std::{
     collections::VecDeque,
     ffi::OsString,
@@ -170,10 +170,10 @@ pub(crate) struct Running {
 /// A port of loopback nobody listens on now.
 fn free_port() -> Result<u16> {
     let listener = std::net::TcpListener::bind("127.0.0.1:0")
-        .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?;
     Ok(listener
         .local_addr()
-        .map_err(|error| Error::Infrastructure(error.to_string()))?
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?
         .port())
 }
 
@@ -196,7 +196,10 @@ pub(crate) async fn start(server: &Path, model: &Path, device: Option<&str>) -> 
         .stderr(Stdio::piped());
     lifetime::before_start(&mut command);
     let mut child = command.spawn().map_err(|error| {
-        Error::Unavailable(format!("The local model could not be started: {error}"))
+        Error::Unavailable(text!(
+            "The local model could not be started: {error}",
+            error
+        ))
     })?;
     lifetime::after_start(&child);
     let log = Arc::new(Mutex::new(Log::default()));
@@ -220,13 +223,15 @@ pub(crate) async fn start(server: &Path, model: &Path, device: Option<&str>) -> 
         .no_proxy()
         .timeout(Duration::from_secs(5))
         .build()
-        .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?;
     let started = Instant::now();
     loop {
         if let Ok(Some(status)) = child.try_wait() {
             let tail = log.lock().unwrap().tail();
-            return Err(Error::Unavailable(format!(
-                "The local model stopped while it loaded ({status}): {tail}"
+            return Err(Error::Unavailable(text!(
+                "The local model stopped while it loaded ({status}): {tail}",
+                status,
+                tail
             )));
         }
         if let Ok(answer) = client.get(&health).send().await
@@ -236,9 +241,9 @@ pub(crate) async fn start(server: &Path, model: &Path, device: Option<&str>) -> 
         }
         if started.elapsed() > LOADING {
             let _ = child.kill().await;
-            return Err(Error::Unavailable(
-                "The local model took too long to load".into(),
-            ));
+            return Err(Error::Unavailable(text!(
+                "The local model took too long to load"
+            )));
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }

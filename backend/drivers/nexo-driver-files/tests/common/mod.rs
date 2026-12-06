@@ -7,6 +7,7 @@ use nexo_driver_sdk::{
     Client, DriverError, Handler, Peer, Result, Value,
     protocol::ConnectParams,
     statements::{ExecuteParams, ExecuteResult},
+    text,
 };
 use serde_json::Value as Json;
 use std::{
@@ -20,8 +21,9 @@ struct Host;
 #[async_trait]
 impl Handler for Host {
     async fn request(&self, method: &str, _params: Json) -> Result<Json> {
-        Err(DriverError::unsupported(format!(
-            "The files driver asked the host for {method}"
+        Err(DriverError::unsupported(text!(
+            "The files driver asked the host for {method}",
+            method
         )))
     }
 }

@@ -1,5 +1,6 @@
 //! Kafka connections: commands from the client and the session that runs them.
 use super::*;
+use nexo_domain::text;
 
 pub(super) enum KafkaCommand {
     Produce(crate::kafka::Outgoing),
@@ -20,11 +21,13 @@ pub(super) fn kafka_command(payload: &Value, message: &str) -> Result<KafkaComma
             .map(str::trim)
             .filter(|topic| !topic.is_empty())
             .map(String::from)
-            .ok_or_else(|| invalid("Enter a Kafka topic"))
+            .ok_or_else(|| invalid(text!("Enter a Kafka topic")))
     };
     let partition = payload["partition"]
         .as_i64()
-        .map(|partition| i32::try_from(partition).map_err(|_| invalid("Enter a valid partition")))
+        .map(|partition| {
+            i32::try_from(partition).map_err(|_| invalid(text!("Enter a valid partition")))
+        })
         .transpose()?;
     Ok(match payload["action"].as_str().unwrap_or("produce") {
         "subscribe" => KafkaCommand::Subscribe {
@@ -48,7 +51,7 @@ pub(super) fn kafka_command(payload: &Value, message: &str) -> Result<KafkaComma
                 .map(|(name, value)| Ok((name, crate::kafka::bytes_of(&value)?)))
                 .collect::<Result<_>>()?,
         }),
-        other => return Err(invalid(format!("Unknown Kafka action {other}"))),
+        other => return Err(invalid(text!("Unknown Kafka action {other}", other))),
     })
 }
 
@@ -60,20 +63,20 @@ pub(super) async fn kafka_session(
     mut commands: mpsc::UnboundedReceiver<Command>,
     stop: CancellationToken,
 ) {
-    let fail = |message: String| {
-        events.emit("error", json!(message));
+    let fail = |message: Text| {
+        events.emit_text("error", &message);
         events.set("error");
     };
     let mut cluster = tokio::select! {
         _ = stop.cancelled() => return,
         connected = tokio::time::timeout(CONNECT_TIMEOUT * 2, crate::kafka::Cluster::connect(settings)) => match connected {
             Ok(Ok(cluster)) => cluster,
-            Ok(Err(error)) => return fail(error.to_string()),
-            Err(_) => return fail("Connecting to the cluster timed out".into()),
+            Ok(Err(error)) => return fail(error.text()),
+            Err(_) => return fail(text!("Connecting to the cluster timed out")),
         },
     };
     events.set("connected");
-    events.emit("open", json!("Connected"));
+    events.emit_text("open", &text!("Connected"));
     let topics = |topics: Vec<crate::kafka::Topic>| {
         json!(topics
             .into_iter()

@@ -148,8 +148,9 @@ pub fn header(
             "SHA-256" => hex::encode(digest::digest(&digest::SHA256, value)),
             "SHA-512-256" => hex::encode(digest::digest(&digest::SHA512_256, value)),
             _ => {
-                return Err(Error::Validation(format!(
-                    "Unsupported digest algorithm: {algorithm}"
+                return Err(Error::Validation(nexo_domain::text!(
+                    "Unsupported digest algorithm: {algorithm}",
+                    algorithm
                 )));
             }
         })

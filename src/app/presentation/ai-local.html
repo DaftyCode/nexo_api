@@ -6,7 +6,7 @@
   }
   @if (status(); as status) {
     @if (status.error) {
-      <p class="global-alert" role="alert">{{ status.error | transloco }}</p>
+      <p class="global-alert" role="alert">{{ status.error | message: status.errorText }}</p>
     }
     @if (status.installing) {
       <label class="field"
@@ -65,7 +65,7 @@
         }}
       </p>
       @if (status.engine && status.reason) {
-        <p class="muted" role="status">{{ status.reason | transloco }}</p>
+        <p class="muted" role="status">{{ status.reason | message: status.reasonText }}</p>
       }
       <button type="button" class="button primary" (click)="install()">
         {{ 'Download the local model' | transloco }}

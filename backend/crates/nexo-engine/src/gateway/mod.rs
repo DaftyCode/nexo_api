@@ -1,5 +1,6 @@
 //! The application ports the engine implements: execution, the vault and the egress policy.
 use super::*;
+use nexo_domain::text;
 
 #[async_trait]
 impl nexo_application::ports::NetworkPolicy for Engine {
@@ -44,16 +45,14 @@ impl nexo_application::ports::NetworkPolicy for Engine {
             crate::route::Route::with_profiles(&json!({"route": route.route}), &route.profiles)?;
         match route {
             crate::route::Route::Direct => {
-                return Err(Error::Validation(
+                return Err(Error::Validation(text!(
                     "This connection goes straight to its server: there is nothing to forward"
-                        .into(),
-                ));
+                )));
             }
             crate::route::Route::Http { .. } => {
-                return Err(Error::Validation(
+                return Err(Error::Validation(text!(
                     "This connection cannot go through an HTTP proxy: choose a SOCKS5 proxy or an SSH tunnel"
-                        .into(),
-                ));
+                )));
             }
             _ => {}
         }
@@ -270,9 +269,7 @@ impl ExecutionGateway for Engine {
             | Operation::NativeScript
             | Operation::NativeStatus
             | Operation::NativeCancel
-            => Err(Error::Validation(format!(
-                "{operation} is not an operation of the execution engine"
-            ))),
+            => Err(Error::Validation(text!("{operation} is not an operation of the execution engine", operation))),
         }
     }
 }

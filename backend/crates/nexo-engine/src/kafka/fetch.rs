@@ -1,5 +1,6 @@
 //! Reading records: the offsets to start from, fetching and decoding record batches.
 use super::*;
+use nexo_domain::text;
 
 impl Cluster {
     /// Where reading starts in each partition of a topic (or only the one given).
@@ -13,8 +14,10 @@ impl Cluster {
         let partitions: Vec<i32> = match partition {
             Some(partition) if topic.leaders.contains_key(&partition) => vec![partition],
             Some(partition) => {
-                return Err(invalid(format!(
-                    "Topic {name} has no partition {partition}"
+                return Err(invalid(text!(
+                    "Topic {name} has no partition {partition}",
+                    name,
+                    partition
                 )));
             }
             None => topic.leaders.keys().copied().collect(),
@@ -153,7 +156,7 @@ pub(super) fn decode(records: Option<Bytes>) -> Result<Vec<Record>> {
         match RecordBatchDecoder::decode_with_custom_compression(&mut buffer, Some(decompress)) {
             Ok(set) => decoded.extend(set.records),
             Err(error) if decoded.is_empty() && buffer.len() > 61 => {
-                return Err(invalid(format!("Cannot read the messages: {error}")));
+                return Err(invalid(text!("Cannot read the messages: {error}", error)));
             }
             Err(_) => break,
         }
@@ -202,7 +205,7 @@ pub fn bytes_of(text: &str) -> Result<Bytes> {
         return STANDARD
             .decode(encoded)
             .map(Bytes::from)
-            .map_err(|_| invalid("A $binary value must be base64"));
+            .map_err(|_| invalid(text!("A $binary value must be base64")));
     }
     Ok(Bytes::from(text.to_string()))
 }

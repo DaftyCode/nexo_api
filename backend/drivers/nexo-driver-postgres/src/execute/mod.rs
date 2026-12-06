@@ -10,6 +10,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result, limits,
     statements::{ExecuteParams, ExecuteResult, Page},
+    text,
 };
 use std::{sync::atomic::Ordering, time::Instant};
 
@@ -166,10 +167,13 @@ impl PgConnection {
                 read.push(row);
             }
             if cut {
-                self.main.notices.lock().unwrap().push(nexo_driver_sdk::statements::Notice {
-                    severity: "warning".into(),
-                    message: format!("Only the first {first_page} rows are shown: this statement cannot be read by pages"),
-                });
+                self.main.notices.lock().unwrap().push(nexo_driver_sdk::statements::Notice::new(
+                    "warning",
+                    nexo_driver_sdk::text!(
+                        "Only the first {first_page} rows are shown: this statement cannot be read by pages",
+                        first_page
+                    ),
+                ));
             }
             (read, None)
         };
@@ -216,7 +220,7 @@ impl PgConnection {
             let found = cursors
                 .iter()
                 .find(|open| open.name == cursor)
-                .ok_or_else(|| DriverError::invalid("The cursor is not open"))?;
+                .ok_or_else(|| DriverError::invalid(text!("The cursor is not open")))?;
             (found.read, found.max)
         };
         let page = limits::page_rows(page_rows) as u64;
@@ -248,7 +252,7 @@ impl PgConnection {
             let index = cursors
                 .iter()
                 .position(|open| open.name == cursor)
-                .ok_or_else(|| DriverError::invalid("The cursor is not open"))?;
+                .ok_or_else(|| DriverError::invalid(text!("The cursor is not open")))?;
             cursors.remove(index)
         };
         // A cursor of a transaction that ended is already gone.

@@ -5,6 +5,7 @@ use super::{RowsWriteParams, RowsWritten, statements};
 use crate::{
     Driver, DriverError, Result,
     statements::{ExecuteParams, TransactionAction, TransactionParams},
+    text,
 };
 use serde_json::json;
 
@@ -59,7 +60,10 @@ async fn run<D: Driver + ?Sized>(
 
 /// The error of a statement, saying which change it was (its own detail kept).
 fn at_change(mut error: DriverError, index: usize) -> DriverError {
-    let mut detail = error.detail.take().unwrap_or_else(|| json!({}));
+    let mut detail = error
+        .detail
+        .take()
+        .map_or_else(|| json!({}), |detail| *detail);
     if let Some(fields) = detail.as_object_mut() {
         fields.insert("change".into(), json!(index));
     }
@@ -102,9 +106,10 @@ pub async fn write<D: Driver + ?Sized>(driver: &D, params: RowsWriteParams) -> R
                     "it found several rows: the key does not name one row"
                 };
                 failure = Some(
-                    DriverError::invalid(format!(
-                        "Change {} was not saved, and nor was any other: {why}",
-                        index + 1
+                    DriverError::invalid(text!(
+                        "Change {value} was not saved, and nor was any other: {why}",
+                        value = index + 1,
+                        why
                     ))
                     .with_detail(json!({"change": index, "affected": affected})),
                 );

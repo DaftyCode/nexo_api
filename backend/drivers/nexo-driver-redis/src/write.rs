@@ -8,13 +8,20 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result, Value as Cell,
     keyvalue::{WriteAction, WriteParams, Written},
+    text,
 };
 use redis::{Cmd, cmd};
 
+/// The cell the change needs; `what` names it: `value`, `field`, `new name` or `entry id`.
 fn needs<'a>(value: &'a Option<Cell>, what: &str) -> Result<&'a Cell> {
-    value
-        .as_ref()
-        .ok_or_else(|| DriverError::invalid(format!("Write the {what}")))
+    value.as_ref().ok_or_else(|| {
+        DriverError::invalid(match what {
+            "value" => text!("Write the value"),
+            "field" => text!("Write the field"),
+            "new name" => text!("Write the new name"),
+            _ => text!("Write the entry id"),
+        })
+    })
 }
 
 /// The commands of a change, in order.
@@ -49,8 +56,9 @@ fn commands(kind: &str, key: &[u8], params: &WriteParams) -> Result<Vec<Cmd>> {
             return commands(kind, key, &put);
         }
         (WriteAction::Set, other) => {
-            return Err(DriverError::invalid(format!(
-                "A {other} changes element by element"
+            return Err(DriverError::invalid(text!(
+                "A {other} changes element by element",
+                other
             )));
         }
         (WriteAction::Rename, _) => {
@@ -59,7 +67,7 @@ fn commands(kind: &str, key: &[u8], params: &WriteParams) -> Result<Vec<Cmd>> {
         }
         (WriteAction::Expire, _) => match params.ttl_ms {
             Some(ms) if ms > 0 => vec![one("PEXPIRE").arg(ms).clone()],
-            Some(_) => return Err(DriverError::invalid("An expiry is more than 0 ms")),
+            Some(_) => return Err(DriverError::invalid(text!("An expiry is more than 0 ms"))),
             None => vec![one("PERSIST")],
         },
         (WriteAction::Delete, _) => vec![one("UNLINK")],
@@ -80,7 +88,7 @@ fn commands(kind: &str, key: &[u8], params: &WriteParams) -> Result<Vec<Cmd>> {
         (WriteAction::Put, "zset") => {
             let score = params
                 .score
-                .ok_or_else(|| DriverError::invalid("Write the score"))?;
+                .ok_or_else(|| DriverError::invalid(text!("Write the score")))?;
             let mut done = Vec::new();
             if let Some(old) = &params.field {
                 done.push(one("ZREM").arg(bytes(old)?).clone());
@@ -90,7 +98,9 @@ fn commands(kind: &str, key: &[u8], params: &WriteParams) -> Result<Vec<Cmd>> {
         }
         (WriteAction::Put, "stream") => {
             if params.fields.is_empty() {
-                return Err(DriverError::invalid("An entry has at least one field"));
+                return Err(DriverError::invalid(text!(
+                    "An entry has at least one field"
+                )));
             }
             let mut add = one("XADD");
             add.arg("*");
@@ -108,15 +118,16 @@ fn commands(kind: &str, key: &[u8], params: &WriteParams) -> Result<Vec<Cmd>> {
             vec![one("XDEL").arg(id).clone()]
         }
         (_, other) => {
-            return Err(DriverError::invalid(format!(
-                "Nexo does not change a {other} element by element: use the console"
+            return Err(DriverError::invalid(text!(
+                "Nexo does not change a {other} element by element: use the console",
+                other
             )));
         }
     })
 }
 
 fn text_of(value: &Cell) -> Result<String> {
-    String::from_utf8(bytes(value)?).map_err(|_| DriverError::invalid("An id is text"))
+    String::from_utf8(bytes(value)?).map_err(|_| DriverError::invalid(text!("An id is text")))
 }
 
 /// Applies a change to a key.
@@ -130,22 +141,24 @@ pub(crate) async fn write(connection: &Conn, params: WriteParams) -> Result<Writ
     )
     .unwrap_or_default();
     if kind == "none" && params.action != WriteAction::Set {
-        return Err(DriverError::invalid(
-            "The key does not exist (or has just expired)",
-        ));
+        return Err(DriverError::invalid(text!(
+            "The key does not exist (or has just expired)"
+        )));
     }
     // A type says the key is new: an existing one is never overwritten.
     if kind != "none" && params.action == WriteAction::Set && params.kind.is_some() {
-        return Err(DriverError::invalid("A key with that name already exists"));
+        return Err(DriverError::invalid(text!(
+            "A key with that name already exists"
+        )));
     }
     let mut last = redis::Value::Nil;
     for command in commands(&kind, &key, &params)? {
         last = connection.run(&command).await.map_err(failure)?;
     }
     if params.action == WriteAction::Rename && integer(&last) == Some(0) {
-        return Err(DriverError::invalid(
-            "A key with the new name already exists",
-        ));
+        return Err(DriverError::invalid(text!(
+            "A key with the new name already exists"
+        )));
     }
     Ok(Written {
         key: if params.action == WriteAction::Rename {

@@ -19,6 +19,7 @@ use nexo_application::ports::{LocatedTool, NativeJob, NativeTools, NetworkPolicy
 use nexo_domain::{
     Error, Result,
     native::{TEMP, Tool},
+    text,
 };
 use serde_json::Value;
 use std::{
@@ -121,16 +122,16 @@ impl NativeAdapter {
             .iter()
             .find(|(known, _)| known == id)
             .map(|(_, job)| job.clone())
-            .ok_or_else(|| Error::Validation("That run is no longer kept".into()))
+            .ok_or_else(|| Error::Validation(text!("That run is no longer kept")))
     }
 
     /// The command of a run, its private folder made and its files written.
     fn command(&self, tool: &LocatedTool, job: &NativeJob, temp: &Path) -> Result<Command> {
         for path in &job.paths {
             if inside(Path::new(path), &self.protected) {
-                return Err(Error::Validation(
-                    "Choose a file outside Nexo's own data folder".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "Choose a file outside Nexo's own data folder"
+                )));
             }
         }
         let invocation = &job.invocation;
@@ -156,7 +157,11 @@ impl NativeAdapter {
         match &invocation.stdin {
             Some(path) => {
                 let file = std::fs::File::open(path).map_err(|error| {
-                    Error::Validation(format!("The file {path} cannot be read: {error}"))
+                    Error::Validation(text!(
+                        "The file {path} cannot be read: {error}",
+                        path,
+                        error
+                    ))
                 })?;
                 command.stdin(Stdio::from(file));
             }
@@ -185,7 +190,7 @@ impl NativeTools for NativeAdapter {
             let addresses = self.network.resolve_destination(host, port).await?;
             let address = addresses
                 .first()
-                .ok_or_else(|| Error::Validation(format!("{host} has no address")))?;
+                .ok_or_else(|| Error::Validation(text!("{host} has no address", host)))?;
             return Ok(Some(address.ip().to_string()));
         }
         self.network.check_destination(host, port).await?;
@@ -201,8 +206,9 @@ impl NativeTools for NativeAdapter {
             .filter(|(_, job)| job.running())
             .count();
         if running >= RUNNING {
-            return Err(Error::Validation(format!(
-                "{RUNNING} local client runs are going on: wait for one to end"
+            return Err(Error::Validation(text!(
+                "{running} local client runs are going on: wait for one to end",
+                running = RUNNING
             )));
         }
         // What runs is the tool of that exact name, and nothing else.
@@ -216,7 +222,11 @@ impl NativeTools for NativeAdapter {
         let temp = private_folder()?;
         let child = match self.command(tool, &job, &temp).and_then(|mut command| {
             command.spawn().map_err(|error| {
-                Error::Validation(format!("{} cannot run: {error}", tool.tool.name()))
+                Error::Validation(text!(
+                    "{name} cannot run: {error}",
+                    name = tool.tool.name(),
+                    error
+                ))
             })
         }) {
             Ok(child) => child,

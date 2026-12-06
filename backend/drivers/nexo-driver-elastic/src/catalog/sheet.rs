@@ -5,6 +5,7 @@ use crate::http::Client;
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Ddl, ObjectDescription, Property, Section},
+    text,
 };
 use serde_json::{Map, Value as Json};
 
@@ -24,10 +25,10 @@ pub(super) fn flatten(value: &Json, prefix: &str, out: &mut Vec<Vec<Value>>) {
 
 pub(crate) async fn describe(client: &Client, path: &[String]) -> Result<ObjectDescription> {
     let [folder, index] = path else {
-        return Err(DriverError::invalid("Choose an index"));
+        return Err(DriverError::invalid(text!("Choose an index")));
     };
     if folder != "indices" {
-        return Err(DriverError::invalid("Only an index has a sheet"));
+        return Err(DriverError::invalid(text!("Only an index has a sheet")));
     }
     let stats = get(
         client,
@@ -129,9 +130,9 @@ pub(crate) async fn ddl(client: &Client, path: &[String]) -> Result<Ddl> {
             )
         }
         _ => {
-            return Err(DriverError::invalid(
-                "Only an index or a template is written as a request",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Only an index or a template is written as a request"
+            )));
         }
     };
     let body = Json::Object(body.as_object().cloned().unwrap_or_else(Map::new));

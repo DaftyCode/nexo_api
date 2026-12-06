@@ -10,8 +10,9 @@ use crate::{
     ports::{DataSources, StatementRequest},
 };
 use nexo_domain::{
-    Error, Result,
+    Error, Result, Text,
     sql::{Dialect, SourceColumn, StatementKind, create_table},
+    text,
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -19,22 +20,22 @@ use std::sync::Arc;
 /// Rows read from the source at a time, and so written in one batch.
 const PAGE_ROWS: u32 = 1_000;
 
-fn refused(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn refused(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// The rules of a target: it must take changes, and on production they are confirmed.
 fn writable(session: &Session, confirm: Option<bool>) -> Result<()> {
     if session.read_only {
-        return Err(refused(format!(
-            "The connection {} is read-only: nothing can be imported into it",
-            session.name
+        return Err(refused(text!(
+            "The connection {name} is read-only: nothing can be imported into it",
+            name = session.name
         )));
     }
     if session.rules.confirm_writes && !confirm.unwrap_or(false) {
-        return Err(refused(format!(
-            "The connection {} asks to confirm each change: confirm the import before it writes",
-            session.name
+        return Err(refused(text!(
+            "The connection {name} asks to confirm each change: confirm the import before it writes",
+            name = session.name
         )));
     }
     Ok(())
@@ -101,7 +102,7 @@ impl Application {
             })
             .collect();
         if columns.iter().any(|column| column.name.trim().is_empty()) {
-            return Err(refused("Every column needs a name"));
+            return Err(refused(text!("Every column needs a name")));
         }
         let from = Dialect::parse(payload.source_driver.as_deref().unwrap_or(""));
         let to = payload.target_driver.as_deref().unwrap_or(&session.driver);
@@ -136,7 +137,7 @@ impl Application {
             (Some(sql), None) => {
                 let kind = rules::classify_all(sql, Dialect::parse(&source.driver)).kind;
                 if kind != StatementKind::Read {
-                    return Err(refused("Only what a query reads can be copied"));
+                    return Err(refused(text!("Only what a query reads can be copied")));
                 }
                 let request = StatementRequest {
                     statement: format!("copy-{}", payload.target),
@@ -160,7 +161,11 @@ impl Application {
                 let page = redacted(page, &source)?;
                 (Value::Null, page["rows"].clone(), page["cursor"].clone())
             }
-            _ => return Err(refused("Copy either the query or the rest of its cursor")),
+            _ => {
+                return Err(refused(text!(
+                    "Copy either the query or the rest of its cursor"
+                )));
+            }
         };
         let names: Vec<String> = match &payload.columns {
             Some(names) => names.clone(),
@@ -175,9 +180,9 @@ impl Application {
         };
         let read = rows.as_array().map_or(0, Vec::len);
         if names.is_empty() && read > 0 {
-            return Err(refused(
-                "The rest of a copy is written into the columns its first page named: send them",
-            ));
+            return Err(refused(text!(
+                "The rest of a copy is written into the columns its first page named: send them"
+            )));
         }
         let written = if read == 0 {
             json!({"inserted": 0, "upserted": 0, "failed": 0, "failures": []})

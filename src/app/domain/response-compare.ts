@@ -1,3 +1,4 @@
+import { Message } from './messages';
 /**
  * Comparing two responses: where each one comes from (a tab, the history, a collection run
  * or sending the request of the tab with an environment), what the backend is given of each
@@ -26,6 +27,8 @@ export interface ComparedSide {
   bodyEncoding?: string;
   truncated?: boolean;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
 }
 
 /** A field, header or item whose value differs; the side that lacks it has no value. */
@@ -46,6 +49,8 @@ export interface StatusSide {
   status: number;
   statusText: string;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
 }
 
 /** What the backend says changed from one response to the other. */
@@ -90,6 +95,7 @@ export function comparedSide(response: ExecutionResponse): ComparedSide {
     ...(response.bodyEncoding ? { bodyEncoding: response.bodyEncoding } : {}),
     ...(cut || response.truncated ? { truncated: true } : {}),
     ...(response.error ? { error: response.error } : {}),
+    ...(response.error && response.errorText ? { errorText: response.errorText } : {}),
   };
 }
 

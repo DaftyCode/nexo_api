@@ -4,6 +4,7 @@ use crate::Application;
 use nexo_domain::{
     DocumentKind, Error, Result, WorkspaceId,
     sql::{TypeOf, TypeRules},
+    text,
 };
 use serde_json::Value;
 
@@ -19,9 +20,9 @@ impl Application {
             TypeOf::Builtin(kind) => Ok(TypeRules::builtin(kind)),
             TypeOf::Own(id) => {
                 let gone = || {
-                    Error::Validation(
-                        "The type of this connection no longer exists: choose another one".into(),
-                    )
+                    Error::Validation(text!(
+                        "The type of this connection no longer exists: choose another one"
+                    ))
                 };
                 let document = self.workspaces.document(&id).await.map_err(|_| gone())?;
                 if document.kind != DocumentKind::ConnectionType

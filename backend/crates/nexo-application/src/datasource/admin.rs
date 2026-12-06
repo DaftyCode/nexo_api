@@ -11,7 +11,7 @@ use crate::{
     payloads::{DbAdminPayload, DbSessionKillPayload},
     ports::DataSources,
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 
 /// The id of a session of the server: digits and the separators some engines use
@@ -25,8 +25,9 @@ fn server_session(target: &str) -> Result<&str> {
     if valid {
         Ok(target)
     } else {
-        Err(Error::Validation(format!(
-            "{target} is not the id of a session of the server"
+        Err(Error::Validation(text!(
+            "{target} is not the id of a session of the server",
+            target
         )))
     }
 }
@@ -55,31 +56,38 @@ impl Application {
     ) -> Result<Value> {
         let session = self.sql_sessions.get(session_name(&payload.session)?)?;
         let target = server_session(&payload.target)?;
+        // What is done to the session, said in the person's language inside each message.
         let what = match payload.mode.as_str() {
-            "cancel" => "cancel the statement of",
-            "terminate" => "end",
+            "cancel" => text!("cancel the statement of"),
+            "terminate" => text!("end"),
             other => {
-                return Err(Error::Validation(format!(
-                    "{other} is neither cancel nor terminate"
+                return Err(Error::Validation(text!(
+                    "{other} is neither cancel nor terminate",
+                    other
                 )));
             }
         };
         if session.read_only {
-            return Err(Error::Validation(format!(
-                "The connection {} is read-only: it cannot {what} a session of its server",
-                session.name
+            return Err(Error::Validation(text!(
+                "The connection {name} is read-only: it cannot {what} a session of its server",
+                name = session.name,
+                what
             )));
         }
         if !payload.confirm.unwrap_or(false) {
-            return Err(Error::Validation(format!(
-                "Confirm that you want to {what} the session {target}"
+            return Err(Error::Validation(text!(
+                "Confirm that you want to {what} the session {target}",
+                what,
+                target
             )));
         }
         let typed = payload.confirm_name.as_deref().map(str::trim);
         if session.rules.confirm_writes && typed != Some(target) {
-            return Err(Error::Validation(format!(
-                "The connection {} asks to confirm each change: type {target} to {what} that session",
-                session.name
+            return Err(Error::Validation(text!(
+                "The connection {name} asks to confirm each change: type {target} to {what} that session",
+                name = session.name,
+                target,
+                what
             )));
         }
         let request = json!({

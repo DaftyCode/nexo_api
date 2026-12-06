@@ -14,7 +14,7 @@ use axum::{
     http::{StatusCode, Uri},
     response::Html,
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Map, Value};
 use std::{
     collections::HashMap,
@@ -33,8 +33,8 @@ use crate::{
 /// How long a sign-in waits for the provider's answer.
 pub const LIFETIME: Duration = Duration::from_secs(300);
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// One sign-in in progress.
@@ -47,7 +47,7 @@ pub struct Flow {
     started: Instant,
     /// The provider's answer, until it is read.
     returned: Mutex<Option<Vec<(String, String)>>>,
-    outcome: Mutex<Option<std::result::Result<Value, String>>>,
+    outcome: Mutex<Option<std::result::Result<Value, Text>>>,
     stop: watch::Sender<bool>,
 }
 impl Flow {
@@ -66,11 +66,11 @@ impl Flow {
     pub fn read(&self, parameters: &[(String, String)], now_ms: u64) -> Result<Returned> {
         oauth2::read_return(parameters, &self.state, now_ms)
     }
-    pub fn finish(&self, outcome: std::result::Result<Value, String>) {
+    pub fn finish(&self, outcome: std::result::Result<Value, Text>) {
         *self.outcome.lock().unwrap_or_else(|e| e.into_inner()) = Some(outcome);
         let _ = self.stop.send(true);
     }
-    pub fn outcome(&self) -> Option<std::result::Result<Value, String>> {
+    pub fn outcome(&self) -> Option<std::result::Result<Value, Text>> {
         self.outcome
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -94,9 +94,9 @@ pub struct Flows {
 impl Flows {
     pub async fn start(&self, auth: Map<String, Value>, relay_url: &str) -> Result<Started> {
         if !oauth2::uses_browser(&auth) {
-            return Err(invalid(
-                "This grant type gets its token directly: use Get new access token",
-            ));
+            return Err(invalid(text!(
+                "This grant type gets its token directly: use Get new access token"
+            )));
         }
         self.sweep();
         let callback = oauth2::callback(&auth)?;
@@ -116,8 +116,10 @@ impl Flows {
                 let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
                     .await
                     .map_err(|error| {
-                        invalid(format!(
-                            "Cannot listen on the Callback URL port {port}: {error}"
+                        invalid(text!(
+                            "Cannot listen on the Callback URL port {port}: {error}",
+                            port,
+                            error
                         ))
                     })?;
                 let path = url.path().to_string();
@@ -132,10 +134,10 @@ impl Flows {
             Callback::Relay => {
                 let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
                     .await
-                    .map_err(|error| invalid(format!("Cannot open a local port: {error}")))?;
+                    .map_err(|error| invalid(text!("Cannot open a local port: {error}", error)))?;
                 let port = listener
                     .local_addr()
-                    .map_err(|error| invalid(error.to_string()))?
+                    .map_err(|error| invalid(Text::verbatim(error.to_string())))?
                     .port();
                 // The callback page reads the port from the end of `state`.
                 let state = format!("{base_state}.{port}");
@@ -190,7 +192,7 @@ impl Flows {
             .unwrap_or_else(|e| e.into_inner())
             .get(id)
             .cloned()
-            .ok_or_else(|| invalid("This sign-in is no longer in progress"))
+            .ok_or_else(|| invalid(text!("This sign-in is no longer in progress")))
     }
     pub fn remove(&self, id: &str) {
         if let Some(flow) = self

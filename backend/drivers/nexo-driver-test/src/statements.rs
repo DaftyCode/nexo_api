@@ -13,6 +13,7 @@ use crate::{Session, TestDriver};
 use nexo_driver_sdk::{
     Column, DriverError, Result, Value, ValueKind, limits,
     statements::{ExecuteParams, ExecuteResult, Page},
+    text,
 };
 use std::{sync::Arc, time::Duration};
 use tokio::sync::Notify;
@@ -36,7 +37,7 @@ pub(crate) fn fetch(session: &mut Session, name: &str, page_rows: Option<u32>) -
     let cursor = session
         .cursors
         .get_mut(name)
-        .ok_or_else(|| DriverError::invalid("The cursor is not open"))?;
+        .ok_or_else(|| DriverError::invalid(text!("The cursor is not open")))?;
     let rows = numbers(cursor, page_rows);
     let finished = cursor.next > cursor.last;
     if finished {
@@ -75,7 +76,12 @@ fn value(kind: &str) -> Result<ExecuteResult> {
         ),
         "null" => (text("value"), Value::Null),
         "text" => (text("value"), Value::Text("año".into())),
-        other => return Err(DriverError::syntax(format!("There is no value {other}"))),
+        other => {
+            return Err(DriverError::syntax(text!(
+                "There is no value {other}",
+                other
+            )));
+        }
     };
     Ok(one(column, value))
 }
@@ -91,7 +97,7 @@ async fn sleep(driver: &TestDriver, params: &ExecuteParams, milliseconds: u64) -
         .insert(key.clone(), cancelled.clone());
     let outcome = tokio::select! {
         () = tokio::time::sleep(Duration::from_millis(milliseconds)) => Ok(()),
-        () = cancelled.notified() => Err(DriverError::cancelled("The statement was cancelled")),
+        () = cancelled.notified() => Err(DriverError::cancelled(text!("The statement was cancelled"))),
     };
     driver.running.lock().unwrap().remove(&key);
     outcome
@@ -104,12 +110,12 @@ pub(crate) async fn execute(driver: &TestDriver, params: ExecuteParams) -> Resul
         ["sleep", milliseconds] => {
             let milliseconds = milliseconds
                 .parse()
-                .map_err(|_| DriverError::syntax("Not a number"))?;
+                .map_err(|_| DriverError::syntax(text!("Not a number")))?;
             sleep(driver, &params, milliseconds).await?;
             Ok(ExecuteResult::default())
         }
         ["crash"] => std::process::exit(3),
-        ["fail"] => Err(DriverError::internal("The statement failed")),
+        ["fail"] => Err(DriverError::internal(text!("The statement failed"))),
         ["stderr", line @ ..] => {
             eprintln!("{}", line.join(" "));
             Ok(ExecuteResult::default())
@@ -138,7 +144,7 @@ fn table(session: &mut Session, params: &ExecuteParams, words: &[&str]) -> Resul
         ["select", "numbers", count] => {
             let last = count
                 .parse()
-                .map_err(|_| DriverError::syntax("Not a number"))?;
+                .map_err(|_| DriverError::syntax(text!("Not a number")))?;
             let mut cursor = Cursor { next: 1, last };
             let rows = numbers(&mut cursor, params.page_rows);
             let name = (cursor.next <= cursor.last).then(|| {
@@ -183,7 +189,7 @@ fn table(session: &mut Session, params: &ExecuteParams, words: &[&str]) -> Resul
             })
         }
         _ => Err(
-            DriverError::syntax(format!("Unknown statement: {}", params.sql))
+            DriverError::syntax(text!("Unknown statement: {sql}", sql = params.sql))
                 .with_detail(serde_json::json!({"position": 1})),
         ),
     }

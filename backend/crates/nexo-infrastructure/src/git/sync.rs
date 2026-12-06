@@ -1,5 +1,6 @@
 //! Branches, remotes, pull, clone and the files of the workspace project.
 use super::*;
+use nexo_domain::text;
 
 impl GitAdapter {
     pub(super) async fn current_branch(&self, directory: &Path) -> Result<String> {
@@ -8,9 +9,9 @@ impl GitAdapter {
         let output = run(command).await?;
         let branch = String::from_utf8_lossy(&output.stdout).trim().to_string();
         if !output.status.success() || branch.is_empty() {
-            return Err(Error::Validation(
-                "Switch to a branch first: this project is not on one".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Switch to a branch first: this project is not on one"
+            )));
         }
         Ok(branch)
     }
@@ -63,9 +64,9 @@ impl GitAdapter {
                 let mut command = git(directory, self.protocols);
                 command.args([operation, "--abort"]);
                 run(command).await?;
-                return Err(Error::Validation(format!(
-                    "Your changes and the remote's change the same lines, so the pull stopped and was undone. Nothing was changed.\n\n{}",
-                    String::from_utf8_lossy(&output.stderr).trim()
+                return Err(Error::Validation(text!(
+                    "Your changes and the remote's change the same lines, so the pull stopped and was undone. Nothing was changed.\n\n{value}",
+                    value = String::from_utf8_lossy(&output.stderr).trim()
                 )));
             }
         }
@@ -77,9 +78,9 @@ impl GitAdapter {
         remote_url(url, self.allows_files())?;
         let empty = std::fs::read_dir(directory).map_err(err)?.next().is_none();
         if !empty {
-            return Err(Error::Validation(
-                "This workspace already has a project. Clone into a new workspace.".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "This workspace already has a project. Clone into a new workspace."
+            )));
         }
         self.check_url(url).await?;
         let mut command = base(self.protocols);
@@ -122,8 +123,9 @@ impl GitAdapter {
                 continue;
             };
             if files.len() == MAX_FILES {
-                return Err(Error::Validation(format!(
-                    "The project has more than {MAX_FILES} collections"
+                return Err(Error::Validation(text!(
+                    "The project has more than {max_files} collections",
+                    max_files = MAX_FILES
                 )));
             }
             let metadata = std::fs::metadata(&path).map_err(err)?;

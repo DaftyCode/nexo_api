@@ -12,5 +12,5 @@ pub fn now() -> i64 {
         .as_secs() as i64
 }
 pub fn infrastructure(error: impl std::fmt::Display) -> nexo_domain::Error {
-    nexo_domain::Error::Infrastructure(error.to_string())
+    nexo_domain::Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
 }

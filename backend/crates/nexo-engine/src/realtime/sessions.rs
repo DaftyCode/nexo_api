@@ -1,14 +1,15 @@
 //! Sending to, reading and closing the open connections.
 use super::*;
+use nexo_domain::text;
 
 impl Realtime {
     pub fn send(&self, payload: &Value) -> Result<Value> {
         let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
         let session = sessions
             .get(payload["id"].as_str().unwrap_or_default())
-            .ok_or_else(|| invalid("Connection not found"))?;
+            .ok_or_else(|| invalid(text!("Connection not found")))?;
         if session.events.state() != "connected" {
-            return Err(invalid("Connection is not open"));
+            return Err(invalid(text!("Connection is not open")));
         }
         let message = match &payload["message"] {
             Value::String(text) => text.clone(),
@@ -20,15 +21,15 @@ impl Realtime {
             "websocket" => Command::Text(message),
             "kafka" => Command::Kafka(kafka_command(payload, &message)?),
             "graphql-subscription" => {
-                return Err(invalid(
-                    "A subscription only receives; change the query and connect again",
-                ));
+                return Err(invalid(text!(
+                    "A subscription only receives; change the query and connect again"
+                )));
             }
             "mqtt" => {
                 let topic = payload["topic"]
                     .as_str()
                     .filter(|t| !t.is_empty())
-                    .ok_or_else(|| invalid("Enter an MQTT topic"))?
+                    .ok_or_else(|| invalid(text!("Enter an MQTT topic")))?
                     .to_string();
                 match payload["action"].as_str() {
                     Some("subscribe") => Command::Subscribe { topic, qos },
@@ -53,7 +54,7 @@ impl Realtime {
         session
             .commands
             .send(command)
-            .map_err(|_| invalid("Connection is not open"))?;
+            .map_err(|_| invalid(text!("Connection is not open")))?;
         Ok(json!({"sent": true}))
     }
     pub fn poll(&self, payload: &Value) -> Result<Value> {
@@ -61,7 +62,7 @@ impl Realtime {
         let sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
         let session = sessions
             .get(id)
-            .ok_or_else(|| invalid("Connection not found"))?;
+            .ok_or_else(|| invalid(text!("Connection not found")))?;
         let after = payload["after"].as_u64().unwrap_or(0);
         let log = session.events.0.lock().unwrap_or_else(|e| e.into_inner());
         let events: Vec<Value> = log
@@ -88,7 +89,7 @@ impl Realtime {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(payload["id"].as_str().unwrap_or_default())
-            .ok_or_else(|| invalid("Connection not found"))?;
+            .ok_or_else(|| invalid(text!("Connection not found")))?;
         session.stop.cancel();
         Ok(json!({"closed": true}))
     }

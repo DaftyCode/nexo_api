@@ -24,6 +24,7 @@ use nexo_driver_sdk::{
     },
     rest::{self, RestRequest},
     statements::{CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page},
+    text,
 };
 use serde_json::Value as Json;
 use std::{
@@ -63,7 +64,7 @@ pub struct ElasticDriver {
 }
 
 fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 
 impl ElasticDriver {
@@ -87,9 +88,9 @@ impl ElasticDriver {
         };
         let mut cursors = connection.cursors.lock().unwrap();
         if cursors.len() >= limits::CURSORS {
-            return Err(DriverError::invalid(
-                "Too many results are still open: close some",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many results are still open: close some"
+            )));
         }
         let id = format!("c{}", self.cursors.fetch_add(1, Ordering::Relaxed) + 1);
         cursors.insert(
@@ -130,9 +131,9 @@ impl Driver for ElasticDriver {
 
     async fn connect(&self, host: &HostLink, params: ConnectParams) -> Result<ServerInfo> {
         if self.connections.lock().unwrap().len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid(
-                "Too many Elasticsearch connections are open",
-            ));
+            return Err(DriverError::invalid(text!(
+                "Too many Elasticsearch connections are open"
+            )));
         }
         let client = Client::new(host, &params)?;
         let (info, flavour) = server(&client, &params).await?;
@@ -216,7 +217,7 @@ impl Driver for ElasticDriver {
             .lock()
             .unwrap()
             .remove(&params.cursor)
-            .ok_or_else(|| DriverError::invalid("The result was closed: run it again"))?;
+            .ok_or_else(|| DriverError::invalid(text!("The result was closed: run it again")))?;
         let page = sql::next(
             &connection.client,
             connection.flavour,
@@ -238,7 +239,9 @@ impl Driver for ElasticDriver {
             Some(cursor) => {
                 sql::close(&connection.client, connection.flavour, &cursor.server).await
             }
-            None => Err(DriverError::invalid("The result was closed: run it again")),
+            None => Err(DriverError::invalid(text!(
+                "The result was closed: run it again"
+            ))),
         }
     }
 
@@ -254,11 +257,15 @@ impl Driver for ElasticDriver {
 
     async fn extension(&self, _host: &HostLink, method: &str, params: Json) -> Result<Json> {
         if method != rest::methods::REQUEST {
-            return Err(DriverError::invalid(format!("Unknown method {method}")));
+            return Err(DriverError::invalid(text!(
+                "Unknown method {method}",
+                method
+            )));
         }
         let request: RestRequest = serde_json::from_value(params)
-            .map_err(|error| DriverError::invalid(format!("Invalid request: {error}")))?;
-        serde_json::to_value(self.request(request).await?)
-            .map_err(|error| DriverError::internal(error.to_string()))
+            .map_err(|error| DriverError::invalid(text!("Invalid request: {error}", error)))?;
+        serde_json::to_value(self.request(request).await?).map_err(|error| {
+            DriverError::internal(nexo_driver_sdk::Text::verbatim(error.to_string()))
+        })
     }
 }

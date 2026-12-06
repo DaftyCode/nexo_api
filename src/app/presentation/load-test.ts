@@ -75,7 +75,7 @@ export class LoadTestRun {
       this.output.set(JSON.stringify(result.summary ?? result, null, 2));
       if (result.state === 'running') this.timer = setTimeout(() => void this.poll(), 500);
     } catch (error) {
-      this.output.set(error instanceof Error ? error.message : String(error));
+      this.output.set(this.state.describe(error));
     }
   }
   stop() {

@@ -1,7 +1,7 @@
 //! The `rest` extension (DB-36): a request to the HTTP API of an engine that has one
 //! (Elasticsearch, OpenSearch), always to a path of the node the connection opened, never to
 //! another host.
-use crate::{DriverError, Result};
+use crate::{DriverError, Result, text};
 use serde::{Deserialize, Serialize};
 
 /// The name of the extension in `capabilities.extensions`.
@@ -40,10 +40,10 @@ pub const METHODS: [&str; 6] = ["GET", "POST", "PUT", "DELETE", "HEAD", "PATCH"]
 /// without `..` or `.` segments (written or escaped), backslashes or control characters.
 /// Answers it with one leading `/`, so nothing in it can name another host.
 pub fn relative_path(path: &str) -> Result<String> {
-    let refused = |why: &str| Err(DriverError::invalid(format!("{why}: {path}")));
+    let refused = |why: crate::Text| Err(DriverError::invalid(text!("{why}: {path}", why, path)));
     let trimmed = path.trim();
     if trimmed.chars().any(|c| c.is_control() || c == '\\') {
-        return refused("A path has no control characters nor backslashes");
+        return refused(text!("A path has no control characters nor backslashes"));
     }
     let lower = trimmed.to_ascii_lowercase();
     if lower.contains("://")
@@ -51,7 +51,7 @@ pub fn relative_path(path: &str) -> Result<String> {
         || lower.starts_with("http:")
         || lower.starts_with("https:")
     {
-        return refused("The path is relative to the node of the connection");
+        return refused(text!("The path is relative to the node of the connection"));
     }
     let (route, _) = trimmed.split_once('?').unwrap_or((trimmed, ""));
     let decoded = route
@@ -63,7 +63,7 @@ pub fn relative_path(path: &str) -> Result<String> {
         .split('/')
         .any(|segment| segment == ".." || segment == ".")
     {
-        return refused("A path does not leave the node");
+        return refused(text!("A path does not leave the node"));
     }
     Ok(format!("/{}", trimmed.trim_start_matches('/')))
 }

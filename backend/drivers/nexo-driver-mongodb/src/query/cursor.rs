@@ -1,5 +1,6 @@
 //! Cursors kept between pages: guarded by a time limit and read one page at a time.
 use super::*;
+use nexo_driver_sdk::text;
 
 /// Runs a query so that `cancel` can stop it, within the operation limit.
 pub(crate) async fn guarded<T>(
@@ -24,7 +25,7 @@ pub(crate) async fn guarded<T>(
         );
     let result = tokio::select! {
         result = within(work) => result,
-        () = stop.notified() => Err(Error::Validation("The query was cancelled".into())),
+        () = stop.notified() => Err(Error::Validation(text!("The query was cancelled"))),
     };
     driver
         .running

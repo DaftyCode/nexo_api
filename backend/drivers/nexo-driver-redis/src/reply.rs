@@ -1,6 +1,6 @@
 //! Replies of the server as values that lose nothing: text when it is UTF-8, its bytes
 //! (`binary`) when not, numbers, arrays and maps.
-use nexo_driver_sdk::{DriverError, Result, Value as Cell};
+use nexo_driver_sdk::{DriverError, Result, Value as Cell, text};
 use redis::Value;
 use serde_json::{Map, Value as Json, json};
 
@@ -25,8 +25,10 @@ pub(crate) fn bytes(value: &Cell) -> Result<Vec<u8>> {
                 Cell::Typed { text, .. } => Some(text.as_bytes().to_vec()),
                 _ => None,
             })
-            .ok_or_else(|| DriverError::invalid("Unreadable bytes")),
-        Cell::Null | Cell::Array(_) => Err(DriverError::invalid("A key or value is text or bytes")),
+            .ok_or_else(|| DriverError::invalid(text!("Unreadable bytes"))),
+        Cell::Null | Cell::Array(_) => Err(DriverError::invalid(text!(
+            "A key or value is text or bytes"
+        ))),
     }
 }
 

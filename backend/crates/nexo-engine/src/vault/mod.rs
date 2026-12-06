@@ -16,7 +16,7 @@ use aws_lc_rs::{
     digest,
     rand::{SecureRandom, SystemRandom},
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -49,9 +49,9 @@ pub fn validate_name(name: &str) -> Result<&str> {
         || name.chars().any(|c| c == '{' || c == '}' || c.is_control())
         || RESERVED.contains(&name)
     {
-        return Err(Error::Validation(
-            "Secret names need 1-200 characters without braces or control characters".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "Secret names need 1-200 characters without braces or control characters"
+        )));
     }
     Ok(name)
 }
@@ -76,11 +76,11 @@ pub fn load_master_key(data: &Path, configured: Option<String>) -> Result<[u8; 3
         }
     };
     let bytes = hex::decode(text.trim()).ok_or_else(|| {
-        Error::Validation("The master key must be 64 hexadecimal characters".into())
+        Error::Validation(text!("The master key must be 64 hexadecimal characters"))
     })?;
     bytes
         .try_into()
-        .map_err(|_| Error::Validation("The master key must be 64 hexadecimal characters".into()))
+        .map_err(|_| Error::Validation(text!("The master key must be 64 hexadecimal characters")))
 }
 
 /// Random bytes from the operating system generator.
@@ -92,7 +92,7 @@ pub fn rand_bytes<const N: usize>() -> [u8; N] {
     bytes
 }
 fn infrastructure(error: impl std::fmt::Display) -> Error {
-    Error::Infrastructure(error.to_string())
+    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
 }
 fn write_private(path: &Path, content: &[u8]) -> Result<()> {
     std::fs::write(path, content).map_err(infrastructure)?;
@@ -147,7 +147,7 @@ impl Vault {
         let entries = self.read()?;
         let entry = entries
             .get(name)
-            .ok_or_else(|| Error::Validation(format!("Secret not found: {name}")))?;
+            .ok_or_else(|| Error::Validation(text!("Secret not found: {name}", name)))?;
         self.decrypt(name, entry)
     }
     /// Stores a value, keeping the secret's allowed hosts.

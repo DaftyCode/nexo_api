@@ -9,6 +9,7 @@ use crate::{
     ports::{DocumentWrite, ImportBatch, WriteTarget},
 };
 use nexo_domain::Error;
+use nexo_domain::text;
 use serde_json::Map;
 use std::time::Instant;
 
@@ -123,9 +124,9 @@ impl Application {
             && source.database == target.database
             && source.collection == target.collection
         {
-            return Err(Error::Validation(
-                "Choose another collection to sync".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Choose another collection to sync"
+            )));
         }
         let rules = rules(p.filter, p.key, p.ignore);
         let mut writes = Writes {

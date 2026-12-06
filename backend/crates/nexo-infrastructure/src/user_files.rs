@@ -4,7 +4,7 @@
 //! file others can read is refused, as libpq ignores it.
 use async_trait::async_trait;
 use nexo_application::ports::UserFiles;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::path::PathBuf;
 
 /// A larger file is not a password file.
@@ -36,7 +36,9 @@ impl UserFiles for HomeFiles {
         };
         tokio::task::spawn_blocking(move || read(&path))
             .await
-            .map_err(|error| Error::Infrastructure(error.to_string()))?
+            .map_err(|error| {
+                Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+            })?
     }
 }
 
@@ -51,15 +53,15 @@ fn read(path: &std::path::Path) -> Result<Option<String>> {
     {
         use std::os::unix::fs::PermissionsExt;
         if metadata.permissions().mode() & 0o077 != 0 {
-            return Err(Error::Validation(format!(
-                "{} can be read by other users: allow only yours (chmod 0600)",
-                path.display()
+            return Err(Error::Validation(text!(
+                "{path} can be read by other users: allow only yours (chmod 0600)",
+                path = path.display()
             )));
         }
     }
-    std::fs::read_to_string(path)
-        .map(Some)
-        .map_err(|error| Error::Infrastructure(format!("The pgpass file cannot be read: {error}")))
+    std::fs::read_to_string(path).map(Some).map_err(|error| {
+        Error::Infrastructure(text!("The pgpass file cannot be read: {error}", error))
+    })
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ use crate::{
     statements::{
         CursorParams, ExecuteParams, ExecuteResult, TransactionAction, TransactionParams,
     },
+    text,
 };
 
 const SAVEPOINT: &str = "nexo_explain";
@@ -180,9 +181,9 @@ pub async fn run<D: Driver + ?Sized>(
             )
         });
     if cut {
-        return Err(DriverError::invalid(
-            "The plan is longer than a value Nexo reads whole: explain a part of the statement",
-        ));
+        return Err(DriverError::invalid(text!(
+            "The plan is longer than a value Nexo reads whole: explain a part of the statement"
+        )));
     }
     let read = reader.read(&answer, params.mode)?;
     Ok(Plan {

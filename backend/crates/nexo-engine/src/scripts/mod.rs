@@ -9,7 +9,7 @@
 //! the application to answer. Code generation from strings is
 //! disabled. Vault secrets and OAuth 2.0 tokens never enter the context: the host fills them
 //! into the request.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use rquickjs::{Context, Runtime};
 use serde_json::{Map, Value};
 use std::{
@@ -121,20 +121,22 @@ impl ScriptSession {
                     Ok(None)
                 }
                 Ok(value) => Ok(value.as_string().and_then(|text| text.to_string().ok())),
-                Err(rquickjs::Error::Exception) => {
-                    Err(Error::Validation(exception_message(&ctx.catch())))
-                }
-                Err(error) => Err(Error::Validation(error.to_string())),
+                Err(rquickjs::Error::Exception) => Err(Error::Validation(
+                    nexo_domain::Text::verbatim(exception_message(&ctx.catch())),
+                )),
+                Err(error) => Err(Error::Validation(nexo_domain::Text::verbatim(
+                    error.to_string(),
+                ))),
             }
         });
         let pending = self.drain();
         *self.deadline.lock().unwrap_or_else(|e| e.into_inner()) = None;
         if self.cancelled.load(Ordering::Relaxed) {
-            return Err(Error::Validation("Execution cancelled".into()));
+            return Err(Error::Validation(text!("Execution cancelled")));
         }
         match result {
-            Err(Error::Validation(message)) if message.contains("interrupted") => Err(
-                Error::Validation("Script exceeded the 5 second limit".into()),
+            Err(Error::Validation(message)) if message.as_str().contains("interrupted") => Err(
+                Error::Validation(text!("Script exceeded the 5 second limit")),
             ),
             other => {
                 pending?;
@@ -147,7 +149,7 @@ impl ScriptSession {
         while self.runtime.is_job_pending() {
             if let Err(error) = self.runtime.execute_pending_job() {
                 let message = error.0.with(|ctx| exception_message(&ctx.catch()));
-                return Err(Error::Validation(message));
+                return Err(Error::Validation(nexo_domain::Text::verbatim(message)));
             }
         }
         Ok(())
@@ -155,7 +157,7 @@ impl ScriptSession {
     fn json(&self, source: &str) -> Result<Value> {
         let text = self
             .evaluate(source)?
-            .ok_or_else(|| Error::Infrastructure("Script bridge returned no data".into()))?;
+            .ok_or_else(|| Error::Infrastructure(text!("Script bridge returned no data")))?;
         serde_json::from_str(&text).map_err(infrastructure)
     }
 
@@ -271,7 +273,7 @@ fn exception_message(value: &rquickjs::Value) -> String {
         .unwrap_or_else(|| "Script error".into())
 }
 fn infrastructure(error: impl std::fmt::Display) -> Error {
-    Error::Infrastructure(error.to_string())
+    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
 }
 
 #[cfg(test)]

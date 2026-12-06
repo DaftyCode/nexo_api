@@ -163,8 +163,10 @@ async fn describe(
     let mut found = Vec::new();
     while let Some(done) = tasks.join_next().await {
         found.push(
-            done.map_err(|error| DriverError::internal(error.to_string()))?
-                .map_err(failure)?,
+            done.map_err(|error| {
+                DriverError::internal(nexo_driver_sdk::Text::verbatim(error.to_string()))
+            })?
+            .map_err(failure)?,
         );
     }
     found.sort_by_key(|(at, _)| *at);

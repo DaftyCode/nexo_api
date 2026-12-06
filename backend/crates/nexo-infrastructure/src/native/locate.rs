@@ -2,6 +2,7 @@
 //! usual folders of each system (the newest version first) and `PATH`; and the version each
 //! one says it is.
 use nexo_domain::{Error, Result, native::Tool};
+use nexo_domain::{Text, text};
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
@@ -88,14 +89,25 @@ pub(super) async fn version(path: &Path) -> Result<String> {
     super::clean_environment(&mut command);
     let output = tokio::time::timeout(VERSION_TIMEOUT, command.output())
         .await
-        .map_err(|_| Error::Validation(format!("{} did not say its version", path.display())))?
-        .map_err(|error| Error::Validation(format!("{} cannot run: {error}", path.display())))?;
+        .map_err(|_| {
+            Error::Validation(text!(
+                "{path} did not say its version",
+                path = path.display()
+            ))
+        })?
+        .map_err(|error| {
+            Error::Validation(text!(
+                "{path} cannot run: {error}",
+                path = path.display(),
+                error
+            ))
+        })?;
     let text = String::from_utf8_lossy(&output.stdout);
     let line = text.lines().next().unwrap_or_default().trim();
     if !output.status.success() || line.is_empty() {
-        return Err(Error::Validation(format!(
-            "{} did not say its version",
-            path.display()
+        return Err(Error::Validation(text!(
+            "{path} did not say its version",
+            path = path.display()
         )));
     }
     Ok(line.chars().take(200).collect())
@@ -103,20 +115,27 @@ pub(super) async fn version(path: &Path) -> Result<String> {
 
 /// The first of `tools` in `folder`, or in the usual folders without one.
 pub(super) fn find(folder: Option<&str>, tools: &[Tool]) -> Result<(Tool, PathBuf)> {
-    let names = || {
-        tools
-            .iter()
-            .map(|tool| tool.name())
-            .collect::<Vec<_>>()
-            .join(" or ")
+    // `pg_dump`, or `mysqldump or mariadb-dump`, said in the person's language.
+    let names = || match tools {
+        [] => Text::verbatim(""),
+        [one] => Text::verbatim(one.name()),
+        [first @ .., last] => text!(
+            "{some} or {last}",
+            some = first
+                .iter()
+                .map(|tool| tool.name())
+                .collect::<Vec<_>>()
+                .join(", "),
+            last = last.name()
+        ),
     };
     let folders = match folder {
         Some(folder) => {
             let folder = PathBuf::from(folder);
             if !folder.is_absolute() || !folder.is_dir() {
-                return Err(Error::Validation(format!(
-                    "The local client folder {} does not exist",
-                    folder.display()
+                return Err(Error::Validation(text!(
+                    "The local client folder {folder} does not exist",
+                    folder = folder.display()
                 )));
             }
             vec![folder]
@@ -132,10 +151,14 @@ pub(super) fn find(folder: Option<&str>, tools: &[Tool]) -> Result<(Tool, PathBu
         }
     }
     Err(Error::Validation(match folder {
-        Some(folder) => format!("{} is not in the local client folder {folder}", names()),
-        None => format!(
-            "{} was not found: install the client tools of the database or choose their folder in the connection's Local client",
-            names()
+        Some(folder) => text!(
+            "{tools} is not in the local client folder {folder}",
+            tools = names(),
+            folder
+        ),
+        None => text!(
+            "{tools} was not found: install the client tools of the database or choose their folder in the connection's Local client",
+            tools = names()
         ),
     }))
 }

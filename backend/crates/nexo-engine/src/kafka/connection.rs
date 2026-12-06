@@ -11,6 +11,7 @@ use kafka_protocol::{
     protocol::{Decodable, Encodable, HeaderVersion, Request, StrBytes},
 };
 use nexo_domain::Result;
+use nexo_domain::text;
 use std::{collections::HashMap, time::Duration};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -43,16 +44,23 @@ impl Connection {
         );
         let tcp = tokio::time::timeout(CONNECT_TIMEOUT, dialer.connect(host, port))
             .await
-            .map_err(|_| invalid(format!("Connecting to {host}:{port} timed out")))??;
+            .map_err(|_| invalid(text!("Connecting to {host}:{port} timed out", host, port)))??;
         let stream: Box<dyn Stream> = match &settings.tls {
             Some(config) => {
                 let name = rustls_pki_types::ServerName::try_from(host.to_string())
-                    .map_err(|_| invalid(format!("Invalid broker name {host}")))?;
+                    .map_err(|_| invalid(text!("Invalid broker name {host}", host)))?;
                 let connector = tokio_rustls::TlsConnector::from(config.clone());
                 let tls = tokio::time::timeout(CONNECT_TIMEOUT, connector.connect(name, tcp))
                     .await
-                    .map_err(|_| invalid(format!("TLS with {host}:{port} timed out")))?
-                    .map_err(|error| invalid(format!("TLS with {host}:{port} failed: {error}")))?;
+                    .map_err(|_| invalid(text!("TLS with {host}:{port} timed out", host, port)))?
+                    .map_err(|error| {
+                        invalid(text!(
+                            "TLS with {host}:{port} failed: {error}",
+                            host,
+                            port,
+                            error
+                        ))
+                    })?;
                 Box::new(tls)
             }
             None => Box::new(tcp),
@@ -97,10 +105,10 @@ impl Connection {
         let answer = self.call(&handshake, 1).await?;
         if answer.error_code != 0 {
             let accepted: Vec<String> = answer.mechanisms.iter().map(|m| m.to_string()).collect();
-            return Err(invalid(format!(
-                "The broker does not accept {}; it accepts {}",
-                credentials.mechanism.name(),
-                if accepted.is_empty() {
+            return Err(invalid(text!(
+                "The broker does not accept {name}; it accepts {value}",
+                name = credentials.mechanism.name(),
+                value = if accepted.is_empty() {
                     "none".to_string()
                 } else {
                     accepted.join(", ")
@@ -149,11 +157,12 @@ impl Connection {
             .versions
             .get(&R::KEY)
             .copied()
-            .ok_or_else(|| invalid(format!("The broker does not support {name}")))?;
+            .ok_or_else(|| invalid(text!("The broker does not support {name}", name)))?;
         let version = broker_max.min(R::VERSIONS.max).min(cap);
         if version < broker_min.max(R::VERSIONS.min) {
-            return Err(invalid(format!(
-                "No version of {name} is common to the broker and Nexo"
+            return Err(invalid(text!(
+                "No version of {name} is common to the broker and Nexo",
+                name
             )));
         }
         Ok(version)
@@ -192,19 +201,25 @@ impl Connection {
         };
         let mut frame = tokio::time::timeout(REQUEST_TIMEOUT, exchange)
             .await
-            .map_err(|_| invalid(format!("{} did not answer in time", self.host)))?
-            .map_err(|error| invalid(format!("Connection to {} failed: {error}", self.host)))?;
+            .map_err(|_| invalid(text!("{host} did not answer in time", host = self.host)))?
+            .map_err(|error| {
+                invalid(text!(
+                    "Connection to {host} failed: {error}",
+                    host = self.host,
+                    error
+                ))
+            })?;
         let answer = ResponseHeader::decode(&mut frame, R::Response::header_version(version))
             .map_err(protocol)?;
         if answer.correlation_id != correlation {
-            return Err(invalid("The broker answered another request"));
+            return Err(invalid(text!("The broker answered another request")));
         }
         R::Response::decode(&mut frame, version).map_err(protocol)
     }
 }
 
 fn protocol(error: anyhow::Error) -> nexo_domain::Error {
-    invalid(format!("Kafka protocol error: {error}"))
+    invalid(text!("Kafka protocol error: {error}", error))
 }
 
 /// A Kafka error code as its name and description.
@@ -212,10 +227,10 @@ pub fn error_of(code: i16, message: Option<String>) -> nexo_domain::Error {
     use kafka_protocol::error::ParseResponseErrorCode;
     let known = code
         .err()
-        .map(|error| format!("{error:?}: {error}"))
-        .unwrap_or_else(|| format!("Kafka error {code}"));
+        .map(|error| nexo_domain::Text::verbatim(format!("{error:?}: {error}")))
+        .unwrap_or_else(|| text!("Kafka error {code}", code));
     match message.filter(|m| !m.trim().is_empty()) {
-        Some(message) => invalid(format!("{known} ({message})")),
+        Some(message) => invalid(text!("{known} ({message})", known, message)),
         None => invalid(known),
     }
 }

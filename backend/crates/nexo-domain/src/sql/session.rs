@@ -4,7 +4,7 @@
 //! as `defaultSchema`, `startupQueries`, `ignoreStartupErrors`, `keepAliveSeconds`,
 //! `idleMinutes` and `connectTimeoutSeconds`.
 use super::{Dialect, StatementKind, classify, quote, split};
-use crate::{Error, Result};
+use crate::{Error, Result, Text, text};
 use serde_json::Value;
 use std::{ops::RangeInclusive, time::Duration};
 
@@ -31,8 +31,8 @@ pub struct SessionSettings {
     pub connect_timeout: Option<Duration>,
 }
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 /// A whole number of a connection field within `range`, or none.
@@ -40,17 +40,18 @@ fn seconds(
     value: &Value,
     field: &str,
     range: RangeInclusive<u64>,
-    what: &str,
+    what: Text,
 ) -> Result<Option<u64>> {
     match value.get(field) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Number(number)) if number.as_u64().is_some_and(|n| range.contains(&n)) => {
             Ok(number.as_u64())
         }
-        Some(_) => Err(invalid(format!(
-            "{what} is from {} to {}",
-            range.start(),
-            range.end()
+        Some(_) => Err(invalid(text!(
+            "{what} is from {start} to {end}",
+            what,
+            start = range.start(),
+            end = range.end()
         ))),
     }
 }
@@ -64,7 +65,11 @@ impl SessionSettings {
             Some(Value::String(text)) if text.trim().len() <= 512 => {
                 Some(text.trim().to_string()).filter(|text| !text.is_empty())
             }
-            Some(_) => return Err(invalid("The default schema is a name of up to 512 letters")),
+            Some(_) => {
+                return Err(invalid(text!(
+                    "The default schema is a name of up to 512 letters"
+                )));
+            }
         };
         let startup = match value.get("startupQueries") {
             None | Some(Value::Null) => Vec::new(),
@@ -74,29 +79,40 @@ impl SessionSettings {
                     Value::String(text) if text.len() <= STARTUP_QUERY_BYTES => {
                         Ok(text.trim().to_string())
                     }
-                    _ => Err(invalid(format!(
-                        "Each startup query is a text of up to {} KB",
-                        STARTUP_QUERY_BYTES / 1024
+                    _ => Err(invalid(text!(
+                        "Each startup query is a text of up to {value} KB",
+                        value = STARTUP_QUERY_BYTES / 1024
                     ))),
                 })
                 .filter(|query| query.as_ref().map_or(true, |text| !text.is_empty()))
                 .collect::<Result<_>>()?,
             Some(_) => {
-                return Err(invalid(format!(
-                    "A connection has up to {STARTUP_QUERIES} startup queries"
+                return Err(invalid(text!(
+                    "A connection has up to {startup_queries} startup queries",
+                    startup_queries = STARTUP_QUERIES
                 )));
             }
         };
         for query in &startup {
             check_startup(query, dialect, read_only)?;
         }
-        let keep_alive = seconds(value, "keepAliveSeconds", KEEP_ALIVE_SECONDS, "Keep alive")?;
-        let idle = seconds(value, "idleMinutes", IDLE_MINUTES, "Closing when unused")?;
+        let keep_alive = seconds(
+            value,
+            "keepAliveSeconds",
+            KEEP_ALIVE_SECONDS,
+            text!("Keep alive"),
+        )?;
+        let idle = seconds(
+            value,
+            "idleMinutes",
+            IDLE_MINUTES,
+            text!("Closing when unused"),
+        )?;
         let connect = seconds(
             value,
             "connectTimeoutSeconds",
             CONNECT_SECONDS,
-            "The time to connect",
+            text!("The time to connect"),
         )?;
         Ok(Self {
             default_schema,
@@ -125,14 +141,16 @@ impl SessionSettings {
 /// A startup query is one statement; on a read-only connection it reads or sets the session.
 fn check_startup(query: &str, dialect: Dialect, read_only: bool) -> Result<()> {
     if split(query, dialect).len() > 1 {
-        return Err(invalid(format!(
-            "Write one statement in each startup query: {query}"
+        return Err(invalid(text!(
+            "Write one statement in each startup query: {query}",
+            query
         )));
     }
     let kind = classify(query, dialect).kind;
     if read_only && !matches!(kind, StatementKind::Read | StatementKind::Session) {
-        return Err(invalid(format!(
-            "A read-only connection only reads or sets the session as it opens: {query}"
+        return Err(invalid(text!(
+            "A read-only connection only reads or sets the session as it opens: {query}",
+            query
         )));
     }
     Ok(())

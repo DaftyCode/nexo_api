@@ -1,5 +1,6 @@
 //! Kinds of documents stored in a workspace.
 use super::*;
+use crate::text;
 
 /// Kinds of documents stored in a workspace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -161,7 +162,7 @@ impl DocumentKind {
         Self::ALL
             .into_iter()
             .find(|kind| kind.as_str() == value)
-            .ok_or_else(|| Error::Validation("Unknown resource kind".into()))
+            .ok_or_else(|| Error::Validation(text!("Unknown resource kind")))
     }
     /// History entries (of requests and of queries) and run reports never change after they
     /// are written. A session changes with every tab moved or edited: only its last state

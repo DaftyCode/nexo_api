@@ -78,7 +78,9 @@
               />
             }
             @if (message.failed) {
-              <p class="ai-message-failed" role="alert">{{ message.failed | transloco }}</p>
+              <p class="ai-message-failed" role="alert">
+                {{ message.failed | message: message.failedText }}
+              </p>
             }
             @if (note(message.stop); as stopped) {
               <p class="muted">{{ stopped | transloco }}</p>

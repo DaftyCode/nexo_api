@@ -179,8 +179,12 @@ pub fn row(bytes: &[u8], fields: &[Field]) -> nexo_driver_sdk::Result<Vec<Value>
         .iter()
         .enumerate()
         .map(|(index, field)| {
-            cell(tuple.get(index), field)
-                .ok_or_else(|| crate::msgpack::broken(&format!("a value of column {}", field.name)))
+            cell(tuple.get(index), field).ok_or_else(|| {
+                crate::msgpack::broken(nexo_driver_sdk::text!(
+                    "a value of column {column}",
+                    column = field.name
+                ))
+            })
         })
         .collect()
 }

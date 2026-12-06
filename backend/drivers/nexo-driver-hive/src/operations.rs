@@ -7,7 +7,7 @@ use crate::{
     session::{Session, check, failure},
     thrift::{Builder, Thrift},
 };
-use nexo_driver_sdk::{Column, DriverError, Result, Value, limits};
+use nexo_driver_sdk::{Column, DriverError, Result, Value, limits, text};
 use std::time::Instant;
 
 /// `TOperationState` of `TCLIService.thrift`.
@@ -54,7 +54,7 @@ impl Session {
         let answer = self.call(name, request).await?;
         check(&answer)?;
         let handle = answer.field(2).cloned().ok_or_else(|| {
-            DriverError::network(format!("HiveServer2 started nothing for {name}"))
+            DriverError::network(text!("HiveServer2 started nothing for {name}", name))
         })?;
         let has_rows = handle.field(3).and_then(Thrift::bool).unwrap_or(true);
         Ok(Operation { handle, has_rows })
@@ -71,7 +71,7 @@ impl Session {
             match answer.field(2).and_then(Thrift::i32) {
                 Some(state::FINISHED) => return Ok(()),
                 Some(state::CANCELED | state::CLOSED) => {
-                    return Err(DriverError::cancelled("The statement was cancelled"));
+                    return Err(DriverError::cancelled(text!("The statement was cancelled")));
                 }
                 Some(state::ERROR | state::TIMEDOUT) => {
                     let message = answer
@@ -84,9 +84,9 @@ impl Session {
             }
             if started.elapsed() > limits::STATEMENT {
                 let _ = self.cancel(operation).await;
-                return Err(DriverError::timeout(format!(
-                    "The statement ran longer than {} seconds",
-                    limits::STATEMENT.as_secs()
+                return Err(DriverError::timeout(text!(
+                    "The statement ran longer than {value} seconds",
+                    value = limits::STATEMENT.as_secs()
                 )));
             }
             tokio::time::sleep(Session::backoff(attempt)).await;

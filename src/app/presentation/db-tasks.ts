@@ -23,6 +23,7 @@ import { DbSection } from './db-panel/section';
 import { DbTaskForm } from './db-tasks/form';
 import { PanelTask } from './panel-task';
 import { success } from './workspace-state';
+import { MessagePipe } from './message-pipe';
 
 /**
  * «Tasks» of the database section (DB-31): every saved task of the workspace by folder, with
@@ -30,7 +31,7 @@ import { success } from './workspace-state';
  * editor of a new one. Scheduled tasks run only while Nexo is open.
  */
 @Component({
-  imports: [TranslocoPipe, DatePipe, DbTaskForm],
+  imports: [MessagePipe, TranslocoPipe, DatePipe, DbTaskForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-db-tasks',
   templateUrl: './db-tasks.html',

@@ -1,7 +1,7 @@
 //! One end of the conversation: it sends requests and waits for their answers, and answers
 //! the other side's requests, several at a time.
 use crate::{
-    DriverError, Result,
+    DriverError, Result, text,
     wire::{Message, read_line},
 };
 use async_trait::async_trait;
@@ -52,7 +52,7 @@ impl Drop for Forget<'_> {
 }
 
 fn closed() -> DriverError {
-    DriverError::closed("The driver connection is closed")
+    DriverError::closed(text!("The driver connection is closed"))
 }
 
 impl Peer {

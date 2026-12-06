@@ -8,7 +8,7 @@ use crate::{
     runner::{ScriptDatabases, databases},
     scripts::ScriptSession,
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value, json};
 use std::{
     sync::{Arc, atomic::AtomicBool},
@@ -50,21 +50,23 @@ pub async fn run(databases: ScriptDatabases, payload: Value) -> Result<Value> {
             let outcome = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-                .map_err(|error| Error::Infrastructure(error.to_string()))
+                .map_err(|error| {
+                    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+                })
                 .and_then(|runtime| runtime.block_on(command(&databases, &payload)));
             let _ = sender.send(outcome);
         })
-        .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?;
     receiver
         .await
-        .map_err(|_| Error::Infrastructure("The shell stopped".into()))?
+        .map_err(|_| Error::Infrastructure(text!("The shell stopped")))?
 }
 
 async fn command(databases: &ScriptDatabases, payload: &Value) -> Result<Value> {
     let text = |key: &str| payload[key].as_str().unwrap_or_default().to_string();
     let source = text("command");
     if source.trim().is_empty() {
-        return Err(Error::Validation("Write a command".into()));
+        return Err(Error::Validation(text!("Write a command")));
     }
     let started = Instant::now();
     let seed = json!({
@@ -94,8 +96,9 @@ async fn command(databases: &ScriptDatabases, payload: &Value) -> Result<Value> 
         for (id, call) in queued {
             calls += 1;
             if calls > CALLS {
-                return Err(Error::Validation(format!(
-                    "A command makes at most {CALLS} calls to the database"
+                return Err(Error::Validation(text!(
+                    "A command makes at most {calls} calls to the database",
+                    calls = CALLS
                 )));
             }
             let answer = databases::call(
@@ -113,9 +116,11 @@ async fn command(databases: &ScriptDatabases, payload: &Value) -> Result<Value> 
         }
     }
     let output: Value = serde_json::from_str(&session.output()?)
-        .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?;
     if let Some(error) = output["error"].as_str() {
-        return Err(Error::Validation(error.to_string()));
+        return Err(Error::Validation(nexo_domain::Text::verbatim(
+            error.to_string(),
+        )));
     }
     let logs: Vec<Value> = session.snapshot()?["logs"]
         .as_array()

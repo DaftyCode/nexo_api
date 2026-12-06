@@ -10,7 +10,7 @@ mod rows;
 pub use merge::{Conflict, Merged, merge};
 pub use rows::merge_rows;
 
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 use serde_json::{Value, json};
 
 /// What the file says it is, and the version of its format.
@@ -46,22 +46,22 @@ pub fn associated_data() -> Vec<u8> {
 /// What a file holds, or why it is not a shared collection Nexo can read.
 pub fn read(file: &Value) -> Result<Envelope> {
     if file["nexo"] != FORMAT {
-        return Err(Error::Validation(
-            "This file is not a collection shared by Nexo".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "This file is not a collection shared by Nexo"
+        )));
     }
     if file["version"]
         .as_u64()
         .is_none_or(|version| version > VERSION)
     {
-        return Err(Error::Validation(
-            "This shared collection was written by a newer Nexo: update Nexo to open it".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "This shared collection was written by a newer Nexo: update Nexo to open it"
+        )));
     }
     if let Some(sealed) = file["sealed"].as_object() {
         let text = |name: &str| sealed.get(name).and_then(Value::as_str).unwrap_or_default();
         if text("alg") != "A256GCM" || text("nonce").is_empty() || text("data").is_empty() {
-            return Err(Error::Validation("The shared collection is damaged".into()));
+            return Err(Error::Validation(text!("The shared collection is damaged")));
         }
         return Ok(Envelope::Sealed {
             nonce: text("nonce").into(),
@@ -69,7 +69,7 @@ pub fn read(file: &Value) -> Result<Envelope> {
         });
     }
     if !file["content"]["collection"].is_object() {
-        return Err(Error::Validation("The shared collection is damaged".into()));
+        return Err(Error::Validation(text!("The shared collection is damaged")));
     }
     Ok(Envelope::Plain(file["content"].clone()))
 }
@@ -82,7 +82,7 @@ pub fn key_text(key: &[u8; 32]) -> String {
 
 /// The 32 bytes of a team key, from the text people paste.
 pub fn parse_key(text: &str) -> Result<[u8; 32]> {
-    let invalid = || Error::Validation("This is not a team key of Nexo".into());
+    let invalid = || Error::Validation(text!("This is not a team key of Nexo"));
     let hex = text.trim().strip_prefix(KEY_PREFIX).ok_or_else(invalid)?;
     if hex.len() != 64 || !hex.is_ascii() {
         return Err(invalid());

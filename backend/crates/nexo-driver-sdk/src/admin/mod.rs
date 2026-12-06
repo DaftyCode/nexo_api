@@ -11,7 +11,7 @@ mod tests;
 
 pub use run::{kill, locks, sessions};
 
-use crate::{DriverError, Result, Value};
+use crate::{DriverError, Result, Value, text};
 use serde::{Deserialize, Serialize};
 
 /// Sessions and waits read at most, so a busy server does not flood the interface.
@@ -162,5 +162,5 @@ pub fn numeric_id(id: &str) -> Result<i64> {
         .parse::<i64>()
         .ok()
         .filter(|number| *number > 0)
-        .ok_or_else(|| DriverError::invalid(format!("{id} is not the id of a session")))
+        .ok_or_else(|| DriverError::invalid(text!("{id} is not the id of a session", id)))
 }

@@ -6,6 +6,7 @@ mod postgres;
 use super::*;
 #[cfg(unix)]
 use nexo_domain::native::{self, Backup, Target};
+use nexo_domain::text;
 #[cfg(unix)]
 use serde_json::json;
 use std::{net::SocketAddr, time::Duration};
@@ -20,7 +21,10 @@ impl NetworkPolicy for Policy {
     async fn check_destination(&self, host: &str, port: u16) -> Result<()> {
         self.checked.lock().unwrap().push((host.into(), port));
         if host == "blocked.test" {
-            return Err(Error::Validation(format!("Destination {host} is blocked")));
+            return Err(Error::Validation(text!(
+                "Destination {host} is blocked",
+                host
+            )));
         }
         Ok(())
     }

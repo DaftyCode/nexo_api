@@ -122,6 +122,12 @@ describe('the AI assistant', () => {
             { role: 'user', text: 'Why?' },
             { role: 'assistant', text: 'Because', stop: 'stopped' },
             { role: 'assistant', text: 'So', thinking: 'Why', thought: 4, failed: 'Late' },
+            {
+              role: 'assistant',
+              text: '',
+              failed: 'Gone',
+              failedText: { text: 'Gone', template: 'Gone' },
+            },
             { role: 'assistant', text: 'Odd', thinking: 5, thought: 'long', stop: 1 },
             { role: 'system', text: 'x' },
             { role: 'user' },
@@ -137,6 +143,12 @@ describe('the AI assistant', () => {
         { role: 'user', text: 'Why?' },
         { role: 'assistant', text: 'Because', stop: 'stopped' },
         { role: 'assistant', text: 'So', thinking: 'Why', thought: 4, failed: 'Late' },
+        {
+          role: 'assistant',
+          text: '',
+          failed: 'Gone',
+          failedText: { text: 'Gone', template: 'Gone' },
+        },
         { role: 'assistant', text: 'Odd' },
       ],
     });

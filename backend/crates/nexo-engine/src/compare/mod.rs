@@ -9,6 +9,7 @@ pub use schema::infer_schema;
 use nexo_domain::{
     Error, Result,
     diff::{self, Pattern},
+    text,
 };
 use serde_json::{Map, Value, json};
 
@@ -48,16 +49,18 @@ fn texts(list: &Value) -> Result<Vec<String>> {
         .map(String::from)
         .collect();
     if texts.len() > MAX_IGNORED {
-        return Err(Error::Validation(format!(
-            "A comparison leaves out {MAX_IGNORED} paths and {MAX_IGNORED} headers at most"
+        return Err(Error::Validation(text!(
+            "A comparison leaves out {max_ignored} paths and {max_ignored} headers at most",
+            max_ignored = MAX_IGNORED
         )));
     }
     if texts
         .iter()
         .any(|text| text.chars().count() > MAX_IGNORED_TEXT)
     {
-        return Err(Error::Validation(format!(
-            "A path or header to leave out has {MAX_IGNORED_TEXT} characters at most"
+        return Err(Error::Validation(text!(
+            "A path or header to leave out has {max_ignored_text} characters at most",
+            max_ignored_text = MAX_IGNORED_TEXT
         )));
     }
     Ok(texts)
@@ -73,6 +76,9 @@ fn status(source: &Value, target: &Value) -> Value {
         });
         if let Some(error) = response["error"].as_str().filter(|e| !e.is_empty()) {
             side["error"] = json!(error);
+            if response["errorText"].is_object() {
+                side["errorText"] = response["errorText"].clone();
+            }
         }
         side
     };

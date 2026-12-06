@@ -3,6 +3,7 @@
 use nexo_domain::{
     Error, Result,
     schema::{SchemaOptions, infer},
+    text,
 };
 use serde_json::{Value, json};
 
@@ -15,8 +16,9 @@ pub fn infer_schema(payload: &Value) -> Result<Value> {
         .map(Vec::as_slice)
         .unwrap_or_default();
     if samples.is_empty() || samples.len() > MAX_SAMPLES {
-        return Err(Error::Validation(format!(
-            "A schema is read from 1 to {MAX_SAMPLES} JSON responses"
+        return Err(Error::Validation(text!(
+            "A schema is read from 1 to {max_samples} JSON responses",
+            max_samples = MAX_SAMPLES
         )));
     }
     let options = SchemaOptions {

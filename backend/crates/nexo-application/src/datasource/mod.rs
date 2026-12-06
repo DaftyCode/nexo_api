@@ -44,6 +44,7 @@ use crate::{
 use nexo_domain::{
     Error, Result, WorkspaceId,
     sql::{Dialect, StatementKind, classify, split, statement_at},
+    text,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -57,7 +58,8 @@ pub(crate) fn classify_sql(sql: &str, driver: &str) -> StatementKind {
 
 /// Reads a payload already checked against its type.
 fn read<T: DeserializeOwned>(payload: Value) -> Result<T> {
-    serde_json::from_value(payload).map_err(|error| Error::Validation(error.to_string()))
+    serde_json::from_value(payload)
+        .map_err(|error| Error::Validation(nexo_domain::Text::verbatim(error.to_string())))
 }
 
 /// An answer of a session's driver without the session's vault values.
@@ -92,7 +94,7 @@ impl Application {
             return split_script(read(payload)?);
         }
         let sources = self.datasources.clone().ok_or_else(|| {
-            Error::Unavailable("Database connections are not available here".into())
+            Error::Unavailable(text!("Database connections are not available here"))
         })?;
         let sources = sources.as_ref();
         // A session whose connection closed is opened again on its next use (DB-25).
@@ -181,8 +183,9 @@ impl Application {
             Operation::DbKvCommand => self.kv_command(sources, read(payload)?).await,
             Operation::DbKvSubscribe => self.kv_subscribe(sources, read(payload)?).await,
             Operation::DbRestRequest => self.rest_request(sources, read(payload)?).await,
-            _ => Err(Error::Validation(format!(
-                "{operation} is not an operation of the database connections"
+            _ => Err(Error::Validation(text!(
+                "{operation} is not an operation of the database connections",
+                operation
             ))),
         }
     }
@@ -273,8 +276,7 @@ impl Application {
                 Ok(value)
             }
             Err(error) => {
-                let message = error.to_string();
-                self.record_statement(&session, &payload.sql, took, Err(message))
+                self.record_statement(&session, &payload.sql, took, Err(error.text()))
                     .await;
                 Err(error)
             }

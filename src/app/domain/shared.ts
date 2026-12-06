@@ -1,3 +1,4 @@
+import { Message } from './messages';
 import type { CollectionItem } from './models';
 
 /**
@@ -15,6 +16,8 @@ export interface SharedLink {
   environments: string[];
   conflicts: { id: string; name: string }[];
   error?: string | null;
+  /** The same, as the message to translate. */
+  errorText?: Message | null;
   synced?: number | null;
 }
 

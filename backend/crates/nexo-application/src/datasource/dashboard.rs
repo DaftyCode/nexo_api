@@ -12,6 +12,7 @@ use crate::{
 use nexo_domain::{
     Error, Result,
     sql::{Dialect, StatementKind, classify, split},
+    text,
 };
 use serde_json::{Value, json};
 
@@ -39,15 +40,14 @@ impl Application {
         let dialect = Dialect::parse(&session.driver);
         let statements = split(&payload.sql, dialect);
         let [statement] = statements.as_slice() else {
-            return Err(Error::Validation(
-                "A panel runs one query: write a single statement".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "A panel runs one query: write a single statement"
+            )));
         };
         if classify(&statement.text, dialect).kind != StatementKind::Read {
-            return Err(Error::Validation(
+            return Err(Error::Validation(text!(
                 "A panel only reads: its query may not change data, structure or the session"
-                    .into(),
-            ));
+            )));
         }
         let request = StatementRequest {
             statement: payload.statement,

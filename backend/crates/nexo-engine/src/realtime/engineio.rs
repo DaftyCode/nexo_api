@@ -1,5 +1,6 @@
 //! Engine.IO transports under Socket.IO: HTTP long polling and the upgrade to WebSocket.
 use super::*;
+use nexo_domain::text;
 
 /// The Engine.IO endpoint of a Socket.IO URL: its `path` (`/socket.io/` by default) with
 /// `EIO=4`, without the namespace, which travels in the packets.
@@ -59,7 +60,7 @@ impl Polling {
             Some(crate::socketio::Frame::Text(text)) => crate::socketio::handshake(&text),
             _ => None,
         }
-        .ok_or_else(|| invalid("The server did not open a long-polling session"))?;
+        .ok_or_else(|| invalid(text!("The server did not open a long-polling session")))?;
         polling.sid = open.sid;
         polling.upgrades = open.upgrades;
         polling.buffered = frames.collect();
@@ -120,8 +121,10 @@ impl Polling {
         if (200..300).contains(&status) {
             Ok(body)
         } else {
-            Err(invalid(format!(
-                "Long polling failed (HTTP {status}): {body}"
+            Err(invalid(text!(
+                "Long polling failed (HTTP {status}): {body}",
+                status,
+                body
             )))
         }
     }

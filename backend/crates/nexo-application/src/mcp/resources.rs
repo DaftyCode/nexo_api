@@ -234,8 +234,9 @@ impl Application {
     /// Pretty JSON with every vault value replaced. Without the vault's list the text is not
     /// shared, since nothing could be checked.
     pub(crate) async fn redacted(&self, value: &Value) -> Result<String> {
-        let mut text = serde_json::to_string_pretty(value)
-            .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        let mut text = serde_json::to_string_pretty(value).map_err(|error| {
+            Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+        })?;
         for secret in self.secrets.secrets().await? {
             let Ok(secret) = self.secrets.resolve(&secret.name).await else {
                 continue;

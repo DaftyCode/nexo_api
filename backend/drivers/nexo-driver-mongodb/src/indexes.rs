@@ -9,6 +9,7 @@ use crate::{
 use bson::{Bson, Document, doc};
 use mongodb::Client;
 use nexo_driver_sdk::document::{IndexChange, IndexDetail};
+use nexo_driver_sdk::text;
 use std::collections::HashMap;
 
 /// Options of `createIndexes` Nexo passes on; anything else is refused by name.
@@ -142,14 +143,14 @@ pub async fn change(client: &Client, change: IndexChange) -> Result<()> {
             check_name(&collection, "collection")?;
             let keys = document(Some(keys), "index keys")?.unwrap_or_default();
             if keys.is_empty() {
-                return Err(Error::Validation(
-                    "Add at least one field to the index keys".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "Add at least one field to the index keys"
+                )));
             }
             let mut index = doc! {"key": keys.clone()};
             for (key, value) in document(options, "index options")?.unwrap_or_default() {
                 if !INDEX_OPTIONS.contains(&key.as_str()) {
-                    return Err(Error::Validation(format!("Unknown index option {key}")));
+                    return Err(Error::Validation(text!("Unknown index option {key}", key)));
                 }
                 index.insert(key, value);
             }
@@ -174,7 +175,7 @@ pub async fn change(client: &Client, change: IndexChange) -> Result<()> {
             check_name(&database, "database")?;
             check_name(&collection, "collection")?;
             if name == ID_INDEX {
-                return Err(Error::Validation("The _id index cannot be hidden".into()));
+                return Err(Error::Validation(text!("The _id index cannot be hidden")));
             }
             client
                 .database(&database)
@@ -193,11 +194,11 @@ pub async fn change(client: &Client, change: IndexChange) -> Result<()> {
             check_name(&database, "database")?;
             check_name(&collection, "collection")?;
             if name == ID_INDEX {
-                return Err(Error::Validation("The _id index cannot be dropped".into()));
+                return Err(Error::Validation(text!("The _id index cannot be dropped")));
             }
             // By name only: `*` would drop every index.
             if name.trim().is_empty() || name == "*" {
-                return Err(Error::Validation("Name the index to drop".into()));
+                return Err(Error::Validation(text!("Name the index to drop")));
             }
             client
                 .database(&database)

@@ -3,6 +3,7 @@
 use crate::{
     Driver, DriverError, Handler, HostLink, Peer, Result, limits, methods,
     protocol::{ConnectParams, TreeNodes},
+    text,
 };
 use async_trait::async_trait;
 use serde::{Serialize, de::DeserializeOwned};
@@ -17,11 +18,11 @@ struct Dispatcher<D> {
 
 fn read<T: DeserializeOwned>(params: Value) -> Result<T> {
     serde_json::from_value(params)
-        .map_err(|error| DriverError::invalid(format!("Invalid request: {error}")))
+        .map_err(|error| DriverError::invalid(text!("Invalid request: {error}", error)))
 }
 fn write<T: Serialize>(answer: T) -> Result<Value> {
     serde_json::to_value(answer)
-        .map_err(|error| DriverError::internal(format!("Unwritable answer: {error}")))
+        .map_err(|error| DriverError::internal(text!("Unwritable answer: {error}", error)))
 }
 
 #[async_trait]

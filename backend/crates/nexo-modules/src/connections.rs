@@ -47,9 +47,11 @@ pub struct Destination {
     pub allowed: bool,
     /// The addresses it may use, when allowed.
     pub addresses: Vec<String>,
-    /// Why it was refused.
+    /// Why it was refused, in English, and as the message the interface translates.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason_text: Option<serde_json::Value>,
 }
 
 pub(crate) struct Connection {
@@ -89,17 +91,20 @@ impl Connections {
     pub fn open(&self, name: &str, connection: Connection) -> Result<()> {
         let mut connections = self.open.lock().unwrap();
         if name.is_empty() || name.len() > 128 {
-            return Err(DriverError::invalid("Invalid connection name"));
+            return Err(DriverError::invalid(nexo_driver_sdk::text!(
+                "Invalid connection name"
+            )));
         }
         if connections.contains_key(name) {
-            return Err(DriverError::invalid(format!(
-                "The connection {name} is already open"
+            return Err(DriverError::invalid(nexo_driver_sdk::text!(
+                "The connection {name} is already open",
+                name
             )));
         }
         if connections.len() >= limits::CONNECTIONS {
-            return Err(DriverError::invalid(format!(
-                "There are already {} database connections open; close one first",
-                limits::CONNECTIONS
+            return Err(DriverError::invalid(nexo_driver_sdk::text!(
+                "There are already {value} database connections open; close one first",
+                value = limits::CONNECTIONS
             )));
         }
         connections.insert(name.to_owned(), connection);

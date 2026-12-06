@@ -1,5 +1,5 @@
 use crate::{
-    DriverError, ErrorCode,
+    DriverError, ErrorCode, text,
     wire::{MAX_LINE, Message, read_line},
 };
 use serde_json::json;
@@ -23,7 +23,9 @@ fn messages_survive_their_line() {
         },
         Message::Response {
             id: 9,
-            outcome: Err(DriverError::syntax("near FROM").with_detail(json!({"position": 12}))),
+            outcome: Err(
+                DriverError::syntax(text!("near FROM")).with_detail(json!({"position": 12}))
+            ),
         },
         Message::Notification {
             method: "log".into(),
@@ -70,7 +72,7 @@ fn what_is_not_a_message_is_refused() {
 fn error_codes_are_lower_case_words() {
     let line = Message::Response {
         id: 1,
-        outcome: Err(DriverError::new(ErrorCode::Unsupported, "no")),
+        outcome: Err(DriverError::new(ErrorCode::Unsupported, text!("no"))),
     }
     .to_line();
     assert!(line.contains(r#""code":"unsupported""#), "{line}");

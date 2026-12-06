@@ -67,6 +67,18 @@ describe('comparing databases', () => {
       { text: 'db.compare.warn.checks', params: { v0: 'orders' } },
     ]);
     expect(readWarnings(undefined)).toEqual([]);
+    // A driver's message is read by its template, the key of the catalogs.
+    expect(
+      readWarnings([
+        {
+          text: 'The column a is dropped with its values',
+          template: 'The column {column} is dropped with its values',
+          params: { column: 'a' },
+        },
+      ]),
+    ).toEqual([
+      { text: 'The column {{column}} is dropped with its values', params: { column: 'a' } },
+    ]);
   });
 
   it('finds a table by its path and marks the lines each definition lacks', () => {

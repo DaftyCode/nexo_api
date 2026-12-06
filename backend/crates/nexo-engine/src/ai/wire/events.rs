@@ -1,6 +1,7 @@
 //! What each event of a provider's stream brings to the answer.
 use crate::graphql_sse::Event;
 use nexo_domain::ai::Provider;
+use nexo_domain::{Text, text};
 use serde_json::Value;
 
 /// What an event of a stream brings to the answer.
@@ -17,7 +18,7 @@ pub enum Delta {
         output: u64,
     },
     /// The answer failed while it was written.
-    Failed(String),
+    Failed(Text),
 }
 
 fn usage(input: &Value, output: &Value) -> Option<Delta> {
@@ -71,14 +72,13 @@ pub fn deltas(provider: Provider, event: &Event) -> Vec<Delta> {
             "error" => found.push(Delta::Failed(
                 data["error"]["message"]
                     .as_str()
-                    .unwrap_or("The answer failed")
-                    .into(),
+                    .map_or_else(|| text!("The answer failed"), Text::verbatim),
             )),
             _ => {}
         },
         Provider::Openai | Provider::Compatible | Provider::Local => {
             if let Some(error) = data["error"]["message"].as_str() {
-                found.push(Delta::Failed(error.into()));
+                found.push(Delta::Failed(Text::verbatim(error)));
             }
             for choice in data["choices"].as_array().into_iter().flatten() {
                 // llama.cpp and vLLM name it `reasoning_content`; others `reasoning`.
@@ -119,7 +119,7 @@ pub fn deltas(provider: Provider, event: &Event) -> Vec<Delta> {
                 &data["usageMetadata"]["candidatesTokenCount"],
             ));
             if let Some(error) = data["error"]["message"].as_str() {
-                found.push(Delta::Failed(error.into()));
+                found.push(Delta::Failed(Text::verbatim(error)));
             }
         }
     }

@@ -7,6 +7,7 @@ use aws_lc_rs::hmac;
 use nexo_domain::{
     Error, Result,
     masking::{Masker, Rules},
+    text,
 };
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -32,7 +33,7 @@ async fn key(vault: &Vault, workspace: &str) -> Result<hmac::Key> {
         Err(_) => {
             let mut bytes = [0u8; 32];
             aws_lc_rs::rand::fill(&mut bytes)
-                .map_err(|_| Error::Infrastructure("No randomness for the masking key".into()))?;
+                .map_err(|_| Error::Infrastructure(text!("No randomness for the masking key")))?;
             let secret = crate::hex::encode(bytes);
             vault.put(&name, &secret).await?;
             secret
@@ -75,9 +76,9 @@ pub async fn apply(vault: &Vault, payload: &Value) -> Result<Value> {
         .into_iter()
         .map(|row| match row {
             Value::Array(cells) if cells.len() == columns.len() => Ok(cells),
-            _ => Err(Error::Validation(
-                "Each row has a value for each column".into(),
-            )),
+            _ => Err(Error::Validation(text!(
+                "Each row has a value for each column"
+            ))),
         })
         .collect::<Result<Vec<_>>>()?;
     let kept = masker.rows(&columns, &mut rows);
@@ -85,8 +86,9 @@ pub async fn apply(vault: &Vault, payload: &Value) -> Result<Value> {
 }
 
 fn too_many() -> Error {
-    Error::Validation(format!(
-        "Mask at most {MAX_VALUES} documents or rows at a time"
+    Error::Validation(text!(
+        "Mask at most {max_values} documents or rows at a time",
+        max_values = MAX_VALUES
     ))
 }
 

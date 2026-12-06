@@ -11,7 +11,7 @@ mod scheduler;
 mod tests;
 
 use crate::{Application, operations::Operation, ports::Clock};
-use nexo_domain::{DocumentId, DocumentKind, Error, Result, WorkspaceId, monitor::Schedule};
+use nexo_domain::{DocumentId, DocumentKind, Error, Result, WorkspaceId, monitor::Schedule, text};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{HashMap, VecDeque},
@@ -47,7 +47,7 @@ impl Board {
         self.scheduler
             .get()
             .and_then(|(application, clock)| Some((application.upgrade()?, clock.clone())))
-            .ok_or_else(|| Error::Unavailable("Monitors run only while Nexo is open".into()))
+            .ok_or_else(|| Error::Unavailable(text!("Monitors run only while Nexo is open")))
     }
     /// Marks a monitor as running; `false` when it already was.
     pub(crate) fn begin(&self, id: &str, now: i64) -> bool {
@@ -118,14 +118,15 @@ impl Application {
                     return Err(Error::NotFound);
                 }
                 if !self.start_monitor(document, "manual").await? {
-                    return Err(Error::Validation(
-                        "This monitor is still running; it can run again when it finishes".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "This monitor is still running; it can run again when it finishes"
+                    )));
                 }
                 Ok(json!({"state": "running"}))
             }
-            _ => Err(Error::Validation(format!(
-                "{operation} is not an operation of the monitors"
+            _ => Err(Error::Validation(text!(
+                "{operation} is not an operation of the monitors",
+                operation
             ))),
         }
     }

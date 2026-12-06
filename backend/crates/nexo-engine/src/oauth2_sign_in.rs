@@ -1,5 +1,6 @@
 //! "Get New Access Token", "Manage Tokens" and the browser sign-in of OAuth 2.0.
 use super::*;
+use nexo_domain::text;
 
 impl Engine {
     /// "Get New Access Token" and token refresh for an OAuth 2.0 authorization. Its settings
@@ -16,7 +17,7 @@ impl Engine {
             let refresh = details["refreshToken"]
                 .as_str()
                 .filter(|t| !t.is_empty())
-                .ok_or_else(|| invalid("This token has no refresh token"))?;
+                .ok_or_else(|| invalid(text!("This token has no refresh token")))?;
             let request = oauth2::token_request(&auth, oauth2::Exchange::Refresh(refresh))?;
             let token = self.post_token(request, &restricted).await?;
             return oauth2_tokens::replace(&self.vault, id, &token).await;
@@ -46,7 +47,7 @@ impl Engine {
                 oauth2_tokens::store(&self.vault, payload["name"].as_str().unwrap_or(""), &token)
                     .await
             }
-            other => Err(invalid(format!("Unknown token action: {other}"))),
+            other => Err(invalid(text!("Unknown token action: {other}", other))),
         }
     }
 
@@ -77,8 +78,9 @@ impl Engine {
             "complete" => {
                 let flow = self.oauth2_flows.get(session)?;
                 let pasted = payload["url"].as_str().unwrap_or_default().trim();
-                let url = url::Url::parse(pasted)
-                    .map_err(|_| invalid("Paste the full address the browser returned to"))?;
+                let url = url::Url::parse(pasted).map_err(|_| {
+                    invalid(text!("Paste the full address the browser returned to"))
+                })?;
                 flow.set_returned(oauth2::returned_parameters(&url));
                 self.oauth2_progress(session).await
             }
@@ -91,7 +93,7 @@ impl Engine {
                 self.oauth2_flows.remove(session);
                 Ok(json!({"state": "cancelled"}))
             }
-            other => Err(invalid(format!("Unknown sign-in action: {other}"))),
+            other => Err(invalid(text!("Unknown sign-in action: {other}", other))),
         }
     }
     /// A browser sign-in may only send restricted vault secrets to hosts they allow: in the
@@ -143,11 +145,11 @@ impl Engine {
                     Ok(token) => oauth2_tokens::store(&self.vault, &name, &token).await,
                     Err(error) => Err(error),
                 };
-                flow.finish(outcome.map_err(|error| error.to_string()));
+                flow.finish(outcome.map_err(|error| error.text()));
             } else if flow.expired() {
-                flow.finish(Err(
-                    "The sign-in was not completed within five minutes".into()
-                ));
+                flow.finish(Err(text!(
+                    "The sign-in was not completed within five minutes"
+                )));
             }
         }
         Ok(match flow.outcome() {
@@ -158,7 +160,9 @@ impl Engine {
             }
             Some(Err(error)) => {
                 self.oauth2_flows.remove(session);
-                json!({"state": "error", "error": error})
+                let mut answer = json!({"state": "error"});
+                error.put(&mut answer, "error");
+                answer
             }
         })
     }

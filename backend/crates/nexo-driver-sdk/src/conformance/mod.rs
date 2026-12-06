@@ -44,13 +44,17 @@ struct OpenHost;
 impl Handler for OpenHost {
     async fn request(&self, method: &str, params: Json) -> Result<Json> {
         if method != methods::NET_RESOLVE {
-            return Err(crate::DriverError::unsupported(method));
+            return Err(crate::DriverError::unsupported(crate::text!(
+                "Unknown method {method}",
+                method
+            )));
         }
-        let params: NetResolveParams = serde_json::from_value(params)
-            .map_err(|error| crate::DriverError::invalid(error.to_string()))?;
+        let params: NetResolveParams = serde_json::from_value(params).map_err(|error| {
+            crate::DriverError::invalid(crate::Text::verbatim(error.to_string()))
+        })?;
         let addresses = tokio::net::lookup_host((params.host.as_str(), params.port))
             .await
-            .map_err(|error| crate::DriverError::network(error.to_string()))?
+            .map_err(|error| crate::DriverError::network(crate::Text::verbatim(error.to_string())))?
             .map(|address| address.to_string())
             .collect();
         Ok(json!(NetResolved { addresses }))

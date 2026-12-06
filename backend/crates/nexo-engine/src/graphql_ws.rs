@@ -7,7 +7,7 @@
 //!   `connection_terminate`.
 //!
 //! Only the framing is here, so it can be tested without a network; `realtime` runs it.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value, json};
 
 /// The identifier of the one subscription a connection carries.
@@ -27,8 +27,9 @@ impl Protocol {
         match name.unwrap_or("graphql-transport-ws") {
             "" | "graphql-transport-ws" => Ok(Self::Transport),
             "graphql-ws" | "subscriptions-transport-ws" => Ok(Self::Legacy),
-            other => Err(Error::Validation(format!(
-                "Unknown GraphQL subscription protocol {other}"
+            other => Err(Error::Validation(text!(
+                "Unknown GraphQL subscription protocol {other}",
+                other
             ))),
         }
     }
@@ -60,7 +61,7 @@ impl Operation {
             .trim()
             .to_string();
         if query.is_empty() {
-            return Err(Error::Validation("Enter the subscription to send".into()));
+            return Err(Error::Validation(text!("Enter the subscription to send")));
         }
         Ok(Self {
             query,
@@ -86,14 +87,25 @@ fn object(value: &Value, label: &str) -> Result<Value> {
     let parsed = match value {
         Value::Null => return Ok(Value::Object(Map::new())),
         Value::String(text) if text.trim().is_empty() => return Ok(Value::Object(Map::new())),
-        Value::String(text) => serde_json::from_str(text)
-            .map_err(|error| Error::Validation(format!("{label} must be valid JSON: {error}")))?,
+        Value::String(text) => serde_json::from_str(text).map_err(|error| {
+            Error::Validation(if label == "GraphQL variables" {
+                text!("GraphQL variables must be valid JSON: {error}", error)
+            } else {
+                text!("Connection parameters must be valid JSON: {error}", error)
+            })
+        })?,
         other => other.clone(),
     };
     if parsed.is_object() {
         Ok(parsed)
+    } else if label == "GraphQL variables" {
+        Err(Error::Validation(text!(
+            "GraphQL variables must be a JSON object"
+        )))
     } else {
-        Err(Error::Validation(format!("{label} must be a JSON object")))
+        Err(Error::Validation(text!(
+            "Connection parameters must be a JSON object"
+        )))
     }
 }
 

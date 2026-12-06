@@ -5,6 +5,7 @@
  * the code of an answer and the tools it reads with.
  */
 import { AiStep, readSteps } from './ai/tools';
+import { Message, readMessage } from './messages';
 
 export { LOCAL_MODELS, MODEL_SIZES, betterLocalModel, byteSize, localReady } from './ai/local';
 export type { LocalAiStatus } from './ai/local';
@@ -121,6 +122,8 @@ export interface AiMessage {
   thought?: number;
   /** Why an answer failed, in the provider's or Nexo's words. */
   failed?: string;
+  /** The same, as the message to translate, when Nexo wrote it. */
+  failedText?: Message;
   /** Why an answer ended early: `refusal`, `max_tokens`, `length`, `stopped`… */
   stop?: string;
   /** The tools it read with, in order. */
@@ -239,13 +242,14 @@ export function readConversation(document: {
           ['user', 'assistant'].includes((message as AiMessage).role) &&
           typeof (message as AiMessage).text === 'string',
       )
-      .map(({ role, text, thinking, thought, failed, stop, steps }) => ({
+      .map(({ role, text, thinking, thought, failed, failedText, stop, steps }) => ({
         role,
         text,
         ...(readSteps(steps) ? { steps: readSteps(steps) } : {}),
         ...(typeof thinking === 'string' && thinking ? { thinking } : {}),
         ...(typeof thought === 'number' ? { thought } : {}),
         ...(typeof failed === 'string' ? { failed } : {}),
+        ...(readMessage(failedText) ? { failedText: readMessage(failedText) } : {}),
         ...(typeof stop === 'string' ? { stop } : {}),
       })),
   };

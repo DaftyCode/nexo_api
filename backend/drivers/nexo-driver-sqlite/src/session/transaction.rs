@@ -5,6 +5,7 @@ use crate::errors::database;
 use nexo_driver_sdk::{
     DriverError, Result,
     statements::{TransactionAction, TransactionState},
+    text,
 };
 
 /// How a transaction begins: SQLite's transactions are serializable; `immediate` and
@@ -17,9 +18,10 @@ fn begin_statement(isolation: Option<&str>) -> Result<&'static str> {
         None | Some("" | "serializable" | "deferred") => Ok("BEGIN"),
         Some("immediate") => Ok("BEGIN IMMEDIATE"),
         Some("exclusive") => Ok("BEGIN EXCLUSIVE"),
-        Some(other) => Err(DriverError::unsupported(format!(
+        Some(other) => Err(DriverError::unsupported(text!(
             "SQLite has no isolation level {other}: its transactions are serializable \
-             (deferred, immediate or exclusive)"
+             (deferred, immediate or exclusive)",
+            other
         ))),
     }
 }
@@ -33,7 +35,7 @@ pub(super) fn run(
     let sql = match action {
         TransactionAction::Status => None,
         TransactionAction::Begin if open => {
-            return Err(DriverError::invalid("A transaction is already open"));
+            return Err(DriverError::invalid(text!("A transaction is already open")));
         }
         TransactionAction::Begin => Some(begin_statement(isolation.as_deref())?),
         TransactionAction::Commit | TransactionAction::Auto if open => Some("COMMIT"),

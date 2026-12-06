@@ -18,7 +18,7 @@ tokio.workspace = true
 # DuckDB compiled in, with its JSON and Parquet readers; without httpfs nor any extension
 # loaded from the network (DB-30). Excel workbooks are read with calamine (pure Rust).
 duckdb = { version = "~1.20001.0", default-features = false, features = ["bundled", "json", "parquet"] }
-calamine = { version = "0.38.0", default-features = false }
+calamine = { version = "0.39.0", default-features = false }
 
 [dev-dependencies]
 nexo-driver-sdk = { path = "../../crates/nexo-driver-sdk", features = ["conformance"] }

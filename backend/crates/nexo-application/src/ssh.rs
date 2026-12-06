@@ -3,7 +3,7 @@
 //! user and vault secrets in `sshProfiles` just before the operation runs; clients cannot send
 //! them, and only profiles of the payload's workspace are read.
 use crate::Application;
-use nexo_domain::{DocumentId, DocumentKind, Error, Result, WorkspaceId};
+use nexo_domain::{DocumentId, DocumentKind, Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
@@ -59,7 +59,7 @@ impl Application {
         }
         let workspace =
             WorkspaceId::parse(workspace.ok_or_else(|| {
-                Error::Validation("Choose a workspace for this operation".into())
+                Error::Validation(text!("Choose a workspace for this operation"))
             })?)?;
         let mut profiles = Map::new();
         for id in ids {

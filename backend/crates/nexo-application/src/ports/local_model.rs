@@ -35,6 +35,9 @@ pub struct LocalStatus {
     /// the smallest does not fit.
     pub recommended: Option<String>,
     pub reason: Option<String>,
+    /// The error of `reason`, as the message the interface translates.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason_text: Option<serde_json::Value>,
     pub devices: Vec<LocalDevice>,
     /// The GPU chosen, by its id.
     pub device: Option<String>,
@@ -49,6 +52,8 @@ pub struct LocalStatus {
     pub total: u64,
     /// Why the last installation or start failed.
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_text: Option<serde_json::Value>,
 }
 
 /// The server of the model: where it listens on loopback and the key of this start.

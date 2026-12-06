@@ -97,15 +97,19 @@ pub struct MockColumn {
 }
 
 fn invalid(column: &str, why: &str) -> Error {
-    Error::Validation(format!("The test data of {column}: {why}"))
+    Error::Validation(crate::text!(
+        "The test data of {column}: {why}",
+        column,
+        why
+    ))
 }
 
 /// Checks the generators of a run before anything is made.
 pub fn validate(columns: &[MockColumn]) -> Result<()> {
     if columns.is_empty() {
-        return Err(Error::Validation(
-            "Choose at least one column to fill".into(),
-        ));
+        return Err(Error::Validation(crate::text!(
+            "Choose at least one column to fill"
+        )));
     }
     for column in columns {
         let name = column.name.as_str();

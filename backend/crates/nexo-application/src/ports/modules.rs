@@ -59,9 +59,11 @@ pub struct InstallProgress {
     /// Bytes downloaded so far, of `total`.
     pub received: u64,
     pub total: u64,
-    /// Why it failed.
+    /// Why it failed, in English, and as the message the interface translates.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error_text: Option<serde_json::Value>,
 }
 impl InstallProgress {
     pub fn idle(id: &str) -> Self {
@@ -71,6 +73,7 @@ impl InstallProgress {
             received: 0,
             total: 0,
             error: None,
+            error_text: None,
         }
     }
 }

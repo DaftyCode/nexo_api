@@ -119,7 +119,7 @@
                         · {{ 'db.task.differences' | transloco: { v0: run.differences } }}
                       }
                       @if (run.error) {
-                        <span class="db-tasks-error">{{ run.error | transloco }}</span>
+                        <span class="db-tasks-error">{{ run.error | message: run.errorText }}</span>
                       }
                       @if (run.statement) {
                         <code>{{ run.statement }}</code>

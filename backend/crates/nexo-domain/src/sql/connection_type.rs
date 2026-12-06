@@ -3,7 +3,7 @@
 //! `connection-type` documents `{color, autoCommit, confirmWrites, confirmStructure, readOnly,
 //! timeoutSeconds}`. A connection names one by its `type`: a built-in name or a document id.
 use super::ConnectionType;
-use crate::{DocumentId, Error, Result};
+use crate::{DocumentId, Error, Result, text};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -38,8 +38,9 @@ impl TypeRules {
         let flag = |field: &str| match value.get(field) {
             None | Some(Value::Null) => Ok(false),
             Some(Value::Bool(flag)) => Ok(*flag),
-            Some(_) => Err(Error::Validation(format!(
-                "The rule {field} of a connection type is yes or no"
+            Some(_) => Err(Error::Validation(text!(
+                "The rule {field} of a connection type is yes or no",
+                field
             ))),
         };
         let timeout = match value.get("timeoutSeconds") {
@@ -50,15 +51,15 @@ impl TypeRules {
                 seconds.as_u64().map(Duration::from_secs)
             }
             Some(_) => {
-                return Err(Error::Validation(
-                    "The statement time limit is from 1 to 3600 seconds".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "The statement time limit is from 1 to 3600 seconds"
+                )));
             }
         };
         match value.get("color") {
             None | Some(Value::Null) => {}
             Some(Value::String(color)) if color.len() <= 32 => {}
-            Some(_) => return Err(Error::Validation("The color of a type is a name".into())),
+            Some(_) => return Err(Error::Validation(text!("The color of a type is a name"))),
         }
         Ok(Self {
             auto_commit: flag("autoCommit")?,
@@ -86,16 +87,15 @@ impl TypeOf {
                 match serde_json::from_value::<ConnectionType>(Value::String(name.clone())) {
                     Ok(kind) => Ok(Self::Builtin(kind)),
                     Err(_) => DocumentId::parse(name).map(Self::Own).map_err(|_| {
-                        Error::Validation(
+                        Error::Validation(text!(
                             "A connection is for development, test, production or a type of yours"
-                                .into(),
-                        )
+                        ))
                     }),
                 }
             }
-            Some(_) => Err(Error::Validation(
-                "A connection is for development, test, production or a type of yours".into(),
-            )),
+            Some(_) => Err(Error::Validation(text!(
+                "A connection is for development, test, production or a type of yours"
+            ))),
         }
     }
 }

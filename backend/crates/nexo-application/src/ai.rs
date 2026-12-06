@@ -10,7 +10,7 @@ use crate::{
     operations::Operation,
     vault::{redact_error, redact_secrets},
 };
-use nexo_domain::{Error, Result, ai::Provider};
+use nexo_domain::{Error, Result, ai::Provider, text};
 use serde_json::{Map, Value, json};
 
 impl Application {
@@ -28,7 +28,7 @@ impl Application {
     fn local_model(&self) -> Result<&std::sync::Arc<dyn crate::ports::LocalModel>> {
         self.local_model
             .as_ref()
-            .ok_or_else(|| Error::Unavailable("This Nexo cannot run a local model".into()))
+            .ok_or_else(|| Error::Unavailable(text!("This Nexo cannot run a local model")))
     }
 
     /// `ai.local.*`: the model run inside Nexo.
@@ -118,9 +118,9 @@ impl Application {
             Ok(key) => Some(key),
             Err(_) if !provider.needs_key() => None,
             Err(_) => {
-                return Err(Error::Validation(
-                    "Paste the API key of the provider in Settings → AI assistant".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "Paste the API key of the provider in Settings → AI assistant"
+                )));
             }
         };
         let values = self.vault_values().await?;

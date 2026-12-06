@@ -1,3 +1,4 @@
+import { Message } from '../messages';
 /**
  * The model of a table the structure editor edits (DB-19), as `db.ddl.model` reads it: its
  * columns, keys, checks, foreign keys and indexes. Each column keeps the name it had
@@ -59,7 +60,8 @@ export interface TableModel {
 
 export interface DdlPlan {
   statements: string[];
-  warnings: string[];
+  /** What to know first: messages to translate (English text from older drivers). */
+  warnings: (string | Message)[];
   transactional: boolean;
 }
 

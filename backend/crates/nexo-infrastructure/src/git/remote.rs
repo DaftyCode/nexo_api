@@ -1,6 +1,7 @@
 //! Remotes: which URLs are allowed (HTTPS, SSH or scp-like, and local paths only in tests)
 //! and the egress policy for their hosts.
 use super::*;
+use nexo_domain::{Text, text};
 
 /// Where a remote is, for the egress policy.
 #[derive(Debug, PartialEq, Eq)]
@@ -13,16 +14,16 @@ pub(super) struct Destination {
 /// (`ext::`), local paths and anything that Git could read as an option are refused.
 /// Returns where it connects; `None` for a `file://` remote, which only tests allow.
 pub(super) fn remote_url(url: &str, allow_files: bool) -> Result<Option<Destination>> {
-    let refuse = |why: &str| Err(Error::Validation(why.into()));
-    let only = "Use an https:// or ssh:// address, or user@host:path";
+    let refuse = |why: Text| Err(Error::Validation(why));
+    let only = || text!("Use an https:// or ssh:// address, or user@host:path");
     if url.is_empty() {
-        return refuse("The remote needs a URL");
+        return refuse(text!("The remote needs a URL"));
     }
     if url.len() > 2048
         || url.starts_with('-')
         || url.chars().any(|c| c.is_whitespace() || c.is_control())
     {
-        return refuse(only);
+        return refuse(only());
     }
     // `<transport>::<address>` runs a remote helper, such as `ext::sh -c …`.
     if let Some((transport, _)) = url.split_once("::")
@@ -31,7 +32,7 @@ pub(super) fn remote_url(url: &str, allow_files: bool) -> Result<Option<Destinat
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c))
     {
-        return refuse(only);
+        return refuse(only());
     }
     if let Some((scheme, _)) = url.split_once("://") {
         let scheme = scheme.to_ascii_lowercase();
@@ -41,18 +42,18 @@ pub(super) fn remote_url(url: &str, allow_files: bool) -> Result<Option<Destinat
         let port = match scheme.as_str() {
             "https" => 443,
             "ssh" => 22,
-            _ => return refuse(only),
+            _ => return refuse(only()),
         };
-        let parsed = url::Url::parse(url).map_err(|_| Error::Validation(only.into()))?;
+        let parsed = url::Url::parse(url).map_err(|_| Error::Validation(only()))?;
         if parsed.password().is_some() {
-            return refuse(
-                "Remove the password from the URL: Git asks your credential manager for it",
-            );
+            return refuse(text!(
+                "Remove the password from the URL: Git asks your credential manager for it"
+            ));
         }
         let host = parsed
             .host_str()
             .filter(|host| !host.is_empty())
-            .ok_or_else(|| Error::Validation(only.into()))?;
+            .ok_or_else(|| Error::Validation(only()))?;
         return Ok(Some(Destination {
             host: host.trim_matches(['[', ']']).to_string(),
             port: parsed.port().unwrap_or(port),
@@ -60,10 +61,10 @@ pub(super) fn remote_url(url: &str, allow_files: bool) -> Result<Option<Destinat
     }
     // The scp-like form, `user@host:path`.
     let Some((user, rest)) = url.split_once('@') else {
-        return refuse(only);
+        return refuse(only());
     };
     let Some((host, path)) = rest.split_once(':') else {
-        return refuse(only);
+        return refuse(only());
     };
     let valid_host = !host.is_empty()
         && !host.starts_with(['-', '.'])
@@ -71,7 +72,7 @@ pub(super) fn remote_url(url: &str, allow_files: bool) -> Result<Option<Destinat
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
     if user.is_empty() || user.contains(['/', ':']) || !valid_host || path.is_empty() {
-        return refuse(only);
+        return refuse(only());
     }
     Ok(Some(Destination {
         host: host.to_ascii_lowercase(),
@@ -94,8 +95,9 @@ impl GitAdapter {
         command.args(["remote", "get-url", "--", remote]);
         let output = run(command).await?;
         if !output.status.success() {
-            return Err(Error::Validation(format!(
-                "There is no remote named {remote}. Add it first."
+            return Err(Error::Validation(text!(
+                "There is no remote named {remote}. Add it first.",
+                remote
             )));
         }
         self.check_url(String::from_utf8_lossy(&output.stdout).trim())

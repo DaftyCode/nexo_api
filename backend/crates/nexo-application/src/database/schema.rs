@@ -10,6 +10,7 @@ use crate::{
 use nexo_domain::{
     Error, Result,
     schema::{Flavor, SchemaDialect, analyze, json_schema},
+    text,
 };
 use serde_json::{Value, json};
 use std::time::Instant;
@@ -30,8 +31,9 @@ impl Application {
         let p: MongoSchemaPayload = read(&payload)?;
         let size = p.size.unwrap_or(SAMPLE);
         if !(1..=SAMPLE_MAX).contains(&size) {
-            return Err(Error::Validation(format!(
-                "A sample has between 1 and {SAMPLE_MAX} documents"
+            return Err(Error::Validation(text!(
+                "A sample has between 1 and {sample_max} documents",
+                sample_max = SAMPLE_MAX
             )));
         }
         let mut pipeline = Vec::new();
@@ -57,8 +59,9 @@ impl Application {
         let report = analyze(&documents, Flavor::Bson);
         let validator = json_schema(&report, SchemaDialect::MongoValidator);
         let schema = json_schema(&report, SchemaDialect::JsonSchema);
-        let mut answer = serde_json::to_value(report)
-            .map_err(|error| Error::Infrastructure(error.to_string()))?;
+        let mut answer = serde_json::to_value(report).map_err(|error| {
+            Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+        })?;
         answer["elapsedMs"] = json!(started.elapsed().as_millis() as u64);
         answer["validator"] = validator;
         answer["jsonSchema"] = schema;

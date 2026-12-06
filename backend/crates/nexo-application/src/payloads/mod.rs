@@ -7,7 +7,7 @@
 //! The top-level fields are closed: unknown ones are refused. Documents inside them
 //! (collections, items, authorizations) keep the Postman format and stay open.
 use crate::operations::{GitOperation, Operation};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
@@ -70,20 +70,27 @@ fn check<T: DeserializeOwned + Serialize>(
 ) -> Result<Value> {
     // serde would also read a struct from an array of its fields.
     if !payload.is_object() {
-        return Err(Error::Validation(format!(
-            "Invalid {operation} payload: expected an object"
+        return Err(Error::Validation(text!(
+            "Invalid {operation} payload: expected an object",
+            operation
         )));
     }
     let typed: T = serde_path_to_error::deserialize(payload).map_err(|error| {
         let path = error.path().to_string();
         let reason = error.into_inner();
         Error::Validation(if path == "." {
-            format!("Invalid {operation} payload: {reason}")
+            text!("Invalid {operation} payload: {reason}", operation, reason)
         } else {
-            format!("Invalid {operation} payload at {path}: {reason}")
+            text!(
+                "Invalid {operation} payload at {path}: {reason}",
+                operation,
+                path,
+                reason
+            )
         })
     })?;
-    serde_json::to_value(typed).map_err(|error| Error::Infrastructure(error.to_string()))
+    serde_json::to_value(typed)
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
 }
 
 /// Declares which payload each operation takes: `validate` matches every operation without a

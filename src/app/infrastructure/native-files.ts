@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invoke } from './desktop-command';
 import { NativeFilesPort } from '../application/ports';
 
 /** The web version: no page may run programs of the computer or read its paths. */

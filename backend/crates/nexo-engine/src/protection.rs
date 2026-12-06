@@ -4,7 +4,7 @@
 //! `readOnlyEnvironment`; the CLI does it from the environment file. A monitor, which
 //! cannot ask, gets an environment that asks first in `unattendedEnvironment` and is
 //! refused the same.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::Value;
 
 /// Why requests that may change data are refused, with the name of the environment.
@@ -27,14 +27,18 @@ impl Rule {
             .map(Self::ReadOnly)
             .or_else(|| name("unattendedEnvironment").map(Self::Unattended))
     }
-    fn refuse(&self, what: &str) -> Error {
+    fn refuse(&self, what: Text) -> Error {
         Error::Validation(match self {
-            Self::ReadOnly(environment) => {
-                format!("The environment «{environment}» is read-only: {what} are not sent")
-            }
-            Self::Unattended(environment) => format!(
+            Self::ReadOnly(environment) => text!(
+                "The environment «{environment}» is read-only: {what} are not sent",
+                environment,
+                what
+            ),
+            Self::Unattended(environment) => text!(
                 "The environment «{environment}» asks before sending changes and a monitor \
-                 cannot ask: {what} are not sent"
+                 cannot ask: {what} are not sent",
+                environment,
+                what
             ),
         })
     }
@@ -58,14 +62,14 @@ pub fn check(rule: Option<&Rule>, request: &Value) -> Result<()> {
     let graphql = body["mode"] == "graphql";
     if graphql {
         if mutation(body["graphql"]["query"].as_str().unwrap_or_default()) {
-            return Err(rule.refuse("GraphQL mutations"));
+            return Err(rule.refuse(text!("GraphQL mutations")));
         }
         return Ok(());
     }
     if SAFE.contains(&method.as_str()) {
         return Ok(());
     }
-    Err(rule.refuse(&format!("{method} requests")))
+    Err(rule.refuse(text!("{method} requests", method)))
 }
 
 /// Whether a GraphQL document defines a mutation. Comments and strings are skipped, so a

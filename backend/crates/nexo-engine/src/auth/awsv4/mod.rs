@@ -55,10 +55,9 @@ pub fn sign(auth: &Map<String, Value>, request: &mut Outgoing) -> Result<()> {
     let secret_key = first(auth, &["secretKey", "secretAccessKey"]);
     if access_key.is_empty() || secret_key.is_empty() {
         if !text(auth.get("profileName")).trim().is_empty() {
-            return Err(Error::Validation(
+            return Err(Error::Validation(nexo_domain::text!(
                 "AWS Signature: enter the access key and secret key; profiles from ~/.aws are not read"
-                    .into(),
-            ));
+            )));
         }
         return Ok(());
     }

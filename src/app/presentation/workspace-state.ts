@@ -60,7 +60,7 @@ export class WorkspaceState {
   readonly settingsPath = this.navigation.settingsPath;
   readonly settingsTab = this.navigation.settingsTab;
 
-  private readonly status = new StatusStore();
+  private readonly status = new StatusStore(this.i18n);
   readonly tabsStore = new TabsStore(() => this.cases.files.id());
   private readonly context: StateContext = {
     cases: this.cases,

@@ -1,6 +1,7 @@
 //! GraphQL subscriptions over WebSocket (`graphql-ws`, `subscriptions-transport-ws`) or
 //! server-sent events.
 use super::*;
+use nexo_domain::{Text, text};
 
 impl Task {
     /// A GraphQL subscription over WebSocket, with `graphql-transport-ws` or the legacy
@@ -10,7 +11,7 @@ impl Task {
         if crate::graphql_sse::is_sse(self.payload["graphqlProtocol"].as_str()) {
             return match graphql_ws::Operation::from_payload(&self.payload) {
                 Ok(operation) => self.graphql_sse(operation).await,
-                Err(error) => self.fail(error.to_string()),
+                Err(error) => self.fail(error.text()),
             };
         }
         let (protocol, operation) = match (
@@ -18,7 +19,7 @@ impl Task {
             graphql_ws::Operation::from_payload(&self.payload),
         ) {
             (Ok(protocol), Ok(operation)) => (protocol, operation),
-            (Err(error), _) | (_, Err(error)) => return self.fail(error.to_string()),
+            (Err(error), _) | (_, Err(error)) => return self.fail(error.text()),
         };
         let mut url = self.url.clone();
         match url.scheme() {
@@ -35,14 +36,14 @@ impl Task {
             _ = self.stop.cancelled() => return,
             opened = self.open_socket(&url, &subprotocols) => match opened {
                 Ok(socket) => socket,
-                Err(error) => return self.fail(error.to_string()),
+                Err(error) => return self.fail(error.text()),
             },
         };
         if let Err(error) = socket
             .send(Message::text(graphql_ws::init(&operation)))
             .await
         {
-            return self.fail(error.to_string());
+            return self.fail(Text::verbatim(error.to_string()));
         }
         let acknowledged = tokio::time::sleep(ACK_TIMEOUT);
         tokio::pin!(acknowledged);
@@ -60,7 +61,7 @@ impl Task {
                 }
                 _ = &mut acknowledged, if !subscribed => {
                     let _ = socket.close(None).await;
-                    return self.fail("The server did not acknowledge the connection".into());
+                    return self.fail(text!("The server did not acknowledge the connection"));
                 }
                 // Nothing is sent from the panel: the subscription only receives.
                 _ = self.commands.recv() => {}
@@ -68,11 +69,11 @@ impl Task {
                     Some(Ok(Message::Text(text))) => match graphql_ws::parse(protocol, text.as_str()) {
                         Incoming::Ack if !subscribed => {
                             if let Err(error) = socket.send(Message::text(graphql_ws::subscribe(protocol, &operation))).await {
-                                return self.fail(error.to_string());
+                                return self.fail(Text::verbatim(error.to_string()));
                             }
                             subscribed = true;
                             self.events.set("connected");
-                            self.events.emit("open", json!("Subscribed"));
+                            self.events.emit_text("open", &text!("Subscribed"));
                         }
                         Incoming::Ack | Incoming::Quiet => {}
                         Incoming::Next(payload) => self.events.emit("next", payload),
@@ -81,7 +82,7 @@ impl Task {
                             let _ = socket.send(Message::text(graphql_ws::pong(&payload))).await;
                         }
                         Incoming::Complete => {
-                            self.events.emit("complete", json!("The server ended the subscription"));
+                            self.events.emit_text("complete", &text!("The server ended the subscription"));
                             let _ = socket.close(None).await;
                             self.events.set("closed");
                             return;
@@ -95,7 +96,7 @@ impl Task {
                         return;
                     }
                     Some(Ok(_)) => {}
-                    Some(Err(error)) => return self.fail(error.to_string()),
+                    Some(Err(error)) => return self.fail(Text::verbatim(error.to_string())),
                     None => {
                         self.events.emit("close", json!({"code": 1006, "reason": ""}));
                         self.events.set("closed");
@@ -135,14 +136,14 @@ impl Task {
         };
         let transport = match crate::transport::Transport::new(options, Arc::default()) {
             Ok(transport) => transport,
-            Err(error) => return self.fail(error.to_string()),
+            Err(error) => return self.fail(error.text()),
         };
         let headers = header_rows(&self.payload["headers"]);
         let mut response = tokio::select! {
             _ = self.stop.cancelled() => return,
             sent = transport.stream(&url, &headers, graphql_sse::body(&operation)) => match sent {
                 Ok(response) => response,
-                Err(error) => return self.fail(error.to_string()),
+                Err(error) => return self.fail(error.text()),
             },
         };
         let status = response.status();
@@ -150,7 +151,11 @@ impl Task {
             let text = crate::transport::read_limited(response, 4096)
                 .await
                 .unwrap_or_default();
-            return self.fail(format!("HTTP {}: {}", status.as_u16(), text.trim()));
+            return self.fail(text!(
+                "HTTP {status}: {body}",
+                status = status.as_u16(),
+                body = text.trim()
+            ));
         }
         let streamed = response
             .headers()
@@ -158,17 +163,17 @@ impl Task {
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with("text/event-stream"));
         self.events.set("connected");
-        self.events.emit("open", json!("Subscribed"));
+        self.events.emit_text("open", &text!("Subscribed"));
         if !streamed {
             match crate::transport::read_limited(response, 4 * 1024 * 1024).await {
                 Ok(text) => {
                     let result = serde_json::from_str(&text).unwrap_or(Value::String(text));
                     self.events.emit("next", result);
                     self.events
-                        .emit("complete", json!("The server ended the subscription"));
+                        .emit_text("complete", &text!("The server ended the subscription"));
                     self.events.set("closed");
                 }
-                Err(error) => self.fail(error.to_string()),
+                Err(error) => self.fail(error.text()),
             }
             return;
         }
@@ -185,7 +190,7 @@ impl Task {
                             match graphql_sse::interpret(event) {
                                 Incoming::Next(result) => self.events.emit("next", result),
                                 Incoming::Complete => {
-                                    self.events.emit("complete", json!("The server ended the subscription"));
+                                    self.events.emit_text("complete", &text!("The server ended the subscription"));
                                     self.events.set("closed");
                                     return;
                                 }
@@ -194,11 +199,11 @@ impl Task {
                         }
                     }
                     Ok(None) => {
-                        self.events.emit("close", json!({"code": 1000, "reason": "The server closed the stream"}));
+                        self.events.emit_text("close", &text!("The server closed the stream"));
                         self.events.set("closed");
                         return;
                     }
-                    Err(error) => return self.fail(error.to_string()),
+                    Err(error) => return self.fail(Text::verbatim(error.to_string())),
                 },
             }
         }

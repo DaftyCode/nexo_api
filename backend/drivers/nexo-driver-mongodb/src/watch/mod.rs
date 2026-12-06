@@ -18,6 +18,7 @@ use mongodb::{
     options::{FullDocumentBeforeChangeType, FullDocumentType},
 };
 use nexo_driver_sdk::document::{WATCH_PREFIX, WatchEvents, WatchRequest, WatchSummary};
+use nexo_driver_sdk::text;
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, Mutex, PoisonError},
@@ -53,7 +54,7 @@ fn lock(log: &Mutex<Log>) -> std::sync::MutexGuard<'_, Log> {
 fn resume_token(value: Value) -> Result<ResumeToken> {
     let token = document(Some(value), "resume token")?.unwrap_or_default();
     bson::deserialize_from_bson(Bson::Document(token))
-        .map_err(|error| Error::Validation(format!("Invalid resume token: {error}")))
+        .map_err(|error| Error::Validation(text!("Invalid resume token: {error}", error)))
 }
 
 /// What a change stream watches, as the realtime panel lists it.
@@ -109,14 +110,14 @@ fn explain(error: DriverError) -> Error {
     if let ErrorKind::Command(command) = error.kind.as_ref() {
         match command.code {
             40573 => {
-                return Error::Validation(
-                    "Change streams need a replica set or a sharded cluster, and this server is a standalone mongod. A replica set of one member is enough: start mongod with --replSet and run rs.initiate() once".into(),
-                );
+                return Error::Validation(text!(
+                    "Change streams need a replica set or a sharded cluster, and this server is a standalone mongod. A replica set of one member is enough: start mongod with --replSet and run rs.initiate() once"
+                ));
             }
             286 | 280 => {
-                return Error::Validation(
-                    "The server no longer has the change of this resume token in its oplog: watch from now instead".into(),
-                );
+                return Error::Validation(text!(
+                    "The server no longer has the change of this resume token in its oplog: watch from now instead"
+                ));
             }
             _ => {}
         }
@@ -137,9 +138,9 @@ pub async fn watch(driver: &MongoDriver, client: Client, request: WatchRequest) 
         watches.values().filter(|w| lock(&w.log).open()).count()
     };
     if open_now >= MAX_OPEN {
-        return Err(Error::Validation(
-            "Connection limit reached; close a connection first".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "Connection limit reached; close a connection first"
+        )));
     }
     if let Some(database) = &request.database {
         check_name(database, "database")?;
@@ -152,14 +153,14 @@ pub async fn watch(driver: &MongoDriver, client: Client, request: WatchRequest) 
         .iter()
         .map(|stage| {
             document(Some(stage.clone()), "pipeline stage")?
-                .ok_or_else(|| Error::Validation("A pipeline stage is a document".into()))
+                .ok_or_else(|| Error::Validation(text!("A pipeline stage is a document")))
         })
         .collect::<Result<Vec<_>>>()?;
     let token = request.resume_after.clone().map(resume_token).transpose()?;
     let plan = Plan { request, pipeline };
     let stream = tokio::time::timeout(limits::CONNECT, open(&client, &plan, token))
         .await
-        .map_err(|_| Error::Validation("The server did not open the change stream in time".into()))?
+        .map_err(|_| Error::Validation(text!("The server did not open the change stream in time")))?
         .map_err(explain)?;
     let label = label(&plan.request);
     let log = Arc::new(Mutex::new(Log::new()));
@@ -181,7 +182,7 @@ pub fn events(driver: &MongoDriver, id: &str, after: u64) -> Result<WatchEvents>
         .unwrap_or_else(PoisonError::into_inner);
     let watching = watches
         .get(id)
-        .ok_or_else(|| Error::Validation("Connection not found".into()))?;
+        .ok_or_else(|| Error::Validation(text!("Connection not found")))?;
     let log = lock(&watching.log);
     Ok(WatchEvents {
         id: id.to_string(),
@@ -196,7 +197,7 @@ pub fn close(driver: &MongoDriver, id: &str) -> Result<()> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(id)
-        .ok_or_else(|| Error::Validation("Connection not found".into()))?;
+        .ok_or_else(|| Error::Validation(text!("Connection not found")))?;
     // Dropping the stream with its task closes the cursor on the server.
     watching.task.abort();
     Ok(())

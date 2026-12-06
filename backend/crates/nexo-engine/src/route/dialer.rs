@@ -3,7 +3,7 @@
 use super::{Credentials, Endpoint, Route, authority, handshake, ssh};
 use crate::egress::Policy;
 use nexo_application::ports::SocksProxy;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use std::net::{Ipv4Addr, SocketAddr};
 use tokio::net::TcpStream;
 
@@ -47,10 +47,9 @@ impl Dialer {
         let pair = |credentials: Credentials| (credentials.username, credentials.password);
         match &self.route {
             Route::Direct => Ok(None),
-            Route::Http { .. } => Err(Error::Validation(
+            Route::Http { .. } => Err(Error::Validation(text!(
                 "This connection cannot go through an HTTP proxy: choose a SOCKS5 proxy or an SSH tunnel"
-                    .into(),
-            )),
+            ))),
             Route::Socks5 {
                 proxy, credentials, ..
             } => {
@@ -59,7 +58,7 @@ impl Dialer {
                     .resolve(&proxy.host, proxy.port, &self.loopback_ports)
                     .await?;
                 let address = addresses.first().ok_or_else(|| {
-                    Error::Validation(format!("Cannot resolve {}", proxy.host))
+                    Error::Validation(text!("Cannot resolve {host}", host = proxy.host))
                 })?;
                 Ok(Some(SocksProxy {
                     host: address.ip().to_string(),
@@ -124,7 +123,7 @@ impl Dialer {
                     format!("the proxy {}", authority(proxy))
                 }
             };
-            Error::Validation(format!("Cannot connect to {to}: {error}"))
+            Error::Validation(text!("Cannot connect to {to}: {error}", to, error))
         })?;
         let _ = stream.set_nodelay(true);
         match &self.route {

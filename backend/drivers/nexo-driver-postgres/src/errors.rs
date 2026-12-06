@@ -54,7 +54,7 @@ pub(crate) fn database(error: tokio_postgres::Error, sql: Option<&str>) -> Drive
             Some(reason) if !text.contains(&reason) => format!("{text}: {reason}"),
             _ => text,
         };
-        return DriverError::new(code, message);
+        return DriverError::new(code, nexo_driver_sdk::Text::verbatim(message));
     };
     let state = db.code().code();
     let mut detail = Map::new();
@@ -74,7 +74,11 @@ pub(crate) fn database(error: tokio_postgres::Error, sql: Option<&str>) -> Drive
         detail.insert("line".into(), json!(line));
         detail.insert("column".into(), json!(column));
     }
-    DriverError::new(code_of(state), db.message()).with_detail(Value::Object(detail))
+    DriverError::new(
+        code_of(state),
+        nexo_driver_sdk::Text::verbatim(db.message()),
+    )
+    .with_detail(Value::Object(detail))
 }
 
 #[cfg(test)]

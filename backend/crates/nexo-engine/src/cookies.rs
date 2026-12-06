@@ -6,7 +6,7 @@
 use crate::{transport::CookieJar, vault::write_atomic};
 use aws_lc_rs::digest;
 use cookie_store::{Cookie, CookieDomain, CookieStore};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -98,9 +98,9 @@ impl Jars {
                     original["name"].as_str().unwrap_or(""),
                 );
             }
-            store
-                .insert(cookie, &url)
-                .map_err(|error| Error::Validation(format!("The cookie is not valid: {error}")))?;
+            store.insert(cookie, &url).map_err(|error| {
+                Error::Validation(text!("The cookie is not valid: {error}", error))
+            })?;
         }
         self.save(scope);
         Ok(shown)
@@ -157,9 +157,9 @@ fn now() -> u64 {
 fn host(domain: &str) -> Result<Url> {
     let domain = domain.trim();
     let domain = domain.strip_prefix('.').unwrap_or(domain);
-    let invalid = || Error::Validation(format!("'{domain}' is not a domain"));
+    let invalid = || Error::Validation(text!("'{domain}' is not a domain", domain));
     if domain.is_empty() {
-        return Err(Error::Validation("The cookie needs a domain".into()));
+        return Err(Error::Validation(text!("The cookie needs a domain")));
     }
     if domain
         .chars()
@@ -180,28 +180,29 @@ fn parse(input: &Value, now: u64) -> Result<(Cookie<'static>, Url)> {
     let flag = |key: &str| input[key].as_bool().unwrap_or(false);
     let name = text("name").trim();
     if name.is_empty() {
-        return Err(Error::Validation("The cookie needs a name".into()));
+        return Err(Error::Validation(text!("The cookie needs a name")));
     }
     // A token of RFC 6265: visible characters, without separators.
     if let Some(c) = name
         .chars()
         .find(|c| !c.is_ascii_graphic() || "()<>@,;:\\\"/[]?={}".contains(*c))
     {
-        return Err(Error::Validation(format!(
-            "The cookie name cannot contain '{}'",
-            c.escape_default()
+        return Err(Error::Validation(text!(
+            "The cookie name cannot contain '{escape_default}'",
+            escape_default = c.escape_default()
         )));
     }
     let value = text("value").trim();
     if let Some(c) = value.chars().find(|c| c.is_control() || *c == ';') {
-        return Err(Error::Validation(format!(
-            "The cookie value cannot contain '{}'",
-            c.escape_default()
+        return Err(Error::Validation(text!(
+            "The cookie value cannot contain '{escape_default}'",
+            escape_default = c.escape_default()
         )));
     }
     if name.len() + value.len() > MAX_COOKIE {
-        return Err(Error::Validation(format!(
-            "A cookie can have up to {MAX_COOKIE} bytes of name and value"
+        return Err(Error::Validation(text!(
+            "A cookie can have up to {max_cookie} bytes of name and value",
+            max_cookie = MAX_COOKIE
         )));
     }
     let url = host(text("domain"))?;
@@ -214,25 +215,25 @@ fn parse(input: &Value, now: u64) -> Result<(Cookie<'static>, Url)> {
             .chars()
             .any(|c| c.is_whitespace() || c.is_control() || c == ';')
     {
-        return Err(Error::Validation(
-            "The cookie path starts with / and has no spaces or ';'".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "The cookie path starts with / and has no spaces or ';'"
+        )));
     }
     let mut header = format!("{name}={value}; Path={path}");
     let host = url.host_str().unwrap_or_default();
     if flag("includeSubdomains") {
         if !matches!(url.host(), Some(Host::Domain(_))) {
-            return Err(Error::Validation(
-                "Only a domain name has subdomains, not an IP address".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Only a domain name has subdomains, not an IP address"
+            )));
         }
         header.push_str(&format!("; Domain={host}"));
     }
     if let Some(expires) = input["expires"].as_u64() {
         if expires <= now {
-            return Err(Error::Validation(
-                "The expiry date has already passed".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "The expiry date has already passed"
+            )));
         }
         header.push_str(&format!("; Max-Age={}", (expires - now).div_ceil(1000)));
     }
@@ -248,13 +249,14 @@ fn parse(input: &Value, now: u64) -> Result<(Cookie<'static>, Url)> {
         "lax" => header.push_str("; SameSite=Lax"),
         "none" => header.push_str("; SameSite=None"),
         other => {
-            return Err(Error::Validation(format!(
-                "SameSite is Strict, Lax or None, not '{other}'"
+            return Err(Error::Validation(text!(
+                "SameSite is Strict, Lax or None, not '{other}'",
+                other
             )));
         }
     }
     let cookie = Cookie::parse(header, &url)
-        .map_err(|error| Error::Validation(format!("The cookie is not valid: {error}")))?
+        .map_err(|error| Error::Validation(text!("The cookie is not valid: {error}", error)))?
         .into_owned();
     Ok((cookie, url))
 }

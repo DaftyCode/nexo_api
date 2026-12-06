@@ -34,7 +34,12 @@ describe('response comparison', () => {
     expect(long.body.length).toBe(COMPARE_BODY_LIMIT);
     expect(long.truncated).toBe(true);
     const failed = comparedSide({
-      ...response('', { error: 'refused', bodyEncoding: 'base64', truncated: true }),
+      ...response('', {
+        error: 'refused',
+        errorText: { text: 'refused', template: 'refused' },
+        bodyEncoding: 'base64',
+        truncated: true,
+      }),
       status: undefined as unknown as number,
       statusText: undefined as unknown as string,
       body: undefined as unknown as string,
@@ -48,6 +53,7 @@ describe('response comparison', () => {
       bodyEncoding: 'base64',
       truncated: true,
       error: 'refused',
+      errorText: { text: 'refused', template: 'refused' },
     });
   });
 

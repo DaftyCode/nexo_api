@@ -21,7 +21,8 @@ export interface ExecuteAnswer {
   rows: unknown[][];
   cursor?: string | null;
   affected?: number | null;
-  notices?: { severity: string; message: string }[];
+  /** What the server said while it ran, or the driver wrote (`messageText`, to translate). */
+  notices?: { severity: string; message: string; messageText?: unknown }[];
   elapsedMs: number;
   /** The results after the first one of a batch or procedure, read whole up to a limit. */
   results?: FurtherResult[];

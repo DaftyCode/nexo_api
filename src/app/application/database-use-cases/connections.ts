@@ -11,6 +11,7 @@ import {
 } from '../../domain/db/connection';
 import { VariableScopes, referencedVariables, resolveVariable } from '../../domain/variables';
 import { DocumentRepositoryPort, ExecutionPort, SecretVaultPort } from '../ports';
+import { Message } from '../../domain/messages';
 
 /** What the database use cases need: the engine, the connection documents and the vault. */
 export type DatabasePorts = ExecutionPort &
@@ -40,6 +41,8 @@ export interface DbDestination {
   allowed: boolean;
   addresses: string[];
   reason?: string;
+  /** The same, as the message to translate. */
+  reasonText?: Message;
 }
 
 /** The servers a test reached or was refused, also when it failed (`detail.servers`). */

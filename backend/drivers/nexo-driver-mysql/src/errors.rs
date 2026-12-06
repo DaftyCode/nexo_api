@@ -1,7 +1,7 @@
 //! MySQL's errors as the driver protocol answers them: a stable code from the SQLSTATE and the
 //! error number, and where a syntax error is, as a line and a column of the statement.
 use mysql_async::{DriverError as MyDriverError, Error, IoError};
-use nexo_driver_sdk::{DriverError, ErrorCode};
+use nexo_driver_sdk::{DriverError, ErrorCode, text};
 use serde_json::{Map, Value, json};
 
 /// The code of a server error: its number when it says more than its SQLSTATE.
@@ -58,38 +58,46 @@ pub(crate) fn database(error: Error, sql: Option<&str>) -> DriverError {
                 detail.insert("line".into(), json!(line));
                 detail.insert("column".into(), json!(column));
             }
-            DriverError::new(code_of(server.code, &server.state), server.message)
-                .with_detail(Value::Object(detail))
+            DriverError::new(
+                code_of(server.code, &server.state),
+                nexo_driver_sdk::Text::verbatim(server.message),
+            )
+            .with_detail(Value::Object(detail))
         }
-        Error::Io(IoError::Tls(tls)) => DriverError::tls(format!("TLS failed: {tls}")),
+        Error::Io(IoError::Tls(tls)) => DriverError::tls(text!("TLS failed: {tls}", tls)),
         Error::Io(IoError::Io(io)) => {
             let text = io.to_string();
             let lower = text.to_ascii_lowercase();
             if lower.contains("certificate") || lower.contains("tls") || lower.contains("handshake")
             {
-                DriverError::tls(format!("TLS failed: {text}"))
+                DriverError::tls(text!("TLS failed: {text}", text))
             } else {
-                DriverError::network(text)
+                DriverError::network(nexo_driver_sdk::Text::verbatim(text))
             }
         }
         Error::Driver(MyDriverError::NoClientSslFlagFromServer) => {
-            DriverError::tls("The server does not offer TLS")
+            DriverError::tls(text!("The server does not offer TLS"))
         }
         Error::Driver(MyDriverError::ConnectionClosed) => {
-            DriverError::closed("The server closed the connection: connect again")
+            DriverError::closed(text!("The server closed the connection: connect again"))
         }
         Error::Driver(MyDriverError::UnknownAuthPlugin { name }) => DriverError::new(
             ErrorCode::Auth,
-            format!("The server asks for an authentication Nexo does not have: {name}"),
+            text!(
+                "The server asks for an authentication Nexo does not have: {name}",
+                name
+            ),
         ),
-        Error::Driver(other) => DriverError::invalid(other.to_string()),
-        other => DriverError::internal(other.to_string()),
+        Error::Driver(other) => {
+            DriverError::invalid(nexo_driver_sdk::Text::verbatim(other.to_string()))
+        }
+        other => DriverError::internal(nexo_driver_sdk::Text::verbatim(other.to_string())),
     }
 }
 
 /// A result being read was stopped: the request that comes next ends it.
 pub(crate) fn no_cursor() -> DriverError {
-    DriverError::invalid("The cursor is not open")
+    DriverError::invalid(text!("The cursor is not open"))
 }
 
 #[cfg(test)]

@@ -2,6 +2,7 @@
 //! driver when the URI asks it to.
 use super::*;
 use crate::vault::uri_encode;
+use nexo_domain::text;
 
 #[async_trait]
 impl DocumentDatabase for Fake {
@@ -11,9 +12,10 @@ impl DocumentDatabase for Fake {
         self.connections.lock().unwrap().push(connection);
         if failing {
             // As a driver could: the credentials in its message.
-            return Err(Error::Validation(format!(
-                "Authentication failed for password {password} ({})",
-                uri_encode(&password)
+            return Err(Error::Validation(text!(
+                "Authentication failed for password {password} ({value})",
+                password,
+                value = uri_encode(&password)
             )));
         }
         Ok(ports::ConnectionReport {
@@ -68,7 +70,10 @@ impl DocumentDatabase for Fake {
         let password = connection.password.clone().unwrap_or_default();
         self.finds.lock().unwrap().push(request);
         if connection.uri.contains("fail") {
-            return Err(Error::Validation(format!("Query failed for {password}")));
+            return Err(Error::Validation(text!(
+                "Query failed for {password}",
+                password
+            )));
         }
         Ok(ports::DocumentPage {
             documents: vec![json!({"_id": {"$oid": "65a1b2c3d4e5f6a7b8c9d0e1"}})],
@@ -120,7 +125,7 @@ impl DocumentDatabase for Fake {
         if id.ends_with('1') {
             Ok(())
         } else {
-            Err(Error::Validation("Connection not found".into()))
+            Err(Error::Validation(text!("Connection not found")))
         }
     }
     async fn watches(&self) -> Result<Vec<ports::WatchSummary>> {
@@ -132,7 +137,7 @@ impl DocumentDatabase for Fake {
         }])
     }
     async fn more(&self, cursor: &str, _: &str, _: u64) -> Result<ports::DocumentPage> {
-        Err(Error::Validation(format!("Cursor {cursor} closed")))
+        Err(Error::Validation(text!("Cursor {cursor} closed", cursor)))
     }
     async fn count(&self, _: DatabaseConnection, request: ports::CountRequest) -> Result<u64> {
         Ok(request.limit.unwrap_or(7))

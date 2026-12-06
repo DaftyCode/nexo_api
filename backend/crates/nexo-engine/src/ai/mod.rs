@@ -18,6 +18,7 @@ use nexo_domain::{
     Error, Result,
     ai::{self, Message, Provider},
 };
+use nexo_domain::{Text, text};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -46,7 +47,7 @@ struct State {
     thinking: String,
     done: bool,
     stop: Option<String>,
-    error: Option<String>,
+    error: Option<Text>,
     input: u64,
     output: u64,
     ended: Option<Instant>,
@@ -103,9 +104,9 @@ fn settings(payload: &Value) -> Result<Settings> {
         .filter(|key| !key.is_empty())
         .map(String::from);
     if provider.needs_key() && key.is_none() {
-        return Err(Error::Validation(
-            "Paste the API key of the provider in Settings → AI assistant".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "Paste the API key of the provider in Settings → AI assistant"
+        )));
     }
     Ok(Settings {
         provider,
@@ -162,7 +163,7 @@ impl Assistant {
     pub async fn start(&self, payload: &Value) -> Result<Value> {
         let settings = settings(payload)?;
         let messages: Vec<Message> = serde_json::from_value(payload["messages"].clone())
-            .map_err(|_| Error::Validation("The conversation is not valid".into()))?;
+            .map_err(|_| Error::Validation(text!("The conversation is not valid")))?;
         let system = text(&payload["system"]).to_owned();
         let messages = ai::conversation(messages, Some(&system))?;
         let tools = wire::tools::parse(&payload["tools"])?;
@@ -196,9 +197,9 @@ impl Assistant {
                 .filter(|chat| !chat.state.lock().unwrap().done)
                 .count();
             if running >= RUNNING {
-                return Err(Error::Validation(
-                    "Too many answers are being written: wait for one to end".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "Too many answers are being written: wait for one to end"
+                )));
             }
             chats.insert(id.clone(), chat.clone());
         }
@@ -227,7 +228,8 @@ impl Assistant {
             "tools": state.waiting,
             "done": state.done,
             "stop": state.stop,
-            "error": state.error,
+            "error": state.error.as_ref().map(Text::as_str),
+            "errorText": state.error.as_ref().map(Text::json),
             "usage": {"input": state.input, "output": state.output},
         });
         if state.done {

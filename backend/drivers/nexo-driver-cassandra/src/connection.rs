@@ -8,7 +8,7 @@ use crate::{
 use nexo_driver_sdk::{
     Column, DriverError, HostLink, Result, Value, limits,
     protocol::{ConnectParams, TlsMode},
-    tls,
+    text, tls,
 };
 use scylla::{
     client::{
@@ -55,8 +55,9 @@ pub(crate) fn consistency(name: &str) -> Result<Consistency> {
         "EACH_QUORUM" => Consistency::EachQuorum,
         "LOCAL_ONE" => Consistency::LocalOne,
         _ => {
-            return Err(DriverError::invalid(format!(
-                "Unknown consistency level {name}"
+            return Err(DriverError::invalid(text!(
+                "Unknown consistency level {name}",
+                name
             )));
         }
     })
@@ -69,20 +70,20 @@ pub(crate) fn failure(error: impl std::fmt::Display) -> DriverError {
         || lower.contains("bad credentials")
         || lower.contains("password")
     {
-        DriverError::auth(message)
+        DriverError::auth(nexo_driver_sdk::Text::verbatim(message))
     } else if lower.contains("syntax") || lower.contains("line ") && lower.contains("mismatched") {
-        DriverError::syntax(message)
+        DriverError::syntax(nexo_driver_sdk::Text::verbatim(message))
     } else if lower.contains("unauthorized") || lower.contains("permission") {
-        DriverError::permission(message)
+        DriverError::permission(nexo_driver_sdk::Text::verbatim(message))
     } else if lower.contains("timed out") || lower.contains("timeout") {
-        DriverError::timeout(message)
+        DriverError::timeout(nexo_driver_sdk::Text::verbatim(message))
     } else if lower.contains("connect")
         || lower.contains("no known")
         || lower.contains("broken pipe")
     {
-        DriverError::network(message)
+        DriverError::network(nexo_driver_sdk::Text::verbatim(message))
     } else {
-        DriverError::invalid(message)
+        DriverError::invalid(nexo_driver_sdk::Text::verbatim(message))
     }
 }
 

@@ -5,6 +5,7 @@
 //! start with `0x80`, go after one `0x80`.
 use crate::msgpack::broken;
 use nexo_driver_sdk::Result;
+use nexo_driver_sdk::text;
 
 /// What opens a text or bytes that would otherwise be empty or start with this byte.
 const EMPTY: u8 = 0x80;
@@ -18,18 +19,18 @@ pub struct Tuple<'a> {
 impl<'a> Tuple<'a> {
     /// The `count` elements of a tuple.
     pub fn parse(bytes: &'a [u8], count: usize) -> Result<Self> {
-        let flags = *bytes.first().ok_or_else(|| broken("an empty row"))?;
+        let flags = *bytes.first().ok_or_else(|| broken(text!("an empty row")))?;
         let size = match flags & 0b11 {
             0 => 1,
             1 => 2,
             2 => 4,
-            _ => return Err(broken("the offsets of a row")),
+            _ => return Err(broken(text!("the offsets of a row"))),
         };
         let table_end = count
             .checked_mul(size)
             .and_then(|table| table.checked_add(1))
             .filter(|end| *end <= bytes.len())
-            .ok_or_else(|| broken("a row cut short"))?;
+            .ok_or_else(|| broken(text!("a row cut short")))?;
         let values = &bytes[table_end..];
         let mut ends = Vec::with_capacity(count);
         for entry in bytes[1..table_end].chunks_exact(size) {
@@ -37,7 +38,7 @@ impl<'a> Tuple<'a> {
             word[..size].copy_from_slice(entry);
             let end = u32::from_le_bytes(word) as usize;
             if end > values.len() || ends.last().is_some_and(|last| end < *last) {
-                return Err(broken("the offsets of a row"));
+                return Err(broken(text!("the offsets of a row")));
             }
             ends.push(end);
         }

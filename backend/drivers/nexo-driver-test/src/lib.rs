@@ -19,6 +19,7 @@ use nexo_driver_sdk::{
         CancelParams, CursorParams, ExecuteParams, ExecuteResult, FetchParams, Page,
         TransactionAction, TransactionParams, TransactionState,
     },
+    text,
 };
 use std::{
     collections::HashMap,
@@ -45,7 +46,7 @@ pub struct TestDriver {
 }
 
 fn unknown_connection() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 
 impl TestDriver {
@@ -94,22 +95,25 @@ impl Driver for TestDriver {
         match params.options.get("leak").map(String::as_str) {
             Some("log") => eprintln!("connecting with password {password}"),
             Some("error") => {
-                return Err(
-                    DriverError::auth(format!("The password {password} was refused"))
-                        .with_detail(serde_json::json!({"password": password})),
-                );
+                return Err(DriverError::auth(text!(
+                    "The password {password} was refused",
+                    password
+                ))
+                .with_detail(serde_json::json!({"password": password})));
             }
             _ => {}
         }
         if password != "secret" {
-            return Err(DriverError::auth("Password authentication failed"));
+            return Err(DriverError::auth(text!("Password authentication failed")));
         }
         if let (Some(name), Some(port)) = (&params.host, params.port) {
             host.resolve(&params.connection, name, port).await?;
         }
         let mut sessions = self.sessions.lock().unwrap();
         if sessions.contains_key(&params.connection) {
-            return Err(DriverError::invalid("The connection is already open"));
+            return Err(DriverError::invalid(text!(
+                "The connection is already open"
+            )));
         }
         let session = Session {
             people: vec!["Ada".into(), "Grace".into()],
@@ -150,7 +154,7 @@ impl Driver for TestDriver {
                 node("column", "label", Some("text")),
             ]),
             [table] if table == "people" => Ok(vec![node("column", "name", Some("text"))]),
-            _ => Err(DriverError::invalid("There is no such object")),
+            _ => Err(DriverError::invalid(text!("There is no such object"))),
         }
     }
 
@@ -200,7 +204,7 @@ impl Driver for TestDriver {
             let closed = session.cursors.remove(&params.cursor);
             closed
                 .map(|_| ())
-                .ok_or_else(|| DriverError::invalid("The cursor is not open"))
+                .ok_or_else(|| DriverError::invalid(text!("The cursor is not open")))
         })
     }
 

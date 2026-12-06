@@ -10,7 +10,7 @@ mod handshake;
 pub mod ssh;
 
 pub use dialer::Dialer;
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::Value;
 use ssh::SshTarget;
 
@@ -76,15 +76,15 @@ impl Route {
             if via == "ssh" {
                 let id = text(&route["profile"]);
                 if id.is_empty() {
-                    return Err(Error::Validation(
-                        "Choose the SSH profile to connect through".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "Choose the SSH profile to connect through"
+                    )));
                 }
                 let profile = &profiles[&id];
                 if !profile.is_object() {
-                    return Err(Error::Validation(
-                        "The SSH profile of this connection no longer exists".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "The SSH profile of this connection no longer exists"
+                    )));
                 }
                 return Ok(Self::Ssh(SshTarget::from_profile(&id, profile)?));
             }
@@ -93,9 +93,9 @@ impl Route {
                 // A proxy profile: the application filled in its proxy and password.
                 let profile = &profiles[&id];
                 if text(&profile["proxy"]) != via {
-                    return Err(Error::Validation(
-                        "The proxy profile of this connection no longer exists".into(),
-                    ));
+                    return Err(Error::Validation(text!(
+                        "The proxy profile of this connection no longer exists"
+                    )));
                 }
                 return Self::build(
                     &via,
@@ -121,7 +121,7 @@ impl Route {
         }
         if let Some(uri) = proxy["uri"].as_str().filter(|uri| !uri.trim().is_empty()) {
             let url = url::Url::parse(uri.trim())
-                .map_err(|_| Error::Validation(format!("Invalid proxy: {uri}")))?;
+                .map_err(|_| Error::Validation(text!("Invalid proxy: {uri}", uri)))?;
             let remote = url.scheme() == "socks5h";
             let via = if url.scheme().starts_with("socks5") {
                 "socks5"
@@ -166,7 +166,7 @@ impl Route {
         }
         let host = text(host);
         if host.is_empty() {
-            return Err(Error::Validation("Enter the host of the proxy".into()));
+            return Err(Error::Validation(text!("Enter the host of the proxy")));
         }
         let default = if via == "socks5" { 1080 } else { 8080 };
         let port = match text(port).as_str() {
@@ -175,7 +175,7 @@ impl Route {
                 .parse::<u16>()
                 .ok()
                 .filter(|port| *port > 0)
-                .ok_or_else(|| Error::Validation(format!("Invalid proxy port {port}")))?,
+                .ok_or_else(|| Error::Validation(text!("Invalid proxy port {port}", port)))?,
         };
         let proxy = Endpoint { host, port };
         let username = text(username);
@@ -190,8 +190,9 @@ impl Route {
                 credentials,
                 remote_dns,
             }),
-            other => Err(Error::Validation(format!(
-                "Unknown way to connect: {other}"
+            other => Err(Error::Validation(text!(
+                "Unknown way to connect: {other}",
+                other
             ))),
         }
     }

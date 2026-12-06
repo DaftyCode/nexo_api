@@ -6,7 +6,7 @@ use crate::{
     datasource::tasks::{Report, files::READ_LIMIT},
 };
 use nexo_domain::{
-    DocumentKind, Result, WorkspaceId,
+    DocumentKind, Result, WorkspaceId, text,
     transfer_file::{FileFormat, csv_line, document_lines, read_objects},
 };
 use serde_json::{Map, Value, json};
@@ -124,11 +124,15 @@ impl Application {
         let format = FileFormat::parse(value["format"].as_str().unwrap_or_default())
             .ok()
             .filter(|format| *format != FileFormat::Csv)
-            .ok_or_else(|| invalid("A task imports MongoDB documents from JSON or JSON Lines"))?;
+            .ok_or_else(|| {
+                invalid(text!(
+                    "A task imports MongoDB documents from JSON or JSON Lines"
+                ))
+            })?;
         let path = task["file"].as_str().unwrap_or_default();
         let bytes = self.task_files()?.read(path, READ_LIMIT).await?;
-        let text =
-            String::from_utf8(bytes).map_err(|_| invalid(format!("{path} is not UTF-8 text")))?;
+        let text = String::from_utf8(bytes)
+            .map_err(|_| invalid(text!("{path} is not UTF-8 text", path)))?;
         let documents: Vec<Value> = read_objects(&text, format)?
             .into_iter()
             .map(Value::Object)

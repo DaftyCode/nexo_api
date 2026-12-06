@@ -63,7 +63,10 @@ pub fn read(reader: &mut Reader) -> Result<DriverError> {
     } else {
         text
     };
-    Ok(DriverError::new(code(ignite), text))
+    Ok(DriverError::new(
+        code(ignite),
+        nexo_driver_sdk::Text::verbatim(text),
+    ))
 }
 
 #[cfg(test)]

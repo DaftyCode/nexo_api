@@ -1,9 +1,10 @@
 //! WebSocket connections, and the socket every protocol over WebSocket opens.
 use super::*;
+use nexo_domain::{Text, text};
 
 impl Task {
-    pub(super) fn fail(&self, message: String) {
-        self.events.emit("error", json!(message));
+    pub(super) fn fail(&self, message: Text) {
+        self.events.emit_text("error", &message);
         self.events.set("error");
     }
     /// Opens a WebSocket to the server, directly or through the route's proxy.
@@ -20,20 +21,20 @@ impl Task {
         let mut request = url
             .as_str()
             .into_client_request()
-            .map_err(|error| invalid(error.to_string()))?;
+            .map_err(|error| invalid(Text::verbatim(error.to_string())))?;
         for (key, value) in header_rows(&self.payload["headers"])
             .into_iter()
             .chain(extra.iter().cloned())
         {
             let name = HeaderName::try_from(key.as_str())
-                .map_err(|_| invalid(format!("Invalid header {key}")))?;
+                .map_err(|_| invalid(text!("Invalid header {key}", key)))?;
             let value = HeaderValue::try_from(value)
-                .map_err(|_| invalid(format!("Invalid value for header {key}")))?;
+                .map_err(|_| invalid(text!("Invalid value for header {key}", key)))?;
             request.headers_mut().append(name, value);
         }
         if !protocols.is_empty() {
             let value = HeaderValue::try_from(protocols.join(", "))
-                .map_err(|_| invalid("Invalid subprotocol"))?;
+                .map_err(|_| invalid(text!("Invalid subprotocol")))?;
             request
                 .headers_mut()
                 .insert("sec-websocket-protocol", value);
@@ -51,11 +52,11 @@ impl Task {
             client_async_tls_with_config(request, stream, Some(config), Some(connector))
                 .await
                 .map(|(socket, _)| socket)
-                .map_err(|error| invalid(error.to_string()))
+                .map_err(|error| invalid(Text::verbatim(error.to_string())))
         };
         tokio::time::timeout(CONNECT_TIMEOUT, connect)
             .await
-            .map_err(|_| invalid("Opening handshake has timed out"))?
+            .map_err(|_| invalid(text!("Opening handshake has timed out")))?
     }
 
     pub(super) async fn websocket(mut self) {
@@ -71,11 +72,11 @@ impl Task {
             _ = self.stop.cancelled() => return,
             opened = self.open_socket(&url, &protocols) => match opened {
                 Ok(socket) => socket,
-                Err(error) => return self.fail(error.to_string()),
+                Err(error) => return self.fail(Text::verbatim(error.to_string())),
             },
         };
         self.events.set("connected");
-        self.events.emit("open", json!("Connected"));
+        self.events.emit_text("open", &text!("Connected"));
         loop {
             tokio::select! {
                 _ = self.stop.cancelled() => {
@@ -99,7 +100,7 @@ impl Task {
                         return;
                     }
                     Some(Ok(_)) => {}
-                    Some(Err(error)) => return self.fail(error.to_string()),
+                    Some(Err(error)) => return self.fail(Text::verbatim(error.to_string())),
                     None => {
                         self.events.emit("close", json!({"code": 1006, "reason": ""}));
                         self.events.set("closed");

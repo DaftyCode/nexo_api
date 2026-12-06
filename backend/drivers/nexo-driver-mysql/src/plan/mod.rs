@@ -16,6 +16,7 @@ use nexo_driver_sdk::{
     DriverError, Result,
     explain::{ExplainMode, ExplainParams, PlanRead, PlanReader, Steps, text_of},
     statements::ExecuteResult,
+    text,
 };
 use serde_json::Value as Json;
 
@@ -43,9 +44,9 @@ impl PlanReader for MysqlPlans {
                 params: None,
             },
             ExplainMode::Actual => {
-                return Err(DriverError::unsupported(
-                    "The actual plan needs MySQL 8.3 or later: this server only estimates",
-                ));
+                return Err(DriverError::unsupported(text!(
+                    "The actual plan needs MySQL 8.3 or later: this server only estimates"
+                )));
             }
         })
     }
@@ -57,7 +58,7 @@ impl PlanReader for MysqlPlans {
 
 /// The plan of what `EXPLAIN FORMAT=JSON` (or `ANALYZE`) wrote, in either format.
 pub fn read(original: &str) -> Result<PlanRead> {
-    let unreadable = || DriverError::internal("The server answered a plan Nexo cannot read");
+    let unreadable = || DriverError::internal(text!("The server answered a plan Nexo cannot read"));
     let json: Json = serde_json::from_str(original).map_err(|_| unreadable())?;
     let top = json.as_object().ok_or_else(unreadable)?;
     let (nodes, total_ms) = if top.contains_key("query_block") {
@@ -67,9 +68,9 @@ pub fn read(original: &str) -> Result<PlanRead> {
             .as_str()
             .is_some_and(|operation| operation.starts_with("<not executable"))
         {
-            return Err(DriverError::unsupported(
-                "MySQL measures only queries: explain this change without running it",
-            ));
+            return Err(DriverError::unsupported(text!(
+                "MySQL measures only queries: explain this change without running it"
+            )));
         }
         iterators::read(top)
     } else {

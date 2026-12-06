@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use aws_lc_rs::{digest, hmac};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value};
 
 use super::{Outgoing, first, flag};
@@ -33,8 +33,9 @@ fn algorithms(name: &str) -> Result<(hmac::Algorithm, &'static digest::Algorithm
             hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY,
             &digest::SHA1_FOR_LEGACY_USE_ONLY,
         )),
-        other => Err(Error::Validation(format!(
-            "Hawk: the algorithm must be sha256 or sha1, not {other}"
+        other => Err(Error::Validation(text!(
+            "Hawk: the algorithm must be sha256 or sha1, not {other}",
+            other
         ))),
     }
 }

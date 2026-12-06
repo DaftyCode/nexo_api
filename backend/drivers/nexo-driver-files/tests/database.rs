@@ -81,6 +81,24 @@ async fn a_duckdb_database_shows_its_schemas_tables_and_views() {
 }
 
 #[tokio::test]
+async fn a_closed_database_opens_again_at_once() {
+    // Windows locks an open file: closing waits until DuckDB lets it go.
+    let folder = Folder::new("reopen");
+    let path = shop(&folder);
+    let client = driver();
+    for round in 0..10 {
+        let mut each = params("again", &path, &[]);
+        each.read_only = round % 2 == 1;
+        client.connect(&each).await.unwrap();
+        assert_eq!(
+            single(&client, "again", "SELECT count(*) FROM customers").await,
+            Value::Integer(2)
+        );
+        client.disconnect("again").await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn a_duckdb_database_passes_the_conformance_checks() {
     let folder = Folder::new("conformance");
     let path = shop(&folder);

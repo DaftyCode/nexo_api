@@ -8,7 +8,7 @@ use crate::{
     payloads::MongoWatchPayload,
     ports::{DatabaseConnection, WATCH_PREFIX, WatchRequest},
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value, json};
 
 const FULL_DOCUMENT: [&str; 4] = ["default", "updateLookup", "whenAvailable", "required"];
@@ -16,9 +16,10 @@ const BEFORE_CHANGE: [&str; 3] = ["off", "whenAvailable", "required"];
 
 fn one_of(value: Option<String>, allowed: &[&str], what: &str) -> Result<Option<String>> {
     match value {
-        Some(value) if !allowed.contains(&value.as_str()) => Err(Error::Validation(format!(
-            "{what} is one of {}",
-            allowed.join(", ")
+        Some(value) if !allowed.contains(&value.as_str()) => Err(Error::Validation(text!(
+            "{what} is one of {value}",
+            what,
+            value = allowed.join(", ")
         ))),
         value => Ok(value),
     }
@@ -34,9 +35,9 @@ fn watch_request(p: MongoWatchPayload) -> Result<WatchRequest> {
     let database = name(p.database);
     let collection = name(p.collection);
     if collection.is_some() && database.is_none() {
-        return Err(Error::Validation(
-            "Choose the database of the collection to watch".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "Choose the database of the collection to watch"
+        )));
     }
     let resume_after = match p.resume_after {
         None | Some(Value::Null) => None,
@@ -44,9 +45,9 @@ fn watch_request(p: MongoWatchPayload) -> Result<WatchRequest> {
         Some(Value::String(token)) => Some(json!({ "_data": token.trim() })),
         Some(token @ Value::Object(_)) => Some(token),
         Some(_) => {
-            return Err(Error::Validation(
-                "A resume token is the text of its _data, or the token itself".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "A resume token is the text of its _data, or the token itself"
+            )));
         }
     };
     Ok(WatchRequest {
@@ -97,17 +98,18 @@ impl Application {
             Operation::RealtimePoll => {
                 let after = payload.get("after").and_then(Value::as_u64).unwrap_or(0);
                 let events = self.database.watch_events(id, after).await?;
-                serde_json::to_value(events)
-                    .map_err(|error| Error::Infrastructure(error.to_string()))?
+                serde_json::to_value(events).map_err(|error| {
+                    Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+                })?
             }
             Operation::RealtimeClose => {
                 self.database.watch_close(id).await?;
                 json!({ "closed": true })
             }
             Operation::RealtimeSend => {
-                return Err(Error::Validation(
-                    "A change stream only receives: write to the collection to see changes".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "A change stream only receives: write to the collection to see changes"
+                )));
             }
             _ => return Ok(None),
         };
@@ -122,10 +124,9 @@ impl Application {
         };
         list.extend(self.kv_subscriptions());
         for watch in self.database.watches().await? {
-            list.push(
-                serde_json::to_value(watch)
-                    .map_err(|error| Error::Infrastructure(error.to_string()))?,
-            );
+            list.push(serde_json::to_value(watch).map_err(|error| {
+                Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+            })?);
         }
         Ok(Value::Array(list))
     }

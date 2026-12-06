@@ -69,7 +69,12 @@ fn creates_and_changes_a_table_with_whole_declarations() {
             "ALTER TABLE `shop`.`items` ADD COLUMN `price` decimal(10,2)",
         ]
     );
-    assert!(changed.warnings.iter().any(|w| w.contains("half way")));
+    assert!(
+        changed
+            .warnings
+            .iter()
+            .any(|w| w.as_str().contains("half way"))
+    );
 }
 
 #[test]

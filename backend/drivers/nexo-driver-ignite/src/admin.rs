@@ -5,6 +5,7 @@ use crate::msgpack::uuid_bytes;
 use nexo_driver_sdk::{
     DriverError, Result,
     admin::{AdminCatalog, AdminQuery, KillMode},
+    text,
 };
 
 /// What marks the query that lists the others as the driver's own.
@@ -33,14 +34,15 @@ impl AdminCatalog for IgniteAdmin {
     /// `KILL QUERY` takes no bound value: the id goes in as the UUID it was checked to be.
     fn kill(&self, id: &str, mode: KillMode) -> Result<AdminQuery> {
         if mode == KillMode::Terminate {
-            return Err(DriverError::unsupported(
-                "Ignite cancels queries: its clients have no sessions to end",
-            ));
+            return Err(DriverError::unsupported(text!(
+                "Ignite cancels queries: its clients have no sessions to end"
+            )));
         }
         let id = id.trim();
         if uuid_bytes(id).is_none() {
-            return Err(DriverError::invalid(format!(
-                "{id} is not the id of a query"
+            return Err(DriverError::invalid(text!(
+                "{id} is not the id of a query",
+                id
             )));
         }
         Ok(AdminQuery {

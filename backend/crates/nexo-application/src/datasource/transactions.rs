@@ -8,7 +8,7 @@ use crate::{
     ports::DataSources,
     vault::redact_secrets,
 };
-use nexo_domain::{Error, Result, WorkspaceId};
+use nexo_domain::{Error, Result, WorkspaceId, text};
 use serde_json::{Value, json};
 
 const TRANSACTION_ACTIONS: [&str; 6] = ["status", "begin", "commit", "rollback", "auto", "manual"];
@@ -22,9 +22,9 @@ impl Application {
         payload: DbTransactionPayload,
     ) -> Result<Value> {
         if !TRANSACTION_ACTIONS.contains(&payload.action.as_str()) {
-            return Err(Error::Validation(format!(
-                "Unknown transaction action {}",
-                payload.action
+            return Err(Error::Validation(text!(
+                "Unknown transaction action {action}",
+                action = payload.action
             )));
         }
         let session = self.sql_sessions.get(&payload.session)?;

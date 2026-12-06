@@ -17,6 +17,9 @@ uuid.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 nexo-server = { path = "../backend/crates/nexo-server" }
+# The messages of the commands, said in the person's language by the interface.
+nexo-domain = { path = "../backend/crates/nexo-domain" }
+serde_json.workspace = true
 # Native open and save dialogs for MongoDB imports and exports; GTK on Linux, as Tauri.
 # 0.15 is the last one on the gtk 0.18 that Tauri uses.
 # System notifications behind the web `Notification` API: a monitor that fails tells it.

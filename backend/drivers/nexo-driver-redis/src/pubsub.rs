@@ -8,6 +8,7 @@ use crate::{
 use nexo_driver_sdk::{
     DriverError, Result,
     keyvalue::{Event, Events},
+    text,
 };
 use redis::{PushKind, Value};
 use std::{
@@ -71,9 +72,9 @@ pub(crate) async fn subscribe(
     patterns: Vec<String>,
 ) -> Result<Subscription> {
     if channels.is_empty() && patterns.is_empty() {
-        return Err(DriverError::invalid(
-            "Name a channel or a pattern to follow",
-        ));
+        return Err(DriverError::invalid(text!(
+            "Name a channel or a pattern to follow"
+        )));
     }
     let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
     let connection = target.open(Some(sender)).await?;

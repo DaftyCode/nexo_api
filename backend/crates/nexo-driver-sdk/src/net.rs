@@ -20,11 +20,24 @@ pub async fn connect(
                 let _ = stream.set_nodelay(true);
                 return Ok(stream);
             }
-            Ok(Err(error)) => last = Some(format!("Cannot connect to {host}:{port}: {error}")),
-            Err(_) => last = Some(format!("{host}:{port} did not answer in time")),
+            Ok(Err(error)) => {
+                last = Some(crate::text!(
+                    "Cannot connect to {host}:{port}: {error}",
+                    host,
+                    port,
+                    error
+                ))
+            }
+            Err(_) => {
+                last = Some(crate::text!(
+                    "{host}:{port} did not answer in time",
+                    host,
+                    port
+                ))
+            }
         }
     }
-    Err(DriverError::network(
-        last.unwrap_or_else(|| format!("{host} has no address")),
-    ))
+    Err(DriverError::network(last.unwrap_or_else(|| {
+        crate::text!("{host} has no address", host)
+    })))
 }

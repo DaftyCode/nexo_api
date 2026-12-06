@@ -4,6 +4,7 @@
 //! when the connection ends, and the folder when it stops.
 use crate::error::{Error, Result};
 use base64::Engine as _;
+use nexo_driver_sdk::text;
 use std::{
     ops::Deref,
     path::{Path, PathBuf},
@@ -86,9 +87,10 @@ fn expect_pem(text: &str, field: &str, labels: &[&str]) -> Result<()> {
     {
         Ok(())
     } else {
-        Err(Error::Validation(format!(
-            "{field} must be in PEM format (-----BEGIN {}-----)",
-            labels[0]
+        Err(Error::Validation(text!(
+            "{field} must be in PEM format (-----BEGIN {value}-----)",
+            field,
+            value = labels[0]
         )))
     }
 }
@@ -133,10 +135,9 @@ impl TlsFiles {
             (Some(cert), Some(key)) => {
                 expect_pem(cert, "The client certificate", &["CERTIFICATE"])?;
                 if key.contains("ENCRYPTED") {
-                    return Err(Error::Validation(
+                    return Err(Error::Validation(text!(
                         "Encrypted client keys are not supported yet: use the key without a password"
-                            .into(),
-                    ));
+                    )));
                 }
                 expect_pem(
                     key,
@@ -150,9 +151,9 @@ impl TlsFiles {
                 )?);
             }
             _ => {
-                return Err(Error::Validation(
-                    "A client certificate needs its key, and a key its certificate".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "A client certificate needs its key, and a key its certificate"
+                )));
             }
         }
         Ok(files)
@@ -162,7 +163,7 @@ impl TlsFiles {
 /// A file only this user can read, with a name nobody can guess.
 fn private_file(directory: &Path, kind: &str, content: &str) -> Result<PathBuf> {
     let failed = |error: std::io::Error| {
-        Error::Infrastructure(format!("Cannot prepare the TLS certificates: {error}"))
+        Error::Infrastructure(text!("Cannot prepare the TLS certificates: {error}", error))
     };
     std::fs::create_dir_all(directory).map_err(failed)?;
     let path = directory.join(format!("{}-{kind}.pem", uuid::Uuid::new_v4().simple()));

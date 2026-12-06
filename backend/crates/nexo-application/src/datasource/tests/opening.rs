@@ -94,7 +94,9 @@ async fn a_closed_session_opens_again_and_reruns_only_what_reads() {
     };
     assert_eq!(code, "reconnected");
     assert!(
-        message.contains("ran nothing. Its open transaction was lost."),
+        message
+            .as_str()
+            .contains("ran nothing. Its open transaction was lost."),
         "{message}"
     );
     assert_eq!(detail.unwrap()["transactionLost"], true);

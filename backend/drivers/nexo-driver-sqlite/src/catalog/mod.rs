@@ -14,6 +14,7 @@ use crate::{connection::SqliteConnection, session::Rows};
 use nexo_driver_sdk::{
     DriverError, Result, Value,
     protocol::{Property, Section, TreeNode},
+    text,
 };
 
 pub(crate) fn node(
@@ -44,7 +45,7 @@ pub(crate) fn folders(list: &[(&str, &str)]) -> Vec<TreeNode> {
 }
 
 pub(crate) fn unknown() -> DriverError {
-    DriverError::invalid("There is no such object")
+    DriverError::invalid(text!("There is no such object"))
 }
 
 /// The text of a cell; `NULL` as empty, numbers as text, for names and details.

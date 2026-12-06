@@ -2,11 +2,13 @@ import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceState } from '../workspace-state';
 import { SignInStore } from './sign-in-store';
+import { ApiFailure } from '../../application/ports';
 
 interface Status {
   state: string;
   token?: unknown;
   error?: string;
+  errorText?: unknown;
 }
 
 function fixture(options: { window?: boolean; mode?: string; statuses?: Status[] } = {}) {
@@ -73,6 +75,21 @@ describe('the OAuth 2.0 sign-in in progress', () => {
     await vi.advanceTimersByTimeAsync(800);
     expect(await running).toBe('The sign-in failed');
     expect(asked[0]).toBe('open');
+  });
+
+  it("stops with the backend's message, to say it in the person's language", async () => {
+    const said = {
+      text: 'The sign-in was not completed within five minutes',
+      template: 'The sign-in was not completed within five minutes',
+    };
+    const { store } = fixture({
+      statuses: [{ state: 'error', error: said.text, errorText: said }],
+    });
+    const running = store.run({}, {} as never).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(800);
+    const failure = (await running) as ApiFailure;
+    expect(failure).toBeInstanceOf(ApiFailure);
+    expect([failure.message, failure.said]).toEqual([said.text, said]);
   });
 
   it('ends when cancelled, and when another sign-in took its place', async () => {

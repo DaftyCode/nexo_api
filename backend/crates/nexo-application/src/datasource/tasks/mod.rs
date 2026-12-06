@@ -15,6 +15,7 @@ use crate::{Application, operations::Operation};
 use nexo_domain::{
     Document, DocumentId, DocumentKind, Error, Result, WorkspaceId,
     sql::{Classification, Dialect, StatementKind},
+    text,
 };
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -54,9 +55,9 @@ impl Application {
         }
         let now = self.task_clock();
         if !self.monitors.begin(id.as_str(), now) {
-            return Err(Error::Validation(
-                "This task is still running; it can run again when it finishes".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "This task is still running; it can run again when it finishes"
+            )));
         }
         let entry = self.task_run(&document, "manual", now).await;
         let kept = self.record_run(&document, entry.clone()).await;
@@ -89,7 +90,7 @@ impl Application {
         match opened {
             Ok(_) => Ok(session),
             Err(Error::Database { code, .. }) if code == "password" => Err(Error::Validation(
-                "The connection asks for its password each time: a task cannot type it".into(),
+                text!("The connection asks for its password each time: a task cannot type it"),
             )),
             Err(error) => Err(error),
         }
@@ -112,22 +113,23 @@ impl Application {
         let classification: Classification = classify_all(sql, Dialect::parse(&open.driver));
         let mut asked = Vec::new();
         if classification.drops {
-            asked.push(("drop", "a DROP"));
+            asked.push(("drop", text!("a DROP")));
         }
         if classification.missing_where || classification.truncate {
-            asked.push(("everyRow", "statements on every row of a table"));
+            asked.push(("everyRow", text!("statements on every row of a table")));
         }
         if (open.rules.confirm_writes && classification.writes())
             || (open.rules.confirm_structure && classification.kind == StatementKind::Structure)
         {
             asked.push((
                 "writes",
-                "changes on a connection that asks to confirm each one",
+                text!("changes on a connection that asks to confirm each one"),
             ));
         }
         if let Some((_, what)) = asked.iter().find(|(key, _)| !authorized.allows(key)) {
-            return Err(Error::Validation(format!(
-                "The task does not authorize {what}"
+            return Err(Error::Validation(text!(
+                "The task does not authorize {what}",
+                what
             )));
         }
         let name = classification.drops.then(|| classification.drop.join(", "));
@@ -159,7 +161,7 @@ impl Application {
             entry["differences"] = json!(report.differences);
         }
         if let Err(error) = outcome {
-            entry["error"] = json!(error.to_string());
+            error.text().put(&mut entry, "error");
             if let Some(statement) = report.statement {
                 entry["statement"] = json!(statement);
             }

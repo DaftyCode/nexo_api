@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { OAuth2SignIn, OAuth2SignInStatus } from '../../domain/auth';
 import { ExecutionContext, PastedOAuth2Token } from '../../application/workspace-use-cases';
 import type { WorkspaceState } from '../workspace-state';
+import { readMessage } from '../../domain/messages';
+import { ApiFailure } from '../../application/ports';
 
 /**
  * The OAuth 2.0 browser sign-in in progress: in the system browser, or in a window of the
@@ -38,7 +40,14 @@ export class SignInStore {
           (await cases.oauth2.oauth2SignIn(this.state.workspaceId(), started.session, 'status'));
         this.completed = undefined;
         if (status.state === 'done') return status.token;
-        if (status.state === 'error') throw new Error(status.error ?? 'The sign-in failed');
+        if (status.state === 'error')
+          throw new ApiFailure(
+            status.error ?? 'The sign-in failed',
+            'oauth2',
+            0,
+            undefined,
+            readMessage(status.errorText),
+          );
         if (status.state === 'cancelled') return undefined;
       }
     } finally {

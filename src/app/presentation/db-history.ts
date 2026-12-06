@@ -12,13 +12,14 @@ import {
 import { FormField, form } from '@angular/forms/signals';
 import { HistoryEntry } from '../domain/db/sql';
 import { DbSection } from './db-panel/section';
+import { MessagePipe } from './message-pipe';
 
 /**
  * The statements that ran on a connection, newest first, as DBeaver's Query Manager: with
  * their time, duration, rows or error, and a text filter. Choosing one puts it in the editor.
  */
 @Component({
-  imports: [TranslocoPipe, FormField, DatePipe],
+  imports: [MessagePipe, TranslocoPipe, FormField, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-db-history',
   template: `
@@ -48,7 +49,7 @@ import { DbSection } from './db-panel/section';
               type="button"
               class="db-history-entry"
               [class.db-history-error]="!!entry.error"
-              [attr.title]="entry.error ?? entry.sql"
+              [attr.title]="entry.error ? (entry.error | message: entry.errorText) : entry.sql"
               (click)="chosen.emit(entry.sql)"
             >
               <code>{{ entry.sql }}</code>

@@ -7,7 +7,7 @@ use super::tally::{MAX_PARAMS, Tally, insert_statement, update_statement};
 use super::{Application, Plan, refused};
 use crate::datasource::redacted;
 use crate::ports::{DataSources, StatementRequest};
-use nexo_domain::{Result, sql::compare::canonical};
+use nexo_domain::{Result, sql::compare::canonical, text};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -82,8 +82,9 @@ impl Application {
             let why = answer["failures"][0]["error"]
                 .as_str()
                 .unwrap_or("a row could not be written");
-            return Err(refused(format!(
-                "The synchronization stopped and changed nothing: {why}"
+            return Err(refused(text!(
+                "The synchronization stopped and changed nothing: {why}",
+                why
             )));
         }
         Ok(())

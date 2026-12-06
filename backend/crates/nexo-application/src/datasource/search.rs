@@ -3,7 +3,7 @@
 //! connection it runs only once confirmed. Nothing found is kept.
 use super::{redacted, sessions::session_name};
 use crate::{Application, payloads::DbSearchPayload, ports::DataSources};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Value, json};
 
 impl Application {
@@ -15,9 +15,9 @@ impl Application {
         let session = self.sql_sessions.get(session_name(&payload.session)?)?;
         let data = payload.mode.as_deref() == Some("data");
         if data && session.rules.confirm_writes && !payload.confirm.unwrap_or(false) {
-            return Err(Error::Validation(format!(
-                "The connection {} asks to confirm each change: confirm the search, as it may read whole tables",
-                session.name
+            return Err(Error::Validation(text!(
+                "The connection {name} asks to confirm each change: confirm the search, as it may read whole tables",
+                name = session.name
             )));
         }
         let request = json!({

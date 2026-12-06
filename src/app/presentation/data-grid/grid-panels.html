@@ -120,7 +120,7 @@
             }}
           </p>
           @if (error()) {
-            <p class="grid-panel-error" role="alert">{{ error() }}</p>
+            <p class="grid-panel-error" role="alert">{{ error() | message }}</p>
           }
           <table class="grid-panel-table">
             <thead>

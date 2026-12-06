@@ -1,6 +1,6 @@
 //! The difference between a table and the same table changed, as the engine's statements.
 use super::{ColumnModel, Constraint, DdlPlan, DdlPlanParams, DdlWriter, Step, TableModel};
-use crate::{DriverError, Result};
+use crate::{DriverError, Result, text};
 
 fn constraints(table: &TableModel) -> Vec<Constraint> {
     let mut all = Vec::new();
@@ -45,39 +45,42 @@ pub fn plan(writer: &dyn DdlWriter, params: &DdlPlanParams) -> Result<DdlPlan> {
         }
         (Some(table), None) => {
             plan.statements = writer.drop(table, params.cascade);
-            plan.warnings
-                .push(format!("{} is dropped with all its rows", table.name));
+            plan.warnings.push(text!(
+                "{table} is dropped with all its rows",
+                table = table.name
+            ));
         }
         (Some(before), Some(after)) => {
             check(after)?;
             alter(writer, before, after, &mut plan)?;
         }
-        (None, None) => return Err(DriverError::invalid("Say which table to change")),
+        (None, None) => return Err(DriverError::invalid(text!("Say which table to change"))),
     }
     if !plan.transactional && plan.statements.len() > 1 {
-        plan.warnings.push(
+        plan.warnings.push(text!(
             "This engine commits each change of structure: a failure half way leaves the ones before it made"
-                .into(),
-        );
+        ));
     }
     Ok(plan)
 }
 
 fn check(table: &TableModel) -> Result<()> {
     if table.name.trim().is_empty() {
-        return Err(DriverError::invalid("The table needs a name"));
+        return Err(DriverError::invalid(text!("The table needs a name")));
     }
     if table.columns.is_empty() {
-        return Err(DriverError::invalid("The table needs at least one column"));
+        return Err(DriverError::invalid(text!(
+            "The table needs at least one column"
+        )));
     }
     if let Some(column) = table
         .columns
         .iter()
         .find(|column| column.name.trim().is_empty())
     {
-        return Err(DriverError::invalid(format!(
-            "Every column needs a name ({} has none)",
-            column.type_name
+        return Err(DriverError::invalid(text!(
+            "Every column needs a name ({type_name} has none)",
+            type_name = column.type_name
         )));
     }
     if let Some(column) = table
@@ -85,9 +88,9 @@ fn check(table: &TableModel) -> Result<()> {
         .iter()
         .find(|column| column.type_name.trim().is_empty())
     {
-        return Err(DriverError::invalid(format!(
-            "The column {} needs a type",
-            column.name
+        return Err(DriverError::invalid(text!(
+            "The column {name} needs a type",
+            name = column.name
         )));
     }
     Ok(())
@@ -135,9 +138,9 @@ fn alter(
             .any(|each| each.original == column.name)
         {
             in_place &= take(writer.drop_column(&current, &column.name), plan)?;
-            plan.warnings.push(format!(
-                "The column {} is dropped with its values",
-                column.name
+            plan.warnings.push(text!(
+                "The column {column} is dropped with its values",
+                column = column.name
             ));
         }
     }
@@ -151,9 +154,9 @@ fn alter(
             .iter()
             .find(|each| each.name == column.original)
         else {
-            return Err(DriverError::invalid(format!(
-                "The table has no column {} to change",
-                column.original
+            return Err(DriverError::invalid(text!(
+                "The table has no column {original} to change",
+                original = column.original
             )));
         };
         let mut renamed = old.clone();
@@ -170,9 +173,11 @@ fn alter(
                 .trim()
                 .eq_ignore_ascii_case(column.type_name.trim())
             {
-                plan.warnings.push(format!(
-                    "{} changes from {} to {}: values that do not fit make it fail, or are cut",
-                    column.name, renamed.type_name, column.type_name
+                plan.warnings.push(text!(
+                    "{column} changes from {before} to {after}: values that do not fit make it fail, or are cut",
+                    column = column.name,
+                    before = renamed.type_name,
+                    after = column.type_name
                 ));
             }
             in_place &= take(writer.alter_column(&current, &renamed, column), plan)?;
@@ -240,8 +245,8 @@ fn rebuild(writer: &dyn DdlWriter, before: &TableModel, after: &TableModel, plan
         statements.push(writer.create_index(after, index));
     }
     plan.statements = statements;
-    plan.warnings.push(format!(
-        "The engine cannot make this change in place: {} is created again and its rows copied; its triggers, and the views that use it, must be made again",
-        after.name
+    plan.warnings.push(text!(
+        "The engine cannot make this change in place: {table} is created again and its rows copied; its triggers, and the views that use it, must be made again",
+        table = after.name
     ));
 }

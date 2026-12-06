@@ -5,7 +5,7 @@
 mod builder;
 pub use builder::Builder;
 
-use nexo_driver_sdk::{DriverError, Result};
+use nexo_driver_sdk::{DriverError, Result, text};
 use std::collections::BTreeMap;
 
 /// The type of a field, as the protocol writes it.
@@ -114,9 +114,9 @@ pub fn reply(bytes: &[u8], name: &str) -> Result<Thrift> {
     let mut reader = Reader { bytes, at: 0 };
     let header = reader.i32()? as u32;
     if header & 0xffff_0000 != 0x8001_0000 {
-        return Err(DriverError::network(
-            "The server did not answer in Thrift: check the port and the HTTP path",
-        ));
+        return Err(DriverError::network(text!(
+            "The server did not answer in Thrift: check the port and the HTTP path"
+        )));
     }
     let message = header & 0xff;
     let answered = String::from_utf8_lossy(reader.take_bytes()?).into_owned();
@@ -125,18 +125,22 @@ pub fn reply(bytes: &[u8], name: &str) -> Result<Thrift> {
     // An exception of the application (type 3): its message in field 1.
     if message == 3 {
         let text = body.field(1).and_then(Thrift::string).unwrap_or_default();
-        return Err(DriverError::invalid(format!(
-            "HiveServer2 refused {name}: {text}"
+        return Err(DriverError::invalid(text!(
+            "HiveServer2 refused {name}: {text}",
+            name,
+            text
         )));
     }
     if answered != name {
-        return Err(DriverError::network(format!(
-            "HiveServer2 answered {answered} to {name}"
+        return Err(DriverError::network(text!(
+            "HiveServer2 answered {answered} to {name}",
+            answered,
+            name
         )));
     }
     body.field(0)
         .cloned()
-        .ok_or_else(|| DriverError::network(format!("HiveServer2 sent no result for {name}")))
+        .ok_or_else(|| DriverError::network(text!("HiveServer2 sent no result for {name}", name)))
 }
 
 fn write_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
@@ -191,7 +195,7 @@ struct Reader<'a> {
 }
 
 fn broken() -> DriverError {
-    DriverError::network("HiveServer2 sent an answer that is cut or broken")
+    DriverError::network(text!("HiveServer2 sent an answer that is cut or broken"))
 }
 
 impl Reader<'_> {

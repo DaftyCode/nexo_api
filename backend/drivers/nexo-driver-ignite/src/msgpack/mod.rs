@@ -2,7 +2,7 @@
 //! strings, binaries and the UUID extension (type 3), plus skipping any other value. Written
 //! by hand: integers go in their smallest form, as the Java client's `ClientMessagePacker`
 //! writes them, and any form of an integer is read.
-use nexo_driver_sdk::{DriverError, Result};
+use nexo_driver_sdk::{DriverError, Result, text};
 
 /// The extension type of a UUID (`ClientMsgPackType.UUID`).
 const UUID: u8 = 3;
@@ -10,9 +10,10 @@ const UUID: u8 = 3;
 const DEPTH: usize = 32;
 
 /// An answer the driver cannot read.
-pub fn broken(what: &str) -> DriverError {
-    DriverError::internal(format!(
-        "Ignite answered a message this driver cannot read ({what})"
+pub fn broken(what: nexo_driver_sdk::Text) -> DriverError {
+    DriverError::internal(text!(
+        "Ignite answered a message this driver cannot read ({what})",
+        what
     ))
 }
 
@@ -122,7 +123,7 @@ impl<'a> Reader<'a> {
             .at
             .checked_add(count)
             .filter(|end| *end <= self.bytes.len())
-            .ok_or_else(|| broken("a message cut short"))?;
+            .ok_or_else(|| broken(text!("a message cut short")))?;
         let taken = &self.bytes[self.at..end];
         self.at = end;
         Ok(taken)
@@ -151,7 +152,7 @@ impl<'a> Reader<'a> {
         let nil = *self
             .bytes
             .get(self.at)
-            .ok_or_else(|| broken("a message cut short"))?
+            .ok_or_else(|| broken(text!("a message cut short")))?
             == 0xc0;
         if nil {
             self.at += 1;
@@ -162,7 +163,7 @@ impl<'a> Reader<'a> {
         match self.byte()? {
             0xc2 => Ok(false),
             0xc3 => Ok(true),
-            _ => Err(broken("a boolean")),
+            _ => Err(broken(text!("a boolean"))),
         }
     }
     pub fn int(&mut self) -> Result<i64> {
@@ -174,12 +175,12 @@ impl<'a> Reader<'a> {
             0xcd => i64::from(u16::from_be_bytes(self.array()?)),
             0xce => i64::from(u32::from_be_bytes(self.array()?)),
             0xcf => i64::try_from(u64::from_be_bytes(self.array()?))
-                .map_err(|_| broken("an integer too large"))?,
+                .map_err(|_| broken(text!("an integer too large")))?,
             0xd0 => i64::from(self.byte()? as i8),
             0xd1 => i64::from(i16::from_be_bytes(self.array()?)),
             0xd2 => i64::from(i32::from_be_bytes(self.array()?)),
             0xd3 => i64::from_be_bytes(self.array()?),
-            _ => return Err(broken("an integer")),
+            _ => return Err(broken(text!("an integer"))),
         })
     }
     pub fn str(&mut self) -> Result<String> {
@@ -189,9 +190,9 @@ impl<'a> Reader<'a> {
             0xd9 => self.length(1)?,
             0xda => self.length(2)?,
             0xdb => self.length(4)?,
-            _ => return Err(broken("a text")),
+            _ => return Err(broken(text!("a text"))),
         };
-        String::from_utf8(self.take(length)?.to_vec()).map_err(|_| broken("a text"))
+        String::from_utf8(self.take(length)?.to_vec()).map_err(|_| broken(text!("a text")))
     }
     pub fn opt_str(&mut self) -> Result<Option<String>> {
         if self.nil()? {
@@ -204,14 +205,14 @@ impl<'a> Reader<'a> {
             0xc4 => self.length(1)?,
             0xc5 => self.length(2)?,
             0xc6 => self.length(4)?,
-            _ => return Err(broken("a binary")),
+            _ => return Err(broken(text!("a binary"))),
         };
         self.take(length)
     }
     /// A UUID, as Ignite writes it: its two halves, each in little-endian order.
     pub fn uuid(&mut self) -> Result<[u8; 16]> {
         if self.byte()? != 0xd8 || self.byte()? != UUID {
-            return Err(broken("a UUID"));
+            return Err(broken(text!("a UUID")));
         }
         self.array()
     }
@@ -245,10 +246,10 @@ impl<'a> Reader<'a> {
             0xdd => (self.length(4)?, 0),
             0xde => (self.length(2)? * 2, 0),
             0xdf => (self.length(4)? * 2, 0),
-            _ => return Err(broken("a value")),
+            _ => return Err(broken(text!("a value"))),
         };
         if items > 0 && depth == 0 {
-            return Err(broken("values nested too deep"));
+            return Err(broken(text!("values nested too deep")));
         }
         for _ in 0..items {
             self.skip_within(depth - 1)?;

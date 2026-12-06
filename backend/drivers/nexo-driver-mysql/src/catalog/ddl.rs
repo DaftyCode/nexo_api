@@ -2,7 +2,7 @@
 //! ended with `;`; an index as the `ALTER TABLE` that adds it; a user with its grants.
 use super::{account, query, unknown};
 use crate::{connection::MyConnection, dialect::quoted, session::Rows};
-use nexo_driver_sdk::{DriverError, Result, Value, protocol::Ddl};
+use nexo_driver_sdk::{DriverError, Result, Value, protocol::Ddl, text};
 
 /// The text of the column `column` of the first row.
 fn column(rows: &Rows, column: &str) -> Option<String> {
@@ -19,7 +19,7 @@ async fn show(connection: &MyConnection, sql: &str, name: &str) -> Result<String
     let text = column(&rows, name).ok_or_else(|| {
         DriverError::new(
             nexo_driver_sdk::ErrorCode::Permission,
-            "The server did not give the definition: the user may not see it",
+            text!("The server did not give the definition: the user may not see it"),
         )
     })?;
     Ok(format!("{};", text.trim_end().trim_end_matches(';')))

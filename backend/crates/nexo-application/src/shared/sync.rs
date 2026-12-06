@@ -8,7 +8,7 @@ use super::content::{
     element, locked, merge_environments, now, restore, restore_rows, shared_rows,
 };
 use crate::{Application, mcp, operations::Operation};
-use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared};
+use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared, text};
 use serde_json::{Value, json};
 
 impl Application {
@@ -36,7 +36,7 @@ impl Application {
             return Ok(None);
         };
         self.secrets.resolve(name).await.map(Some).map_err(|_| {
-            Error::Validation(format!("The team key {name} is not in the vault: bring the collection in again with its key"))
+            Error::Validation(text!("The team key {name} is not in the vault: bring the collection in again with its key", name))
         })
     }
 
@@ -47,8 +47,9 @@ impl Application {
             return Ok(None);
         };
         let secret = self.secrets.resolve(name).await.map_err(|_| {
-            Error::Validation(format!(
-                "The credential {name} of the shared collection is not in the vault"
+            Error::Validation(text!(
+                "The credential {name} of the shared collection is not in the vault",
+                name
             ))
         })?;
         Ok(Some(match auth["scheme"].as_str() {
@@ -178,6 +179,7 @@ impl Application {
         state["version"] = written["version"].clone();
         state["stamp"] = super::share::stamp(&written);
         state["error"] = Value::Null;
+        state["errorText"] = Value::Null;
         state["synced"] = json!(now());
         self.workspaces
             .save(Document {

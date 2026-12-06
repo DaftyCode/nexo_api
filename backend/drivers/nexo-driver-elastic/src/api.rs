@@ -4,6 +4,7 @@ use nexo_driver_sdk::{
     DriverError, Result,
     protocol::{ConnectParams, ServerInfo},
     rest::{self, RestRequest, RestResponse},
+    text,
 };
 use serde_json::Value as Json;
 use std::time::Instant;
@@ -43,7 +44,10 @@ impl ElasticDriver {
         let connection = self.connection(&request.connection)?;
         let method = request.method.trim().to_ascii_uppercase();
         if !rest::METHODS.contains(&method.as_str()) {
-            return Err(DriverError::invalid(format!("Unknown method {method}")));
+            return Err(DriverError::invalid(text!(
+                "Unknown method {method}",
+                method
+            )));
         }
         let path = rest::relative_path(&request.path)?;
         let body = request.body.map(|body| match body {

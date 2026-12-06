@@ -10,21 +10,24 @@ use crate::{
         AggregateOptions, AggregateRequest, AggregateWrite, DatabaseConnection, writing_stage,
     },
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value, json};
 
 /// The stages of a pipeline as Extended JSON values; at least one.
 fn stages(pipeline: Vec<Map<String, Value>>) -> Result<Vec<Value>> {
     if pipeline.is_empty() {
-        return Err(Error::Validation("Add at least one stage".into()));
+        return Err(Error::Validation(text!("Add at least one stage")));
     }
     Ok(pipeline.into_iter().map(Value::Object).collect())
 }
 
 /// The collection a writing stage writes to: its name, and its database when it names one.
 pub(crate) fn written(stage: &Value, database: &str) -> Result<(String, String)> {
-    let invalid =
-        || Error::Validation("The last stage does not name the collection it writes".into());
+    let invalid = || {
+        Error::Validation(text!(
+            "The last stage does not name the collection it writes"
+        ))
+    };
     let (name, value) = stage
         .as_object()
         .and_then(|fields| fields.iter().next())
@@ -58,8 +61,9 @@ impl Application {
         let p: MongoAggregatePayload = read(&payload)?;
         let pipeline = stages(p.pipeline)?;
         if let Some(stage) = pipeline.iter().find_map(writing_stage) {
-            return Err(Error::Validation(format!(
-                "A pipeline with {stage} writes: run it as a write, with its confirmation"
+            return Err(Error::Validation(text!(
+                "A pipeline with {stage} writes: run it as a write, with its confirmation",
+                stage
             )));
         }
         let request = AggregateRequest {
@@ -76,7 +80,8 @@ impl Application {
             page_size: p.page_size.unwrap_or(DATABASE_PAGE),
         };
         let page = self.database.aggregate(connection, request).await?;
-        serde_json::to_value(page).map_err(|error| Error::Infrastructure(error.to_string()))
+        serde_json::to_value(page)
+            .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
     }
 
     /// Runs an aggregation that writes with `$out` or `$merge`, its last stage, once the
@@ -90,13 +95,14 @@ impl Application {
         let pipeline = stages(p.pipeline)?;
         let (last, before) = pipeline.split_last().expect("at least one stage");
         if writing_stage(last).is_none() {
-            return Err(Error::Validation(
-                "Only a pipeline that ends in $out or $merge runs as a write".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Only a pipeline that ends in $out or $merge runs as a write"
+            )));
         }
         if let Some(stage) = before.iter().find_map(writing_stage) {
-            return Err(Error::Validation(format!(
-                "{stage} can only be the last stage"
+            return Err(Error::Validation(text!(
+                "{stage} can only be the last stage",
+                stage
             )));
         }
         let (database, collection) = written(last, &p.database)?;

@@ -1,5 +1,5 @@
 import { ModulesUseCases } from './modules-use-cases';
-import { ExecutionPort, PreferencePort } from './ports';
+import { ApiFailure, ExecutionPort, PreferencePort } from './ports';
 import { InstallProgress, ModuleSummary, connectionsOf, percent } from '../domain/modules';
 
 const module = (state: ModuleSummary['state']): ModuleSummary => ({
@@ -69,6 +69,26 @@ describe('ModulesUseCases', () => {
       'modules.progress': [progress('failed', 0, 'The file is damaged')],
     });
     await expect(modules.install('postgres')).rejects.toThrowError('The file is damaged');
+  });
+
+  it('rejects with the message to translate when the backend wrote one', async () => {
+    const said = {
+      text: 'The postgres module is not installed',
+      template: 'The {id} module is not installed',
+      params: { id: 'postgres' },
+    };
+    const { modules } = fixture({
+      'modules.install': [progress('downloading')],
+      'modules.progress': [{ ...progress('failed', 0, said.text), errorText: said }],
+    });
+    const failure = await modules.install('postgres').catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ApiFailure);
+    expect((failure as ApiFailure).said).toEqual(said);
+    const { modules: plain } = fixture({
+      'modules.install': [progress('downloading')],
+      'modules.progress': [progress('failed')],
+    });
+    await expect(plain.install('postgres')).rejects.toThrowError('The module was not installed');
   });
 
   it('installs a chosen file in base64', async () => {

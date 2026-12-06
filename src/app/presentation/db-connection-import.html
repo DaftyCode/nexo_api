@@ -108,7 +108,7 @@
           @for (refused of outcome.refused; track $index) {
             <li>
               <strong>{{ refused.name }}</strong>
-              <span class="muted">{{ refused.error | transloco }}</span>
+              <span class="muted">{{ refused.error | message: refused.said }}</span>
             </li>
           }
         </ul>

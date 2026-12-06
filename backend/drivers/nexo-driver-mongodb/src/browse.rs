@@ -10,6 +10,7 @@ use mongodb::{
 use nexo_driver_sdk::document::{
     CollectionStats, CollectionSummary, DatabaseSummary, IndexSummary,
 };
+use nexo_driver_sdk::text;
 use std::collections::HashSet;
 
 /// MongoDB's code for a command the user has no privilege to run.
@@ -197,7 +198,12 @@ pub fn check_name(name: &str, what: &str) -> Result<()> {
         || name.contains('\0')
         || (what == "database" && name.contains(['/', '\\', '.', ' ', '"', '$']))
     {
-        return Err(Error::Validation(format!("Invalid {what} name: {name:?}")));
+        let name = format!("{name:?}");
+        return Err(Error::Validation(if what == "database" {
+            text!("Invalid database name: {name}", name)
+        } else {
+            text!("Invalid collection name: {name}", name)
+        }));
     }
     Ok(())
 }

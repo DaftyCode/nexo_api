@@ -5,8 +5,10 @@
 
 mod error;
 mod kind;
+pub mod text;
 pub use error::{Error, Result};
 pub use kind::DocumentKind;
+pub use text::{Param, Text};
 pub mod ai;
 pub mod db_task;
 pub mod diff;
@@ -28,7 +30,7 @@ use serde_json::Value;
 use std::fmt;
 
 macro_rules! identifier {
-    ($(#[$meta:meta])* $name:ident) => {
+    ($(#[$meta:meta])* $name:ident, $invalid:expr) => {
         $(#[$meta])*
         #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
         #[serde(try_from = "String", into = "String")]
@@ -49,7 +51,7 @@ macro_rules! identifier {
             pub fn parse(value: impl Into<String>) -> Result<Self> {
                 let value = value.into();
                 if value.is_empty() || value.len() > 160 || value.chars().any(char::is_control) {
-                    return Err(Error::Validation(concat!("Invalid ", stringify!($name)).into()));
+                    return Err(Error::Validation($invalid));
                 }
                 Ok(Self(value))
             }
@@ -71,11 +73,13 @@ macro_rules! identifier {
 }
 identifier!(
     /// Identifier of a workspace, a folder that groups documents.
-    WorkspaceId
+    WorkspaceId,
+    text!("Invalid workspace identifier")
 );
 identifier!(
     /// Identifier of a document. Clients generate UUIDs.
-    DocumentId
+    DocumentId,
+    text!("Invalid document identifier")
 );
 
 /// A workspace separates projects of the same person.
@@ -88,9 +92,9 @@ impl Workspace {
     pub fn validate_name(name: &str) -> Result<String> {
         let name = name.trim();
         if name.is_empty() || name.len() > 200 {
-            return Err(Error::Validation(
-                "A workspace name between 1 and 200 characters is required".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "A workspace name between 1 and 200 characters is required"
+            )));
         }
         Ok(name.to_string())
     }
@@ -116,31 +120,31 @@ impl Document {
     }
     pub fn validate(&self) -> Result<()> {
         if self.name.trim().is_empty() || self.name.len() > 500 {
-            return Err(Error::Validation(
-                "A name between 1 and 500 characters is required".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "A name between 1 and 500 characters is required"
+            )));
         }
         if self.kind == DocumentKind::Collection
             && !self.value.get("item").is_some_and(Value::is_array)
         {
-            return Err(Error::Validation("A collection needs an item list".into()));
+            return Err(Error::Validation(text!("A collection needs an item list")));
         }
         if matches!(self.kind, DocumentKind::Environment | DocumentKind::Globals)
             && !self.value.get("values").is_some_and(Value::is_array)
         {
-            return Err(Error::Validation("Variables need a values list".into()));
+            return Err(Error::Validation(text!("Variables need a values list")));
         }
         if self.kind == DocumentKind::Environment {
             validate_protection(&self.value)?;
         }
         if self.kind == DocumentKind::Session {
             if self.id.as_str() != Self::session_id(&self.workspace_id) {
-                return Err(Error::Validation(
-                    "A workspace keeps one session, with the id of the workspace".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "A workspace keeps one session, with the id of the workspace"
+                )));
             }
             if !self.value.get("tabs").is_some_and(Value::is_array) {
-                return Err(Error::Validation("A session needs a tab list".into()));
+                return Err(Error::Validation(text!("A session needs a tab list")));
             }
         }
         // Connections of the database modules; the ones without a driver are MongoDB's.
@@ -149,13 +153,12 @@ impl Document {
             sql::validate_connection(&self.value)?;
         } else if self.kind == DocumentKind::Connection {
             let Some(uri) = self.value.get("uri").and_then(Value::as_str) else {
-                return Err(Error::Validation("A connection needs a URI".into()));
+                return Err(Error::Validation(text!("A connection needs a URI")));
             };
             if uri_has_password(uri) {
-                return Err(Error::Validation(
+                return Err(Error::Validation(text!(
                     "Keep the password out of the connection URI: Nexo keeps it in the vault"
-                        .into(),
-                ));
+                )));
             }
         }
         if self.kind == DocumentKind::SshProfile {
@@ -187,9 +190,9 @@ impl Document {
                     .is_some_and(|text| !text.trim().is_empty())
             };
             if !named("database") || !named("collection") {
-                return Err(Error::Validation(
-                    "A query needs its database and collection".into(),
-                ));
+                return Err(Error::Validation(text!(
+                    "A query needs its database and collection"
+                )));
             }
         }
         Ok(())
@@ -255,9 +258,9 @@ fn validate_protection(value: &Value) -> Result<()> {
     if let Some(protection) = value.get("protection").filter(|v| !v.is_null())
         && !matches!(protection.as_str(), Some("none" | "confirm" | "readonly"))
     {
-        return Err(Error::Validation(
-            "The protection of an environment is none, confirm or readonly".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "The protection of an environment is none, confirm or readonly"
+        )));
     }
     if let Some(color) = value.get("color").filter(|v| !v.is_null()) {
         let valid = color.as_str().is_some_and(|text| {
@@ -266,9 +269,9 @@ fn validate_protection(value: &Value) -> Result<()> {
                 && text[1..].chars().all(|c| c.is_ascii_hexdigit())
         });
         if !valid {
-            return Err(Error::Validation(
-                "The colour of an environment is written #rrggbb".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "The colour of an environment is written #rrggbb"
+            )));
         }
     }
     Ok(())

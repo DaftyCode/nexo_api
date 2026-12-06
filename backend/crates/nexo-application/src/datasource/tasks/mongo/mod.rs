@@ -8,7 +8,7 @@ mod file;
 use super::{Authorized, Report};
 use crate::{Application, database::saved_connection, operations::Operation};
 use nexo_domain::{
-    Document, DocumentId, DocumentKind, Error, Result, WorkspaceId,
+    Document, DocumentId, DocumentKind, Error, Result, Text, WorkspaceId, text,
     transfer_file::{FileFormat, dated},
 };
 use serde_json::{Map, Value, json};
@@ -16,8 +16,8 @@ use serde_json::{Map, Value, json};
 /// Documents read and written at once.
 const BATCH: u64 = 1_000;
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 impl Application {
@@ -33,10 +33,18 @@ impl Application {
         document
             .filter(|document| document.kind == kind && &document.workspace_id == workspace)
             .ok_or_else(|| {
-                invalid(format!(
-                    "The saved {} of the task no longer exists",
-                    kind.as_str()
-                ))
+                invalid(match kind {
+                    DocumentKind::Comparison => {
+                        text!("The saved comparison of the task no longer exists")
+                    }
+                    DocumentKind::Transfer => {
+                        text!("The saved transfer of the task no longer exists")
+                    }
+                    DocumentKind::Masking => {
+                        text!("The masking set of the task no longer exists")
+                    }
+                    _ => text!("The saved connection of the task no longer exists"),
+                })
             })
     }
 
@@ -74,9 +82,9 @@ impl Application {
                 .await;
         }
         if !value["built"].is_object() {
-            return Err(invalid(
-                "Open the saved transfer and save it again: a task runs the query it keeps",
-            ));
+            return Err(invalid(text!(
+                "Open the saved transfer and save it again: a task runs the query it keeps"
+            )));
         }
         let mut written = 0_u64;
         let mut target = None;
@@ -84,11 +92,13 @@ impl Application {
         if to_file {
             let format =
                 FileFormat::parse(value["format"].as_str().unwrap_or_default()).map_err(|_| {
-                    invalid("A task writes MongoDB documents as JSON, JSON Lines or CSV")
+                    invalid(text!(
+                        "A task writes MongoDB documents as JSON, JSON Lines or CSV"
+                    ))
                 })?;
             let path = dated(task["file"].as_str().unwrap_or_default(), self.task_clock());
             if path.is_empty() {
-                return Err(invalid("Write the file the task exports to"));
+                return Err(invalid(text!("Write the file the task exports to")));
             }
             let path = self
                 .task_files()?
@@ -200,9 +210,9 @@ impl Application {
         }
         if mode == "replace" && first {
             if !Authorized::of(task).allows("everyRow") {
-                return Err(invalid(format!(
-                    "The task does not authorize emptying {} before it writes",
-                    place["collection"].as_str().unwrap_or_default()
+                return Err(invalid(text!(
+                    "The task does not authorize emptying {value} before it writes",
+                    value = place["collection"].as_str().unwrap_or_default()
                 )));
             }
             payload["clearConfirm"] = place["collection"].clone();
@@ -216,9 +226,9 @@ impl Application {
             .as_array()
             .and_then(|failed| failed.first())
         {
-            Some(failure) if value["continueOnError"] != true => Err(invalid(format!(
-                "A document was refused: {}",
-                failure["message"].as_str().unwrap_or_default()
+            Some(failure) if value["continueOnError"] != true => Err(invalid(text!(
+                "A document was refused: {value}",
+                value = failure["message"].as_str().unwrap_or_default()
             ))),
             _ => Ok(()),
         }

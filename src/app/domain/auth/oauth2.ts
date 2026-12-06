@@ -1,3 +1,4 @@
+import { Message } from '../messages';
 /** OAuth 2.0: grants and their fields, browser sign-in, and the tokens a request uses. */
 
 import { type AuthDraft, withAuthValue } from '../auth';
@@ -123,6 +124,8 @@ export interface OAuth2SignInStatus {
   state: 'waiting' | 'done' | 'error' | 'cancelled';
   token?: OAuth2Token;
   error?: string;
+  /** The same, as the message to translate. */
+  errorText?: Message;
 }
 
 /**

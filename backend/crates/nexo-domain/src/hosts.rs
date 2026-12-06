@@ -1,6 +1,6 @@
 //! Hosts a vault secret may be sent to, like Postman's "allowed domains": exact host names
 //! or `*.example.com` for any subdomain. An empty list allows every host.
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 
 /// Most patterns one secret keeps.
 const MAX_PATTERNS: usize = 50;
@@ -9,9 +9,10 @@ const MAX_PATTERNS: usize = 50;
 pub struct AllowedHosts(Vec<String>);
 
 fn invalid(pattern: &str) -> Error {
-    Error::Validation(format!(
-        "Allowed domain {pattern:?} is not valid: use a host name such as api.example.com, \
-         *.example.com for its subdomains, or an IP address, without protocol, port or path"
+    Error::Validation(text!(
+        "Allowed domain {pattern} is not valid: use a host name such as api.example.com, \
+         *.example.com for its subdomains, or an IP address, without protocol, port or path",
+        pattern = format!("{:?}", pattern)
     ))
 }
 fn is_label(label: &str) -> bool {
@@ -55,8 +56,9 @@ impl AllowedHosts {
             }
         }
         if hosts.len() > MAX_PATTERNS {
-            return Err(Error::Validation(format!(
-                "A secret can have at most {MAX_PATTERNS} allowed domains"
+            return Err(Error::Validation(text!(
+                "A secret can have at most {max_patterns} allowed domains",
+                max_patterns = MAX_PATTERNS
             )));
         }
         Ok(Self(hosts))

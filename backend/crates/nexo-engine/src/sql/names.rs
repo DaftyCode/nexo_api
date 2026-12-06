@@ -1,14 +1,14 @@
 //! Names and literals of a SQL query as MongoDB has them: a column becomes a field path (the
 //! fields of a joined table live under its alias), a literal an Extended JSON value.
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Value, json};
 use sqlparser::ast::{
     DataType, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, ObjectName, ObjectNamePart,
     UnaryOperator, Value as Literal,
 };
 
-pub(super) fn unsupported(what: impl std::fmt::Display) -> Error {
-    Error::Validation(format!("This SQL is not supported: {what}"))
+pub(super) fn unsupported(what: Text) -> Error {
+    Error::Validation(text!("This SQL is not supported: {what}", what))
 }
 
 /// The tables of the query: the collection read and the joined ones, by alias.
@@ -29,7 +29,7 @@ impl Scope {
                 idents.iter().map(|ident| ident.value.clone()).collect()
             }
             Expr::Nested(inner) => return self.field(inner),
-            other => return Err(unsupported(format!("{other} is not a column"))),
+            other => return Err(unsupported(text!("{other} is not a column", other))),
         };
         if parts.len() > 1 && self.base.contains(&parts[0]) {
             return Ok(parts[1..].join("."));
@@ -68,7 +68,7 @@ fn number(text: &str, negative: bool) -> Result<Value> {
         .ok()
         .filter(|number| number.is_finite())
         .map(|number| json!(number))
-        .ok_or_else(|| unsupported(format!("the number {signed}")))
+        .ok_or_else(|| unsupported(text!("the number {signed}", signed)))
 }
 
 /// A date or timestamp literal as an Extended JSON date.
@@ -86,8 +86,9 @@ fn date(text: &str) -> Result<Value> {
         && iso.as_bytes()[7] == b'-'
         && iso[..4].chars().all(|c| c.is_ascii_digit());
     if !valid {
-        return Err(unsupported(format!(
-            "the date {iso}: write it as '2024-01-02' or '2024-01-02 03:04:05'"
+        return Err(unsupported(text!(
+            "the date {iso}: write it as '2024-01-02' or '2024-01-02 03:04:05'",
+            iso
         )));
     }
     Ok(json!({ "$date": iso }))
@@ -102,7 +103,7 @@ pub(super) fn literal(expr: &Expr) -> Result<Value> {
             Literal::SingleQuotedString(text) => Ok(json!(text)),
             Literal::Boolean(value) => Ok(json!(value)),
             Literal::Null => Ok(Value::Null),
-            other => Err(unsupported(format!("the value {other}"))),
+            other => Err(unsupported(text!("the value {other}", other))),
         },
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
@@ -110,16 +111,16 @@ pub(super) fn literal(expr: &Expr) -> Result<Value> {
         } => match expr.as_ref() {
             Expr::Value(value) => match &value.value {
                 Literal::Number(text, _) => number(text, true),
-                other => Err(unsupported(format!("-{other}"))),
+                other => Err(unsupported(text!("-{other}", other))),
             },
-            other => Err(unsupported(format!("-{other}"))),
+            other => Err(unsupported(text!("-{other}", other))),
         },
         Expr::TypedString(typed) => match (&typed.data_type, &typed.value.value) {
             (
                 DataType::Date | DataType::Timestamp(..) | DataType::Datetime(_),
                 Literal::SingleQuotedString(text),
             ) => date(text),
-            _ => Err(unsupported(expr)),
+            _ => Err(unsupported(Text::verbatim(expr.to_string()))),
         },
         Expr::Function(function) if name(&function.name).eq_ignore_ascii_case("objectid") => {
             let text = match &function.args {
@@ -138,13 +139,14 @@ pub(super) fn literal(expr: &Expr) -> Result<Value> {
                 Some(hex) if hex.len() == 24 && hex.chars().all(|c| c.is_ascii_hexdigit()) => {
                     Ok(json!({ "$oid": hex.to_ascii_lowercase() }))
                 }
-                _ => Err(unsupported(format!(
-                    "{expr}: an ObjectId is 24 hexadecimal characters"
+                _ => Err(unsupported(text!(
+                    "{expr}: an ObjectId is 24 hexadecimal characters",
+                    expr
                 ))),
             }
         }
         Expr::Nested(inner) => literal(inner),
-        other => Err(unsupported(format!("{other} is not a value"))),
+        other => Err(unsupported(text!("{other} is not a value", other))),
     }
 }
 

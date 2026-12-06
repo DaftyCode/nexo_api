@@ -9,6 +9,7 @@ use nexo_domain::{
     Document, DocumentId, DocumentKind, Error, Result, WorkspaceId,
     hosts::AllowedHosts,
     sql::{Dialect, SessionSettings, keep_alive_query},
+    text,
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -30,8 +31,9 @@ pub(crate) fn with_variables(value: &Value, variables: &BTreeMap<String, String>
                     out.push_str(&rest[start..start + end + 2]);
                 } else {
                     let value = variables.get(inner).ok_or_else(|| {
-                        Error::Validation(format!(
-                            "The variable {{{{{inner}}}}} has no value in the active environment"
+                        Error::Validation(text!(
+                            "The variable {{{{{inner}}}}} has no value in the active environment",
+                            inner
                         ))
                     })?;
                     out.push_str(value);
@@ -74,7 +76,7 @@ fn sql_connection(value: &Value) -> Result<SqlConnection> {
         Some(Value::String(port)) if !port.trim().is_empty() => Some(
             port.trim()
                 .parse()
-                .map_err(|_| Error::Validation(format!("The port {port} is not a number")))?,
+                .map_err(|_| Error::Validation(text!("The port {port} is not a number", port)))?,
         ),
         _ => None,
     };
@@ -136,9 +138,9 @@ impl Application {
             .and_then(Value::as_str)
             .is_some_and(|driver| driver != "mongodb");
         if stored.kind != DocumentKind::Connection || &stored.workspace_id != workspace || !sql {
-            return Err(Error::Validation(
-                "Choose a saved database connection of this workspace".into(),
-            ));
+            return Err(Error::Validation(text!(
+                "Choose a saved database connection of this workspace"
+            )));
         }
         Ok(stored)
     }

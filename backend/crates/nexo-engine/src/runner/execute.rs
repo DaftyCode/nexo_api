@@ -1,5 +1,6 @@
 //! Running the steps of a collection: scripts, requests, tests and the next request.
 use super::*;
+use nexo_domain::text;
 
 /// Runs every step. Variables changed before a failure are still returned.
 pub(super) async fn execute(
@@ -15,7 +16,7 @@ pub(super) async fn execute(
         failure: None,
     };
     if let Err(error) = run_steps(payload, job, jars, context, &mut outcome).await {
-        outcome.failure = Some(error.to_string());
+        outcome.failure = Some(error.text());
     }
     Ok(outcome)
 }
@@ -54,7 +55,7 @@ pub(super) async fn run_steps(
         let mut steps_taken = 0usize;
         while index < steps.len() {
             if job.cancelled.load(Ordering::Relaxed) {
-                return Err(Error::Validation("Execution cancelled".into()));
+                return Err(Error::Validation(text!("Execution cancelled")));
             }
             // Waits the delay between requests, and while paused; time paused does not count
             // towards the run time limit.
@@ -66,7 +67,7 @@ pub(super) async fn run_steps(
             first = false;
             deadline += waited;
             if Instant::now() > deadline || steps_taken > 10_000 {
-                return Err(Error::Validation("Execution exceeded time limit".into()));
+                return Err(Error::Validation(text!("Execution exceeded time limit")));
             }
             steps_taken += 1;
             let step = &steps[index];
@@ -147,9 +148,11 @@ pub(super) async fn run_steps(
                 let mut result = match transport.request(&outgoing, &placements).await {
                     Ok(result) => result,
                     Err(error) => {
-                        outcome.failure.get_or_insert_with(|| error.to_string());
-                        json!({"url": url, "method": outgoing["method"], "status": 0, "statusText": "", "body": "",
-                               "headers": [], "cookies": [], "size": 0, "time": 0, "error": error.to_string()})
+                        outcome.failure.get_or_insert_with(|| error.text());
+                        let mut failed = json!({"url": url, "method": outgoing["method"], "status": 0, "statusText": "", "body": "",
+                               "headers": [], "cookies": [], "size": 0, "time": 0});
+                        error.text().put(&mut failed, "error");
+                        failed
                     }
                 };
                 result["id"] = item["id"].clone();
@@ -216,7 +219,7 @@ pub(super) async fn run_steps(
                             s.item["id"].as_str() == Some(next)
                                 || s.item["name"].as_str() == Some(next)
                         })
-                        .ok_or_else(|| Error::Validation("Next request was not found".into()))?;
+                        .ok_or_else(|| Error::Validation(text!("Next request was not found")))?;
                     index = target;
                     continue;
                 }
@@ -276,5 +279,5 @@ pub(super) async fn send_queued(
             }
         }
     }
-    Err(Error::Validation("Script request limit exceeded".into()))
+    Err(Error::Validation(text!("Script request limit exceeded")))
 }

@@ -2,7 +2,7 @@
 //! hands them to the application, which the composition root connects once both exist. The
 //! connection is named by the script; its URI and secrets never enter the script's context.
 use nexo_application::ports::{ScriptCall, ScriptDatabase, SqlCall};
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, text};
 use serde_json::{Map, Value};
 use std::sync::{
     Arc, OnceLock, Weak,
@@ -48,7 +48,9 @@ pub(crate) async fn call(
     confirm: Option<String>,
 ) -> Result<Value> {
     let (databases, runtime) = databases.get().ok_or_else(|| {
-        Error::Validation("nx.mongo is not available here: run the request in Nexo".into())
+        Error::Validation(text!(
+            "nx.mongo is not available here: run the request in Nexo"
+        ))
     })?;
     let text = |key: &str| call[key].as_str().unwrap_or_default().to_string();
     let call = ScriptCall {
@@ -70,7 +72,7 @@ pub(crate) async fn call(
     runtime
         .spawn(async move { databases.script_call(call).await })
         .await
-        .map_err(|error| Error::Infrastructure(error.to_string()))?
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?
 }
 
 /// Names the executions of scripts, never the same twice in a process.
@@ -101,7 +103,9 @@ impl SqlRun {
         call: &Value,
     ) -> Result<Value> {
         let (databases, runtime) = self.databases.get().ok_or_else(|| {
-            Error::Validation("nx.sql is not available here: run the request in Nexo".into())
+            Error::Validation(text!(
+                "nx.sql is not available here: run the request in Nexo"
+            ))
         })?;
         self.used.store(true, Ordering::Relaxed);
         let text = |key: &str| call[key].as_str().unwrap_or_default().to_string();
@@ -122,7 +126,9 @@ impl SqlRun {
         runtime
             .spawn(async move { databases.sql_call(call).await })
             .await
-            .map_err(|error| Error::Infrastructure(error.to_string()))?
+            .map_err(|error| {
+                Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string()))
+            })?
     }
 }
 

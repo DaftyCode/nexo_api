@@ -6,6 +6,7 @@ use crate::{commands::Settings, connection::failure};
 use nexo_driver_sdk::{
     Column, DriverError, Result, Value, limits,
     statements::{ExecuteResult, Notice},
+    text,
 };
 use scylla::{
     client::session::Session,
@@ -51,10 +52,10 @@ pub(crate) async fn query(
     prepared.set_tracing(settings.tracing);
     let specs = prepared.get_variable_col_specs();
     if specs.len() != params.len() {
-        return Err(DriverError::invalid(format!(
-            "The statement has {} markers and {} values",
-            specs.len(),
-            params.len()
+        return Err(DriverError::invalid(text!(
+            "The statement has {specs_count} markers and {params_count} values",
+            specs_count = specs.len(),
+            params_count = params.len()
         )));
     }
     let values = specs
@@ -99,10 +100,7 @@ type Answer = (Vec<Column>, Vec<Vec<Value>>, Vec<Notice>);
 pub(crate) fn read(result: QueryResult) -> Result<Answer> {
     let notices: Vec<Notice> = result
         .warnings()
-        .map(|warning| Notice {
-            severity: "warning".into(),
-            message: warning.to_owned(),
-        })
+        .map(|warning| Notice::server("warning", warning))
         .collect();
     if !result.is_rows() {
         return Ok((Vec::new(), Vec::new(), notices));
@@ -135,36 +133,43 @@ pub(crate) async fn trace(session: &Session, result: &QueryResult) -> Vec<Notice
         return Vec::new();
     };
     let Ok(info) = session.get_tracing_info(&id).await else {
-        return vec![Notice {
-            severity: "warning".into(),
-            message: format!("The trace {id} was not ready: read it from system_traces"),
-        }];
+        return vec![Notice::new(
+            "warning",
+            text!(
+                "The trace {id} was not ready: read it from system_traces",
+                id
+            ),
+        )];
     };
     let mut notices: Vec<Notice> = info
         .events
         .iter()
         .take(TRACE_EVENTS)
-        .map(|event| Notice {
-            severity: "info".into(),
-            message: format!(
-                "{} [{}] {} \u{b5}s: {}",
-                event.source.map(|ip| ip.to_string()).unwrap_or_default(),
-                event.thread.as_deref().unwrap_or_default(),
-                event.source_elapsed.unwrap_or_default(),
-                event.activity.as_deref().unwrap_or_default()
-            ),
+        .map(|event| {
+            Notice::server(
+                "info",
+                format!(
+                    "{} [{}] {} \u{b5}s: {}",
+                    event.source.map(|ip| ip.to_string()).unwrap_or_default(),
+                    event.thread.as_deref().unwrap_or_default(),
+                    event.source_elapsed.unwrap_or_default(),
+                    event.activity.as_deref().unwrap_or_default()
+                ),
+            )
         })
         .collect();
-    notices.push(Notice {
-        severity: "info".into(),
-        message: format!(
-            "Trace {id}: {} \u{b5}s on {}",
-            info.duration.unwrap_or_default(),
-            info.coordinator
+    notices.push(Notice::new(
+        "info",
+        text!(
+            "Trace {id}: {duration} \u{b5}s on {coordinator}",
+            id,
+            duration = info.duration.unwrap_or_default(),
+            coordinator = info
+                .coordinator
                 .map(|ip| ip.to_string())
                 .unwrap_or_default()
         ),
-    });
+    ));
     notices
 }
 

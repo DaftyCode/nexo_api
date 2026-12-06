@@ -22,7 +22,7 @@ impl Handler for Echo {
             }
             "never" => std::future::pending().await,
             "ask" => self.peer.request("echo", json!({"asked": params})).await,
-            other => Err(DriverError::unsupported(other)),
+            other => Err(DriverError::unsupported(crate::Text::verbatim(other))),
         }
     }
     async fn notification(&self, _method: &str, params: Value) {

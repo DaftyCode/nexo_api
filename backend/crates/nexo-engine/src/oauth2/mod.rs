@@ -18,7 +18,7 @@ pub use browser::{
     Callback, RELAY_URL, Returned, authorization_url, callback, pkce_challenge, pkce_verifier,
     read_return, returned_parameters, uses_browser,
 };
-use nexo_domain::{Error, Result};
+use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Map, Value, json};
 use tokens::token_fields;
 pub use tokens::{jwt_expiry, pasted_token, token_response};
@@ -32,8 +32,8 @@ pub struct TokenRequest {
     pub form: Vec<(String, String)>,
 }
 
-fn invalid(message: impl Into<String>) -> Error {
-    Error::Validation(message.into())
+fn invalid(message: Text) -> Error {
+    Error::Validation(message)
 }
 
 fn non_empty(auth: &Map<String, Value>, key: &str) -> Option<String> {
@@ -124,23 +124,30 @@ pub fn token_request(auth: &Map<String, Value>, exchange: Exchange) -> Result<To
                 add("audience", non_empty(auth, "audience"));
             }
             "authorization_code" | "authorization_code_with_pkce" | "implicit" => {
-                return Err(invalid(
-                    "This grant type signs in through the browser: use oauth2.authorize",
-                ));
+                return Err(invalid(text!(
+                    "This grant type signs in through the browser: use oauth2.authorize"
+                )));
             }
             other => {
-                return Err(invalid(format!(
-                    "Unsupported OAuth 2.0 grant type: {other}"
+                return Err(invalid(text!(
+                    "Unsupported OAuth 2.0 grant type: {other}",
+                    other
                 )));
             }
         }
         (non_empty(auth, "accessTokenUrl"), "tokenRequestParams")
     };
-    let endpoint = endpoint.ok_or_else(|| invalid("Enter the Access Token URL"))?;
-    let mut url = Url::parse(&endpoint)
-        .map_err(|_| invalid(format!("The Access Token URL is not valid: {endpoint}")))?;
+    let endpoint = endpoint.ok_or_else(|| invalid(text!("Enter the Access Token URL")))?;
+    let mut url = Url::parse(&endpoint).map_err(|_| {
+        invalid(text!(
+            "The Access Token URL is not valid: {endpoint}",
+            endpoint
+        ))
+    })?;
     if !["http", "https"].contains(&url.scheme()) {
-        return Err(invalid("The Access Token URL must use HTTP or HTTPS"));
+        return Err(invalid(text!(
+            "The Access Token URL must use HTTP or HTTPS"
+        )));
     }
     let mut headers = vec![(
         "accept".to_string(),

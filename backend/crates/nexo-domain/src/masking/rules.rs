@@ -1,6 +1,6 @@
 //! The rules of a `masking` document: the fields each one names and what it does with them.
 use crate::diff::{Pattern, Segment};
-use crate::{Error, Result};
+use crate::{Error, Result, text};
 use serde_json::Value;
 
 /// Rules of one set, at most.
@@ -48,9 +48,9 @@ impl Method {
             .into_iter()
             .find(|method| method.as_str() == text)
             .ok_or_else(|| {
-                Error::Validation(
-                    "A masking rule hides, truncates, hashes, makes up or removes its field".into(),
-                )
+                Error::Validation(text!(
+                    "A masking rule hides, truncates, hashes, makes up or removes its field"
+                ))
             })
     }
 }
@@ -73,11 +73,12 @@ impl Rules {
     /// "method": "truncate", "keep": 4}]}`; rules without a path are skipped.
     pub fn read(value: &Value) -> Result<Self> {
         let Some(list) = value.get("rules").and_then(Value::as_array) else {
-            return Err(Error::Validation("A masking set needs a rule list".into()));
+            return Err(Error::Validation(text!("A masking set needs a rule list")));
         };
         if list.len() > MAX_RULES {
-            return Err(Error::Validation(format!(
-                "A masking set has {MAX_RULES} rules at most"
+            return Err(Error::Validation(text!(
+                "A masking set has {max_rules} rules at most",
+                max_rules = MAX_RULES
             )));
         }
         let mut rules = Vec::new();
@@ -91,12 +92,13 @@ impl Rules {
                 continue;
             }
             if path.chars().count() > MAX_PATH {
-                return Err(Error::Validation(format!(
-                    "A masking path has {MAX_PATH} characters at most"
+                return Err(Error::Validation(text!(
+                    "A masking path has {max_path} characters at most",
+                    max_path = MAX_PATH
                 )));
             }
             let pattern = Pattern::parse(&path.to_lowercase())
-                .map_err(|_| Error::Validation(format!("Invalid masking path: {path}")))?;
+                .map_err(|_| Error::Validation(text!("Invalid masking path: {path}", path)))?;
             let method = Method::parse(rule.get("method").and_then(Value::as_str).unwrap_or(""))?;
             let keep = match rule.get("keep") {
                 None | Some(Value::Null) => DEFAULT_KEEP,
@@ -104,7 +106,10 @@ impl Rules {
                     .as_u64()
                     .filter(|keep| *keep as usize <= MAX_KEEP)
                     .ok_or_else(|| {
-                        Error::Validation(format!("Truncate keeps from 0 to {MAX_KEEP} characters"))
+                        Error::Validation(text!(
+                            "Truncate keeps from 0 to {max_keep} characters",
+                            max_keep = MAX_KEEP
+                        ))
                     })? as usize,
             };
             rules.push(Rule {

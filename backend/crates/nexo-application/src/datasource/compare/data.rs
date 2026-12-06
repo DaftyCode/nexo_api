@@ -20,6 +20,7 @@ use crate::{
 use nexo_domain::{
     Result,
     sql::{StatementKind, classify},
+    text,
 };
 use serde_json::Value;
 use tally::Tally;
@@ -62,9 +63,9 @@ impl Application {
                 .collect(),
         };
         if key.is_empty() {
-            return Err(refused(
-                "Choose the columns that pair the rows: the source table has no primary key",
-            ));
+            return Err(refused(text!(
+                "Choose the columns that pair the rows: the source table has no primary key"
+            )));
         }
         let key = key
             .iter()
@@ -72,9 +73,9 @@ impl Application {
                 let own = names_a
                     .iter()
                     .find(|other| *other == name)
-                    .ok_or_else(|| refused(format!("The source has no column {name}")))?;
-                let other =
-                    pair(own).ok_or_else(|| refused(format!("The target has no column {name}")))?;
+                    .ok_or_else(|| refused(text!("The source has no column {name}", name)))?;
+                let other = pair(own)
+                    .ok_or_else(|| refused(text!("The target has no column {name}", name)))?;
                 Ok((own.clone(), other))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -97,9 +98,9 @@ impl Application {
             let probe = format!("SELECT 1 FROM t WHERE ({filter})");
             if filter.contains(';') || classify(&probe, source.dialect).kind != StatementKind::Read
             {
-                return Err(refused(
-                    "The filter is a condition that only reads, without ;",
-                ));
+                return Err(refused(text!(
+                    "The filter is a condition that only reads, without ;"
+                )));
             }
         }
         Ok(Plan {
@@ -176,25 +177,27 @@ impl Application {
             && payload.source.schema == payload.target.schema
             && payload.source.table == payload.target.table
         {
-            return Err(refused("The source and the target are the same table"));
+            return Err(refused(text!(
+                "The source and the target are the same table"
+            )));
         }
         let script = payload.script == Some(true);
         if !script {
             if target.read_only {
-                return Err(refused(format!(
-                    "The connection {} is read-only: its rows cannot change",
-                    target.name
+                return Err(refused(text!(
+                    "The connection {name} is read-only: its rows cannot change",
+                    name = target.name
                 )));
             }
             if payload.confirm_name.as_deref() != Some(payload.target.table.as_str()) {
-                return Err(refused(
-                    "Type the name of the target table to change its rows",
-                ));
+                return Err(refused(text!(
+                    "Type the name of the target table to change its rows"
+                )));
             }
             if target.rules.confirm_writes && payload.confirm != Some(true) {
-                return Err(refused(format!(
-                    "The connection {} asks to confirm each change: confirm the changes first",
-                    target.name
+                return Err(refused(text!(
+                    "The connection {name} asks to confirm each change: confirm the changes first",
+                    name = target.name
                 )));
             }
         }

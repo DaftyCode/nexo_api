@@ -13,6 +13,7 @@ use aws_lc_rs::{
 use nexo_domain::{
     Error, Result,
     shared::{self, Envelope},
+    text,
 };
 use serde_json::{Value, json};
 
@@ -25,12 +26,12 @@ fn version(bytes: &[u8]) -> String {
 fn cipher(key: &str) -> Result<LessSafeKey> {
     let key = shared::parse_key(key)?;
     let unbound = UnboundKey::new(&AES_256_GCM, &key)
-        .map_err(|_| Error::Infrastructure("AES-256-GCM is unavailable".into()))?;
+        .map_err(|_| Error::Infrastructure(text!("AES-256-GCM is unavailable")))?;
     Ok(LessSafeKey::new(unbound))
 }
 
 fn open(key: &str, nonce: &str, data: &str) -> Result<Value> {
-    let refused = || Error::Validation("The team key does not open this shared collection".into());
+    let refused = || Error::Validation(text!("The team key does not open this shared collection"));
     let nonce = hex::decode(nonce).ok_or_else(refused)?;
     let mut data = hex::decode(data).ok_or_else(refused)?;
     let nonce = Nonce::try_assume_unique_for_key(&nonce).map_err(|_| refused())?;
@@ -42,22 +43,22 @@ fn open(key: &str, nonce: &str, data: &str) -> Result<Value> {
 
 fn seal(key: &str, content: &Value) -> Result<Value> {
     let nonce: [u8; 12] = rand_bytes();
-    let mut data =
-        serde_json::to_vec(content).map_err(|error| Error::Infrastructure(error.to_string()))?;
+    let mut data = serde_json::to_vec(content)
+        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))?;
     cipher(key)?
         .seal_in_place_append_tag(
             Nonce::assume_unique_for_key(nonce),
             Aad::from(shared::associated_data()),
             &mut data,
         )
-        .map_err(|_| Error::Infrastructure("The shared collection could not be sealed".into()))?;
+        .map_err(|_| Error::Infrastructure(text!("The shared collection could not be sealed")))?;
     Ok(shared::sealed(&hex::encode(nonce), &hex::encode(data)))
 }
 
 /// What a file holds, opened with `resolvedKey` when it is sealed (`locked` without it).
 fn decode(bytes: &[u8], payload: &Value) -> Result<Value> {
     let file: Value = serde_json::from_slice(bytes)
-        .map_err(|_| Error::Validation("This file is not a collection shared by Nexo".into()))?;
+        .map_err(|_| Error::Validation(text!("This file is not a collection shared by Nexo")))?;
     let mut answer = json!({"found": true});
     match shared::read(&file)? {
         Envelope::Plain(content) => {
@@ -79,15 +80,15 @@ fn decode(bytes: &[u8], payload: &Value) -> Result<Value> {
 fn encode(payload: &Value) -> Result<Vec<u8>> {
     let content = &payload["content"];
     if !content["collection"].is_object() {
-        return Err(Error::Validation(
-            "A shared collection needs its collection".into(),
-        ));
+        return Err(Error::Validation(text!(
+            "A shared collection needs its collection"
+        )));
     }
     match payload["resolvedKey"].as_str() {
         Some(key) => serde_json::to_vec(&seal(key, content)?),
         None => serde_json::to_vec_pretty(&shared::plain(content)),
     }
-    .map_err(|error| Error::Infrastructure(error.to_string()))
+    .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
 }
 
 fn is_remote(payload: &Value) -> bool {

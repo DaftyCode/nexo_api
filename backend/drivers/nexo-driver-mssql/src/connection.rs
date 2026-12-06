@@ -10,6 +10,7 @@ use nexo_driver_sdk::{
     DriverError, HostLink, Result, Value, net,
     protocol::{ConnectParams, ServerInfo, TlsMode},
     statements::{ExecuteParams, ExecuteResult, Page, TransactionAction, TransactionState},
+    text,
 };
 use std::sync::{
     Arc,
@@ -33,7 +34,7 @@ pub(crate) struct MsConnection {
 }
 
 pub(crate) fn not_open() -> DriverError {
-    DriverError::invalid("The connection is not open")
+    DriverError::invalid(text!("The connection is not open"))
 }
 
 fn configure(params: &ConnectParams, host: &str, port: u16) -> Result<Config> {
@@ -42,15 +43,16 @@ fn configure(params: &ConnectParams, host: &str, port: u16) -> Result<Config> {
         .keys()
         .find(|name| !SETTINGS.contains(&name.as_str()))
     {
-        return Err(DriverError::invalid(format!(
-            "SQL Server has no setting {name}: use {}",
-            SETTINGS.join(", ")
+        return Err(DriverError::invalid(text!(
+            "SQL Server has no setting {name}: use {value}",
+            name,
+            value = SETTINGS.join(", ")
         )));
     }
     if params.tls.cert_pem.is_some() {
-        return Err(DriverError::invalid(
-            "SQL Server logins do not use client certificates here",
-        ));
+        return Err(DriverError::invalid(text!(
+            "SQL Server logins do not use client certificates here"
+        )));
     }
     let mut config = Config::new();
     config.host(host);
@@ -135,7 +137,7 @@ impl Opener {
             .await
             .map_err(|error| match driver_error(error) {
                 error if error.message.contains("Cannot open database") => {
-                    DriverError::invalid(error.message)
+                    DriverError::invalid(error.text())
                 }
                 error => error,
             })?;
@@ -203,10 +205,10 @@ impl MsConnection {
     ) -> Result<T> {
         let (reply, answer) = oneshot::channel();
         self.commands.send(command(reply)).await.map_err(|_| {
-            DriverError::closed("The connection to SQL Server closed: connect again")
+            DriverError::closed(text!("The connection to SQL Server closed: connect again"))
         })?;
         answer.await.map_err(|_| {
-            DriverError::closed("The connection to SQL Server closed: connect again")
+            DriverError::closed(text!("The connection to SQL Server closed: connect again"))
         })?
     }
 

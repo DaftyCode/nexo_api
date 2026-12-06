@@ -2,10 +2,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MONITOR_HISTORY_LIMIT, MonitorRun } from '../domain/monitors';
+import { MessagePipe } from './message-pipe';
 
 /** The last runs of a monitor, newest first, with what failed in each. */
 @Component({
-  imports: [TranslocoPipe, DatePipe],
+  imports: [MessagePipe, TranslocoPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-monitor-history',
   styleUrl: './monitor-history.scss',
@@ -37,7 +38,7 @@ import { MONITOR_HISTORY_LIMIT, MonitorRun } from '../domain/monitors';
           }
         </summary>
         @if (run.error) {
-          <p class="danger">{{ run.error | transloco }}</p>
+          <p class="danger">{{ run.error | message: run.errorText }}</p>
         }
         @for (failure of run.failures; track $index) {
           <p class="monitor-failure">
@@ -46,7 +47,7 @@ import { MONITOR_HISTORY_LIMIT, MonitorRun } from '../domain/monitors';
               · {{ failure.assertion }}
             }
             @if (failure.error) {
-              <span class="danger">{{ failure.error }}</span>
+              <span class="danger">{{ failure.error | message: failure.errorText }}</span>
             }
           </p>
         }

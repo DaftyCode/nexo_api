@@ -5,6 +5,7 @@ mod csv;
 #[cfg(test)]
 mod tests;
 
+use crate::{Text, text};
 pub use csv::{csv_line, read_csv};
 
 use crate::{Error, Result};
@@ -24,9 +25,9 @@ impl FileFormat {
             "csv" => Ok(Self::Csv),
             "json" => Ok(Self::Json),
             "jsonl" => Ok(Self::JsonLines),
-            _ => Err(Error::Validation(
-                "A file of a task is CSV, JSON or JSON Lines".into(),
-            )),
+            _ => Err(Error::Validation(text!(
+                "A file of a task is CSV, JSON or JSON Lines"
+            ))),
         }
     }
 }
@@ -148,31 +149,39 @@ pub fn document_lines(documents: &[Value], format: FileFormat, first: bool) -> S
 
 /// The objects of a JSON array or of JSON Lines.
 pub fn read_objects(text: &str, format: FileFormat) -> Result<Vec<Map<String, Value>>> {
-    let invalid = |what: String| Error::Validation(format!("The file is not valid {what}"));
+    let invalid = |what: Text| Error::Validation(text!("The file is not valid {what}", what));
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let values: Vec<Value> = match format {
         FileFormat::Json => match serde_json::from_str(text) {
             Ok(Value::Array(items)) => items,
-            Ok(_) => return Err(invalid("JSON: it is not an array of objects".into())),
-            Err(error) => return Err(invalid(format!("JSON: {error}"))),
+            Ok(_) => return Err(invalid(text!("JSON: it is not an array of objects"))),
+            Err(error) => return Err(invalid(text!("JSON: {error}", error))),
         },
         FileFormat::JsonLines => text
             .lines()
             .enumerate()
             .filter(|(_, line)| !line.trim().is_empty())
             .map(|(at, line)| {
-                serde_json::from_str(line)
-                    .map_err(|error| invalid(format!("JSON Lines: line {}: {error}", at + 1)))
+                serde_json::from_str(line).map_err(|error| {
+                    invalid(text!(
+                        "JSON Lines: line {line}: {error}",
+                        line = at + 1,
+                        error
+                    ))
+                })
             })
             .collect::<Result<_>>()?,
-        FileFormat::Csv => return Err(invalid("JSON: it is CSV".into())),
+        FileFormat::Csv => return Err(invalid(text!("JSON: it is CSV"))),
     };
     values
         .into_iter()
         .enumerate()
         .map(|(at, value)| match value {
             Value::Object(object) => Ok(object),
-            _ => Err(invalid(format!("JSON: item {} is not an object", at + 1))),
+            _ => Err(invalid(text!(
+                "JSON: item {value} is not an object",
+                value = at + 1
+            ))),
         })
         .collect()
 }
@@ -189,7 +198,7 @@ pub fn read_rows(
         let mut records = read_csv(text, separator)?.into_iter();
         let columns = records
             .next()
-            .ok_or_else(|| Error::Validation("The file has no header".into()))?;
+            .ok_or_else(|| Error::Validation(text!("The file has no header")))?;
         let rows = records
             .map(|record| {
                 Value::Array(

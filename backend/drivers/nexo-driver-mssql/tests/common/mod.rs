@@ -7,6 +7,7 @@ use nexo_driver_sdk::{
     Client, DriverError, Handler, Peer, Result, Value, methods,
     protocol::{ConnectParams, NetResolveParams, NetResolved, TlsMode, TlsSettings},
     statements::{ExecuteParams, ExecuteResult},
+    text,
 };
 use serde_json::{Value as Json, json};
 
@@ -19,13 +20,15 @@ impl Handler for Host {
         assert_eq!(method, methods::NET_RESOLVE);
         let params: NetResolveParams = serde_json::from_value(params).unwrap();
         if params.host == "blocked.test" {
-            return Err(DriverError::network(
-                "Destination blocked.test is blocked by the egress policy",
-            ));
+            return Err(DriverError::network(text!(
+                "Destination blocked.test is blocked by the egress policy"
+            )));
         }
         let addresses = tokio::net::lookup_host((params.host.as_str(), params.port))
             .await
-            .map_err(|error| DriverError::network(error.to_string()))?
+            .map_err(|error| {
+                DriverError::network(nexo_driver_sdk::Text::verbatim(error.to_string()))
+            })?
             .map(|address| address.to_string())
             .collect();
         Ok(json!(NetResolved { addresses }))
