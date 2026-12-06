@@ -1,19 +1,29 @@
-import { invoke as tauriInvoke } from '@tauri-apps/api/core';
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { ApiFailure } from '../application/ports';
 import { desktopFailure, invoke } from './desktop-command';
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
-
+// The desktop app is mocked at its IPC, as Tauri recommends: the spec files share their
+// modules (the unit-test builder runs Vitest with isolate: false), so a mock of the Tauri
+// module could come after another file had already loaded this helper with the real one.
 describe('commands of the desktop app', () => {
+  afterEach(() => {
+    clearMocks();
+    delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
+  });
+
   it('answers what the command answers', async () => {
-    vi.mocked(tauriInvoke).mockResolvedValueOnce('/data/shop.db');
+    const calls: unknown[] = [];
+    mockIPC((command, args) => {
+      calls.push([command, args]);
+      return '/data/shop.db';
+    });
     expect(await invoke<string>('db_file_choose', { create: false })).toBe('/data/shop.db');
-    expect(tauriInvoke).toHaveBeenCalledWith('db_file_choose', { create: false }, undefined);
+    expect(calls).toEqual([['db_file_choose', { create: false }]]);
   });
 
   it("fails with the app's message, to say it in the person's language", async () => {
     const said = { text: 'The file is not open', template: 'The file is not open' };
-    vi.mocked(tauriInvoke).mockRejectedValueOnce(said);
+    mockIPC(() => Promise.reject(said));
     const failure = await invoke('transfer_close').catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ApiFailure);
     expect([(failure as ApiFailure).message, (failure as ApiFailure).said]).toEqual([

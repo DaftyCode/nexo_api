@@ -20,7 +20,7 @@ reqwest = { workspace = true, features = ["socks"] }
 tokio-socks = "0.5.3"
 # SSH tunnels (route/ssh): pure Rust, on aws-lc-rs like every TLS client here, never ring.
 # Its default features: aws-lc-rs, RSA keys and zlib compression.
-russh = "0.65.2"
+russh = "0.66.1"
 rusqlite.workspace = true
 # SQL read by the MongoDB SQL query (M-12). Without its default features: no `recursive`
 # (which brings `stacker` and a C build); the engine limits the size of the SQL instead.
@@ -29,12 +29,12 @@ tracing.workspace = true
 futures-util.workspace = true
 base64.workspace = true
 axum.workspace = true
-rquickjs = { version = "0.14.0", default-features = false, features = ["classes", "properties"] }
+rquickjs = { version = "0.15.0", default-features = false, features = ["classes", "properties"] }
 cookie_store = "0.22.1"
 encoding_rs = "0.8.44"
-serde-saphyr = "2.1.1"
+serde-saphyr = "2.2.0"
 shell-words = "1.1.1"
-url = "2.5.8"
+url = "2.5.9"
 tokio-tungstenite = { version = "0.30.0", features = ["connect", "handshake", "rustls-tls-native-roots"], default-features = false }
 # Only the MQTT packet codec: transports and TLS are this crate's.
 rumqttc = { version = "0.25.1", default-features = false }
@@ -47,8 +47,8 @@ prost-reflect = { version = "0.16.5", features = ["serde"] }
 protox = "0.10.0"
 tokio-util = "0.7.20"
 bytes = "1.12.2"
-http = "1.5.0"
-rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12", "logging"] }
+http = "1.6.0"
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12", "logging"] }
 rustls-pki-types = "1.16.0"
 # Already built for TLS; also the vault (AES-256-GCM), hashes, randomness and request signing
 # (HMAC, RSA, ECDSA): no other crypto crate.

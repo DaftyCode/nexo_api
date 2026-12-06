@@ -23,4 +23,4 @@ calamine = { version = "0.39.0", default-features = false }
 [dev-dependencies]
 nexo-driver-sdk = { path = "../../crates/nexo-driver-sdk", features = ["conformance"] }
 # The tests write an Excel workbook by hand.
-zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }

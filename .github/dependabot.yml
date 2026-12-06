@@ -5,9 +5,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Packages released together move together: vitest needs the @vitest/coverage-v8 of its
+    # own version, and a pull request with only one of them cannot install.
     groups:
       angular:
         patterns: ['@angular/*', '@angular-devkit/*']
+      vitest:
+        patterns: ['vitest', '@vitest/*']
+      codemirror:
+        patterns: ['@codemirror/*', '@lezer/*']
+      tauri:
+        patterns: ['@tauri-apps/*']
     ignore:
       # Each Angular release fixes the TypeScript it compiles with (Angular 22: >=6.0 <6.1),
       # so TypeScript moves when Angular does, not before.
@@ -18,9 +26,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      tauri:
+        patterns: ['tauri', 'tauri-*']
     ignore:
       # The PostgreSQL driver reads arrays and hstore through the iterators of
-      # postgres-protocol, which implement fallible-iterator 0.2 (still in 0.6.12): it moves
+      # postgres-protocol, which implement fallible-iterator 0.2 (still in 0.6.13): it moves
       # when postgres-protocol does, not before.
       - dependency-name: fallible-iterator
         update-types: ['version-update:semver-major', 'version-update:semver-minor']

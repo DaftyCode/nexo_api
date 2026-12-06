@@ -13,7 +13,7 @@ impl Clock for SystemClock {
     fn local(&self, millis: i64) -> LocalTime {
         let instant = Timestamp::from_millisecond(millis).unwrap_or(Timestamp::UNIX_EPOCH);
         // jiff keeps the zone a few minutes: a change of zone while Nexo is open is seen soon.
-        let time = instant.to_zoned(TimeZone::system());
+        let time = instant.to_zoned_datetime(TimeZone::system());
         LocalTime {
             minute: time.minute() as u32,
             hour: time.hour() as u32,
@@ -34,7 +34,7 @@ mod tests {
         let now = clock.now();
         let expected = Timestamp::from_millisecond(now)
             .unwrap()
-            .to_zoned(TimeZone::system());
+            .to_zoned_datetime(TimeZone::system());
         let local = clock.local(now);
         assert_eq!(local.hour, expected.hour() as u32);
         assert_eq!(local.minute, expected.minute() as u32);

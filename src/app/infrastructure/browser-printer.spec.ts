@@ -1,11 +1,11 @@
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { vi } from 'vitest';
 import { BrowserPrinter } from './browser-printer';
-
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => undefined) }));
 
 describe('BrowserPrinter', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    clearMocks();
     delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
   });
 
@@ -31,11 +31,14 @@ describe('BrowserPrinter', () => {
 
   it('asks the desktop webview to print itself', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {};
-    const { invoke } = await import('@tauri-apps/api/core');
+    // The desktop app is mocked at its IPC (see desktop-command.spec.ts).
+    const commands: string[] = [];
+    mockIPC((command) => {
+      commands.push(command);
+    });
     const printer = new BrowserPrinter();
     await printer.print(document.createElement('div'));
-    expect(invoke).toHaveBeenCalledWith('print_page', undefined, undefined);
+    expect(commands).toEqual(['print_page']);
     expect(print).not.toHaveBeenCalled();
     printer.release();
     expect(document.body.querySelector('.print-sheet')).toBeNull();

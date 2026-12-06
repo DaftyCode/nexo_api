@@ -3,7 +3,6 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { createRequire } from 'node:module';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,10 +10,8 @@ import { WebSocketServer } from 'ws';
 import { Server } from 'socket.io';
 import grpc from '@grpc/grpc-js';
 import loader from '@grpc/proto-loader';
+import packet from 'mqtt-packet';
 import { startServer, until } from './server.mjs';
-
-const require = createRequire(import.meta.url);
-const packet = require('mqtt-packet');
 
 let server;
 before(async () => {

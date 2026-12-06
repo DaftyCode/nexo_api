@@ -46,6 +46,9 @@ test('MongoDB: the shell runs mongosh commands and asks before dropping', async 
   await confirm.getByLabel('Type items to confirm').fill('items');
   await confirm.getByRole('button', { name: 'Run it' }).click();
   await expect(confirm).toHaveCount(0);
+  // The output shows the drop once it has run: the next command is typed after it, or the
+  // editor could still be taking its text when the next one is written over it.
+  await expect(output).toContainText('db.items.drop()');
   await run('db.dropDatabase()');
   await confirm.getByLabel(`Type ${name} to confirm`).fill(name);
   await confirm.getByRole('button', { name: 'Run it' }).click();

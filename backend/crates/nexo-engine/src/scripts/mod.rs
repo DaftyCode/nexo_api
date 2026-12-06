@@ -53,7 +53,7 @@ const HARDEN: &str = r#"
 "#;
 
 pub struct ScriptSession {
-    runtime: Runtime,
+    /// Its context keeps the runtime, with its limits and interrupt handler, alive.
     context: Context,
     deadline: Arc<Mutex<Option<Instant>>>,
     cancelled: Arc<AtomicBool>,
@@ -86,7 +86,6 @@ impl ScriptSession {
         let context = Context::full(&runtime).map_err(infrastructure)?;
         schema::install(&context).map_err(infrastructure)?;
         let session = Self {
-            runtime,
             context,
             deadline,
             cancelled,
@@ -146,13 +145,12 @@ impl ScriptSession {
     }
     /// Runs queued promise reactions (async tests, sendRequest callbacks).
     fn drain(&self) -> Result<()> {
-        while self.runtime.is_job_pending() {
-            if let Err(error) = self.runtime.execute_pending_job() {
-                let message = error.0.with(|ctx| exception_message(&ctx.catch()));
-                return Err(Error::Validation(nexo_domain::Text::verbatim(message)));
-            }
-        }
-        Ok(())
+        self.context.with(|ctx| {
+            ctx.drain_jobs().map_err(|failed| {
+                let exception = failed.into_value(&ctx).unwrap_or_else(|_| ctx.catch());
+                Error::Validation(nexo_domain::Text::verbatim(exception_message(&exception)))
+            })
+        })
     }
     fn json(&self, source: &str) -> Result<Value> {
         let text = self

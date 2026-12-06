@@ -36,15 +36,13 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 
 ### What's new in this version
 
-An AI assistant beside your requests and queries, collections your team shares, and many more databases.
+Nexo API 1.0: every message in your language, and every component up to date.
 
-- An AI assistant beside requests, SQL scripts and MongoDB collections: a model run inside Nexo on your GPU, with nothing leaving your computer, or your own key for Anthropic, OpenAI, Google or any server compatible with OpenAI's API. You see its reasoning as it thinks; it reads what you have open and the connection you work with, never writing, and its code opens, runs or goes into your tests with one click.
-- Share a collection with your team through a synced folder (Google Drive, OneDrive, Dropbox, a network drive) or a WebDAV server, encrypted with a team key, with what each person saves joined item by item.
-- New database modules: Cassandra and ScyllaDB, Redis and Valkey, Elasticsearch and OpenSearch, Apache Drill, Apache Hive, Apache Ignite and files with DuckDB. MongoDB is a module now too, downloaded the first time it is used; its connections and queries stay as they were.
-- Compare and synchronize schemas and data, back up and restore with the local client tools, build queries visually, chart results, generate test data and run saved tasks.
-- Database connections through SOCKS5 proxies and SSH tunnels, with startup queries, sessions that stay alive and reconnect, passwords asked for or read from pgpass, and connection types of your own.
-- Import Insomnia, Bruno, Hoppscotch and Thunder Client collections, export results to Excel or CSV with data masking, and create JSON Schema tests from a response.
-- The app opens with the workspace you used last.
+- Every error and warning Nexo writes, in requests, scripts, databases and their modules, now appears in the language of the app. What a server says is shown as it came.
+- The local AI model says what Measure again found, and offers the larger model as soon as it fits your computer.
+- SQL Server sessions that have not finished a request yet are counted from their login.
+- A DuckDB file closed and opened again at once no longer fails on Windows.
+- Every component updated to its latest version, with its security fixes: Angular 22.3, Tauri 2.13, Rust 1.100.1 and Node 26.14.
 
 ### Search terms
 
@@ -101,15 +99,13 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 
 ### Novedades de esta versión
 
-Un asistente de IA junto a tus peticiones y consultas, colecciones que comparte tu equipo, y muchas más bases de datos.
+Nexo API 1.0: cada mensaje en tu idioma y cada componente al día.
 
-- Un asistente de IA junto a las peticiones, los scripts SQL y las colecciones de MongoDB: un modelo que funciona dentro de Nexo en tu GPU, sin que nada salga de tu equipo, o tu propia clave de Anthropic, OpenAI, Google o cualquier servidor compatible con la API de OpenAI. Ves su razonamiento mientras piensa; lee lo que tienes abierto y la conexión con la que trabajas, sin escribir nunca, y su código se abre, se ejecuta o va a tus tests con un clic.
-- Comparte una colección con tu equipo por una carpeta sincronizada (Google Drive, OneDrive, Dropbox, una unidad de red) o un servidor WebDAV, cifrada con una clave de equipo, juntando elemento a elemento lo que guarda cada persona.
-- Nuevos módulos de bases de datos: Cassandra y ScyllaDB, Redis y Valkey, Elasticsearch y OpenSearch, Apache Drill, Apache Hive, Apache Ignite y ficheros con DuckDB. MongoDB también es un módulo ahora, que se descarga la primera vez que se usa; sus conexiones y consultas siguen como estaban.
-- Compara y sincroniza esquemas y datos, haz copias y restaura con las herramientas cliente locales, construye consultas de forma visual, dibuja gráficos de los resultados, genera datos de prueba y ejecuta tareas guardadas.
-- Conexiones a bases de datos por proxies SOCKS5 y túneles SSH, con consultas de inicio, sesiones que se mantienen vivas y se reconectan, contraseñas que se piden o se leen de pgpass, y tipos de conexión propios.
-- Importa colecciones de Insomnia, Bruno, Hoppscotch y Thunder Client, exporta resultados a Excel o CSV con enmascarado de datos y crea tests de JSON Schema a partir de una respuesta.
-- La app se abre con el workspace que usaste por última vez.
+- Cada error y aviso que escribe Nexo, en peticiones, scripts, bases de datos y sus módulos, aparece ahora en el idioma de la app. Lo que dice un servidor se muestra tal cual llega.
+- El modelo de IA local dice qué encontró «Medir de nuevo» y ofrece el modelo más grande en cuanto cabe en tu equipo.
+- Las sesiones de SQL Server que aún no han terminado una petición se cuentan desde su inicio de sesión.
+- Un fichero de DuckDB cerrado y abierto de nuevo enseguida ya no falla en Windows.
+- Cada componente actualizado a su última versión, con sus arreglos de seguridad: Angular 22.3, Tauri 2.13, Rust 1.100.1 y Node 26.14.
 
 ### Términos de búsqueda
 

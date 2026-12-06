@@ -27,13 +27,13 @@ aws-lc-rs = "1.19.0"
 flate2 = "1.1.11"
 # The archives of llama.cpp for the local model (IA-01): zip on Windows, tar.gz elsewhere;
 # both already in the tree (the files module and DuckDB).
-zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 tar = "0.4.46"
 
 # The free RAM for the local model (IA-01), and the job that ends its engine with Nexo;
 # already in the tree.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { version = "0.101.0", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_JobObjects",
