@@ -145,11 +145,30 @@ fn fake_tool(folder: &Path, name: &str) -> LocatedTool {
     )
     .unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    until_runnable(&path);
     LocatedTool {
         tool: Tool::parse(name).unwrap(),
         path: path.display().to_string(),
         version: String::new(),
     }
+}
+
+/// Waits until a script just written can run. A process another test starts while it is
+/// being written keeps a copy of the open file until it runs its own program, and Unix
+/// refuses to run a file that is open for writing ("Text file busy"). Once it has run, it
+/// always can: nothing writes to it again.
+#[cfg(unix)]
+fn until_runnable(path: &Path) {
+    for _ in 0..100 {
+        match std::process::Command::new(path).arg("--version").output() {
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(Duration::from_millis(20))
+            }
+            Err(error) => panic!("{} cannot run: {error}", path.display()),
+            Ok(_) => return,
+        }
+    }
+    panic!("{} stays busy", path.display());
 }
 
 #[cfg(unix)]
