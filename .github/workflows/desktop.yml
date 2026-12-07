@@ -29,10 +29,62 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: node tools/check-release.mjs
       - run: npm ci --no-audit --no-fund
+      # The release lists its production packages; a lockfile whose tree does not satisfy
+      # itself makes that fail, so it stops the release here and not after the builds.
+      - name: Check the npm bill of materials
+        run: npm sbom --sbom-format cyclonedx --omit dev > /dev/null
       - run: npm run test:architecture
       - run: npm run test:packages
       - run: npm run test:bootstrap
       - run: npm run i18n:check
+
+  # The engine's contracts on Windows, the Store's platform, beside the builds; CI already
+  # runs them on Linux. The release waits for them.
+  contracts:
+    name: Engine contracts on Windows
+    needs: checks
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
+      - run: npm ci --no-audit --no-fund
+      - run: npm run engine:test
+
+  # The bills of materials of the release, beside the builds: a problem with them shows in
+  # minutes, not after an hour of builds.
+  sbom:
+    name: Bills of materials
+    needs: checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
+      - name: Generate software bills of materials
+        run: |
+          mkdir -p .verification/sbom
+          npm sbom --sbom-format cyclonedx --omit dev > .verification/sbom/nexo-npm.cdx.json
+          cargo install cargo-cyclonedx --locked --version 0.5.10
+          cargo cyclonedx --format json --override-filename nexo.cdx
+          cp src-tauri/nexo.cdx.json .verification/sbom/nexo-desktop.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          if-no-files-found: error
+          retention-days: 14
+          path: .verification/sbom/*.cdx.json
 
   build:
     name: ${{ matrix.name }}
@@ -54,8 +106,8 @@ jobs:
             runner: ubuntu-22.04
             bundles: appimage,deb,rpm
     runs-on: ${{ matrix.runner }}
-    # The database modules alone take 25 to 40 minutes, and Windows also runs the engine's
-    # contracts before its build: a runner gets twice what it needs, not a few minutes more.
+    # The database modules take 20 to 30 minutes (DuckDB's C++ is most of it) and the app 15
+    # more: a runner gets twice what it needs, not a few minutes more.
     timeout-minutes: 120
     permissions:
       contents: read
@@ -79,10 +131,6 @@ jobs:
       # their manifest: this step sets NEXO_MODULES_MANIFEST for the builds below.
       - name: Build the database modules
         run: node tools/package-modules.mjs --out target/modules
-      # The engine's contracts on Windows, the Store's platform; CI already runs them on Linux.
-      - name: Engine contract tests
-        if: runner.os == 'Windows'
-        run: npm run engine:test
       - name: Build with the Windows bootstrap
         if: runner.os == 'Windows'
         shell: pwsh
@@ -134,7 +182,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [build, contracts, sbom]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -153,12 +201,8 @@ jobs:
         run: |
           node tools/stage-release-assets.mjs .verification/native .verification/upload
           node tools/package-manifests.mjs --artifacts .verification/upload --version "${GITHUB_REF_NAME#v}" --repository "$GITHUB_REPOSITORY"
-      - name: Generate software bills of materials
-        run: |
-          npm sbom --sbom-format cyclonedx --omit dev > .verification/upload/nexo-npm.cdx.json
-          cargo install cargo-cyclonedx --locked
-          cargo cyclonedx --format json --override-filename nexo.cdx
-          cp src-tauri/nexo.cdx.json .verification/upload/nexo-desktop.cdx.json
+      - name: Add the software bills of materials
+        run: cp .verification/native/sbom/*.cdx.json .verification/upload/
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}

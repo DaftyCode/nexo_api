@@ -28,6 +28,10 @@ jobs:
           node-version-file: '.node-version'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # The release lists its production packages, which fails on a lockfile whose tree does
+      # not satisfy itself: such a lockfile is found here, before a release is tagged.
+      - name: Check the npm bill of materials
+        run: npm sbom --sbom-format cyclonedx --omit dev > /dev/null
       - run: npm run test:architecture
       - run: npm run i18n:check
       - run: npm run format:check
