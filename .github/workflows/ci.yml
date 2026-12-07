@@ -87,7 +87,9 @@ jobs:
   e2e:
     name: Engine contracts, local web service and E2E
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # About 31 minutes on a normal runner; a slow one with a slow apt mirror took over 40
+    # (2026-12-07) and the E2E suite was cut off.
+    timeout-minutes: 60
     needs: [web, rust]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
