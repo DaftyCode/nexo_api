@@ -54,7 +54,9 @@ jobs:
             runner: ubuntu-22.04
             bundles: appimage,deb,rpm
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # The database modules alone take 25 to 40 minutes, and Windows also runs the engine's
+    # contracts before its build: a runner gets twice what it needs, not a few minutes more.
+    timeout-minutes: 120
     permissions:
       contents: read
       id-token: write
