@@ -16,6 +16,9 @@ targets = [
 # Fail on vulnerabilities and on unmaintained or yanked crates reported by RustSec.
 version = 2
 yanked = "deny"
+# Unmaintained crates fail anywhere in the tree, not only as direct dependencies of the
+# workspace (the default since cargo-deny 0.22, which would hide the ignores below).
+unmaintained = "all"
 ignore = [
   # zbus 5 split crates, reached only through keyring on Linux (Secret Service). They are
   # unmaintained because zbus 6 merged them, not because of a vulnerability; keyring 4.2.0
