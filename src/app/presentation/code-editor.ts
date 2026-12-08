@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  computed,
   effect,
   inject,
   input,
@@ -12,9 +13,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormValueControl } from '@angular/forms/signals';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { foldGutter, foldKeymap } from '@codemirror/language';
 import { Diagnostic, setDiagnostics } from '@codemirror/lint';
 import { Compartment, EditorState, Extension } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, keymap } from '@codemirror/view';
+import { TranslocoService } from '@jsverse/transloco';
 import {
   baseExtensions,
   followCodeScheme,
@@ -26,11 +30,36 @@ import { CodeLanguage, CodeMark } from './code-language';
 
 export type { CodeLanguage, CodeMark } from './code-language';
 
+const folding = [foldGutter({ openText: '▾', closedText: '▸' }), keymap.of(foldKeymap)];
+const foldPhrases = [
+  'Fold line',
+  'Unfold line',
+  'folded code',
+  'unfold',
+  'Folded lines',
+  'Unfolded lines',
+  'to',
+];
+
+/** Localises the gutter, the placeholder and the announcements made by CodeMirror. */
+function foldTranslations() {
+  const i18n = inject(TranslocoService);
+  const labels = toSignal(i18n.selectTranslate<string[]>(foldPhrases), {
+    initialValue: foldPhrases,
+  });
+  return computed(() => {
+    const translated = labels();
+    return EditorState.phrases.of(
+      Object.fromEntries(foldPhrases.map((phrase, index) => [phrase, translated[index]])),
+    );
+  });
+}
+
 /** Each language loads apart, the first time an editor uses it. */
 export async function languageSupport(language: CodeLanguage): Promise<Extension> {
   switch (language) {
     case 'json':
-      return (await import('@codemirror/lang-json')).json();
+      return (await import('./json-code')).jsonCode;
     case 'javascript':
       return (await import('@codemirror/lang-javascript')).javascript();
     case 'script': {
@@ -80,6 +109,12 @@ export async function languageSupport(language: CodeLanguage): Promise<Extension
       height: auto;
       resize: none;
     }
+    :host(.fill) {
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      height: auto;
+      resize: none;
+    }
     .code-host {
       height: 100%;
     }
@@ -88,6 +123,7 @@ export async function languageSupport(language: CodeLanguage): Promise<Extension
     '[class.small]': "size() === 'small'",
     '[class.large]': "size() === 'large'",
     '[class.line]': "size() === 'line'",
+    '[class.fill]': "size() === 'fill'",
   },
 })
 export class CodeEditor implements FormValueControl<string> {
@@ -96,8 +132,8 @@ export class CodeEditor implements FormValueControl<string> {
   /** The accessible name of the editing area. */
   readonly label = input('');
   readonly placeholder = input('');
-  /** `line` grows with its text, without line numbers nor frame. */
-  readonly size = input<'line' | 'small' | 'normal' | 'large'>('normal');
+  /** `line` grows with its text. `fill` takes the space its panel gives it. */
+  readonly size = input<'line' | 'small' | 'normal' | 'large' | 'fill'>('normal');
   readonly readonly = input(false);
   /** Problems to mark, by line. */
   readonly marks = input<readonly CodeMark[]>([]);
@@ -108,6 +144,8 @@ export class CodeEditor implements FormValueControl<string> {
   private readonly languages = new Compartment();
   private readonly editable = new Compartment();
   private readonly completions = new Compartment();
+  private readonly phrases = new Compartment();
+  private readonly foldText = foldTranslations();
   private readonly darkCode = followCodeScheme(() => this.view);
   /** The language last asked for, so a slow load never replaces a newer one. */
   private wanted: CodeLanguage = 'text';
@@ -140,6 +178,10 @@ export class CodeEditor implements FormValueControl<string> {
       const marks = this.marks();
       untracked(() => this.mark(marks));
     });
+    effect(() => {
+      const phrases = this.foldText();
+      untracked(() => this.view?.dispatch({ effects: this.phrases.reconfigure(phrases) }));
+    });
     inject(DestroyRef).onDestroy(() => this.view?.destroy());
   }
 
@@ -154,11 +196,14 @@ export class CodeEditor implements FormValueControl<string> {
             placeholder: this.placeholder(),
             changed: (text) => this.value.set(text),
             line: this.size() === 'line',
+            fill: this.size() === 'fill',
             dark: this.darkCode(),
           }),
           this.languages.of([]),
           this.editable.of(readOnly(this.readonly())),
           this.completions.of(wordCompletions(this.words())),
+          this.phrases.of(this.foldText()),
+          ...(this.size() === 'line' ? [] : folding),
         ],
       }),
     });

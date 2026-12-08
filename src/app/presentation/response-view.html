@@ -118,12 +118,22 @@
                 </div>
               }
             } @else {
-              <!-- Focusable, so the keyboard can scroll a long body. -->
-              <pre
-                class="response-code"
-                tabindex="0"
-                [attr.aria-label]="'Response body' | transloco"
-                >{{ text() }}</pre>
+              @if (highlightJson()) {
+                <app-code-editor
+                  class="response-code response-json"
+                  language="json"
+                  size="fill"
+                  [label]="'Response body' | transloco"
+                  [value]="text()"
+                  [readonly]="true"
+                />
+              } @else {
+                <pre
+                  class="response-code"
+                  tabindex="0"
+                  [attr.aria-label]="'Response body' | transloco"
+                  >{{ text() }}</pre>
+              }
               @if (truncated()) {
                 <div class="row">
                   <span class="muted">{{

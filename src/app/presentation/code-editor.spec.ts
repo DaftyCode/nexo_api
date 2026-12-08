@@ -7,6 +7,7 @@ import { diagnosticCount, forEachDiagnostic } from '@codemirror/lint';
 import { openSearchPanel, searchPanelOpen } from '@codemirror/search';
 import { EditorView } from '@codemirror/view';
 import { vi } from 'vitest';
+import { testProviders } from '../testing/providers';
 import { CodeEditor, languageSupport } from './code-editor';
 import { CodeLanguage, CodeMark, bodyLanguage } from './code-language';
 import { CodeScheme } from './code-scheme';
@@ -43,6 +44,7 @@ describe('CodeEditor', () => {
     vi.waitFor(() => expect(syntaxTree(view().state).type.name).toBe(name));
 
   beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: testProviders() });
     fixture = TestBed.createComponent(Host);
     host = fixture.componentInstance;
     await fixture.whenStable();

@@ -20,6 +20,14 @@
           </li>
           <li>
             <a
+              href="#responses"
+              [class.active]="active() === 'responses'"
+              (click)="go($event, 'responses')"
+              >{{ 'Responses' | transloco }}</a
+            >
+          </li>
+          <li>
+            <a
               href="#collections"
               [class.active]="active() === 'collections'"
               (click)="go($event, 'collections')"

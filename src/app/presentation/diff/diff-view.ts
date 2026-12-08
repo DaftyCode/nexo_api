@@ -97,7 +97,7 @@ export class DiffView {
       lineNumbers(),
       drawSelection(),
       keymap.of(searchKeymap),
-      syntaxHighlighting(highlight),
+      syntaxHighlighting(highlight, { fallback: true }),
       readOnly(true),
       language,
       changes,

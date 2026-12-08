@@ -50,6 +50,10 @@ const lineTheme = EditorView.theme({
   '.cm-activeLine': { background: 'transparent' },
 });
 
+const fillTheme = EditorView.theme({
+  '&': { border: 'none', fontSize: 'var(--nexo-font-size-sm)' },
+});
+
 /** The look of the code editors, as the `.code-editor` text areas had. */
 const themeSpec = {
   '&': {
@@ -74,6 +78,22 @@ const themeSpec = {
     background: 'var(--nexo-color-code-bg)',
     color: 'var(--nexo-color-syntax-comment)',
     border: 'none',
+  },
+  '.cm-foldGutter span': {
+    display: 'inline-grid',
+    placeItems: 'center',
+    minWidth: 'var(--nexo-size-10)',
+    padding: '0',
+  },
+  '.cm-foldGutter span:hover': { color: 'var(--nexo-color-code-text)' },
+  '.cm-foldPlaceholder': {
+    backgroundColor:
+      'color-mix(in srgb, var(--nexo-color-code-text) 10%, var(--nexo-color-code-bg))',
+    color: 'var(--nexo-color-code-text)',
+    border: 'var(--nexo-border-width) solid var(--nexo-color-syntax-comment)',
+    borderRadius: 'var(--nexo-radius-sm)',
+    margin: '0 var(--nexo-space-1)',
+    padding: '0 var(--nexo-space-2)',
   },
   '.cm-activeLine, .cm-activeLineGutter': { background: 'var(--nexo-color-hover)' },
   '.cm-placeholder': { color: 'var(--nexo-color-syntax-comment)' },
@@ -146,11 +166,14 @@ export function baseExtensions(options: {
   changed: (text: string) => void;
   /** Without line numbers nor frame: a line of code inside something that frames it. */
   line?: boolean;
+  /** Wrap long lines in an editor that fills its panel. */
+  fill?: boolean;
   /** Dark (the default) or light, from `followCodeScheme`. */
   dark?: boolean;
 }): Extension[] {
   return [
     ...(options.line ? [lineTheme] : [lineNumbers()]),
+    ...(options.fill ? [fillTheme, EditorView.lineWrapping] : []),
     history(),
     drawSelection(),
     indentOnInput(),
@@ -167,7 +190,7 @@ export function baseExtensions(options: {
       ...completionKeymap,
       ...lintKeymap,
     ]),
-    syntaxHighlighting(highlight),
+    syntaxHighlighting(highlight, { fallback: true }),
     placeholder(options.placeholder),
     // Focusable by name for assistive technology, which then may scroll it with the keyboard;
     // the editing area already was a tab stop, so this adds none.

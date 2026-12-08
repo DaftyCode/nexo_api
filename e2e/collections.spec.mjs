@@ -154,7 +154,7 @@ test('a long response scrolls to its end, with its actions in sight', async ({ p
   await nexo.signIn(page);
   await page.getByLabel('Request URL').fill(`${nexo.echo}/long`);
   await page.getByRole('button', { name: 'Send' }).first().click();
-  const area = page.locator('.response-content');
+  const area = page.locator('.response-json .cm-scroller');
   await expect(page.locator('.response-code')).toContainText('"item": 0');
   const sizes = await area.evaluate((element) => ({
     scroll: element.scrollHeight,
@@ -167,7 +167,7 @@ test('a long response scrolls to its end, with its actions in sight', async ({ p
   await expect(page.getByRole('button', { name: 'Raw' })).toBeInViewport();
   // Also by keyboard: the body takes the focus and scrolls.
   await area.evaluate((element) => element.scrollTo(0, 0));
-  await page.locator('.response-code').focus();
-  await page.keyboard.press('End');
+  await page.getByLabel('Response body', { exact: true }).focus();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End');
   await expect(page.getByText('"item": 499')).toBeInViewport();
 });

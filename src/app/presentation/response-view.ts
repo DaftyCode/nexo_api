@@ -20,6 +20,7 @@ import { jsonBody } from '../domain/schema-test';
 import { TableExportOptions } from '../application/workspace-use-cases/table-export';
 import { bodyRecords } from '../domain/export/table';
 import { MessagePipe } from './message-pipe';
+import { CodeEditor } from './code-editor';
 
 /** Bodies above this size are shown as received; formatting them would block the interface. */
 const FORMAT_LIMIT = 2 * 1024 * 1024;
@@ -27,7 +28,15 @@ const FORMAT_LIMIT = 2 * 1024 * 1024;
 const DISPLAY_LIMIT = 512 * 1024;
 
 @Component({
-  imports: [MessagePipe, TranslocoPipe, JsonPipe, StudioIcon, TableExport, ResponseSchema],
+  imports: [
+    CodeEditor,
+    MessagePipe,
+    TranslocoPipe,
+    JsonPipe,
+    StudioIcon,
+    TableExport,
+    ResponseSchema,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-response-view',
   styleUrl: './response-view.scss',
@@ -75,6 +84,7 @@ export class ResponseView {
     );
   };
   protected readonly large = computed(() => (this.response()?.body ?? '').length > FORMAT_LIMIT);
+  protected readonly highlightJson = computed(() => this.pretty() && !this.large() && this.json());
   /** The response whose full body the user chose to show. */
   private readonly expanded = signal<ExecutionResponse | undefined>(undefined);
   private readonly formatted = computed(() => {

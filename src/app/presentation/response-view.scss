@@ -10,3 +10,7 @@
     )
     50% / 16px 16px;
 }
+.response-content > .response-json {
+  flex: 1 0 var(--nexo-size-32);
+  padding: 0;
+}

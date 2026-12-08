@@ -5,6 +5,9 @@ import { ExecutionResponse, WorkspaceDocument, newRequest } from '../domain/mode
 import { CompareStore } from './compare/compare-store';
 import { WorkspaceState } from './workspace-state';
 import { ResponseView } from './response-view';
+import { CodeEditor } from './code-editor';
+import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 
 describe('ResponseView', () => {
   let component: ResponseView;
@@ -102,12 +105,57 @@ describe('ResponseView', () => {
 
     it('shows the body pretty or raw and downloads it', async () => {
       await show({});
-      expect(root().querySelector('.response-code')?.textContent).toBe('{\n  "a": 1\n}');
+      const code = fixture.debugElement.query(By.directive(CodeEditor))
+        .componentInstance as CodeEditor;
+      expect(code.editor()?.state.doc.toString()).toBe('{\n  "a": 1\n}');
+      expect(code.editor()?.state.readOnly).toBe(true);
       await clickButton(fixture, 'Raw');
       expect(root().querySelector('.response-code')?.textContent).toBe('{"a":1}');
       await clickButton(fixture, 'Pretty');
       await clickButton(fixture, 'Download');
       expect(api.downloads.at(-1)?.name).toBe('response.json');
+    });
+
+    it('distinguishes JSON tokens and pairs the brackets at each depth', async () => {
+      await show({ body: '{"items":[{"text":"{[literal]}","price":2.5,"ok":true,"end":null}]}' });
+      const tokens = (name: string) =>
+        [...root().querySelectorAll(`.response-json .cm-json-${name}`)].map((el) => el.textContent);
+
+      await vi.waitFor(() =>
+        expect(tokens('key')).toEqual(['"items"', '"text"', '"price"', '"ok"', '"end"']),
+      );
+      expect(tokens('string')).toEqual(['"{[literal]}"']);
+      expect(tokens('number')).toEqual(['2.5']);
+      expect(tokens('boolean')).toEqual(['true']);
+      expect(tokens('null')).toEqual(['null']);
+      expect(tokens('separator')).toContain(':');
+      expect(tokens('bracket-1')).toEqual(['{', '}']);
+      expect(tokens('bracket-2')).toEqual(['[', ']']);
+      expect(tokens('bracket-3')).toEqual(['{', '}']);
+
+      await show({ body: '{"items":' });
+      expect(root().querySelector('pre.response-code')?.textContent).toBe('{"items":');
+    });
+
+    it('folds and unfolds the JSON response from the line gutter', async () => {
+      await show({ body: '{"items":["one","two"],"total":2}' });
+      const code = fixture.debugElement.query(By.directive(CodeEditor))
+        .componentInstance as CodeEditor;
+      const view = code.editor()!;
+      const contents = () => root().querySelector('.cm-content')?.textContent;
+      const arrows = (title: string) =>
+        root().querySelectorAll<HTMLElement>(
+          `.cm-foldGutter .cm-gutterElement:not([style*="visibility"]) [title="${title}"]`,
+        );
+      await vi.waitFor(() => expect(arrows('Fold block')).toHaveLength(2));
+      const original = view.state.doc.toString();
+      arrows('Fold block')[0].click();
+      expect(contents()).toBe('{…}');
+      expect(root().querySelector('.cm-foldPlaceholder')?.textContent).toBe('…');
+      expect(view.state.doc.toString()).toBe(original);
+      arrows('Unfold block')[0].click();
+      expect(contents()).toContain('"one"');
+      expect(root().querySelector('.cm-foldPlaceholder')).toBeNull();
     });
 
     it('exports the records of a JSON body as a table, and only of a complete one', async () => {
