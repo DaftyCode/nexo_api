@@ -36,13 +36,11 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 
 ### What's new in this version
 
-Nexo API 1.0: every message in your language, and every component up to date.
+Nexo API 1.0.1 makes formatted JSON easier to read.
 
-- Every error and warning Nexo writes, in requests, scripts, databases and their modules, now appears in the language of the app. What a server says is shown as it came.
-- The local AI model says what Measure again found, and offers the larger model as soon as it fits your computer.
-- SQL Server sessions that have not finished a request yet are counted from their login.
-- A DuckDB file closed and opened again at once no longer fails on Windows.
-- Every component updated to its latest version, with its security fixes: Angular 22.3, Tauri 2.13, Rust 1.100.1 and Node 26.14.
+- Formatted responses use matching colours for nested braces and brackets, and distinct colours for keys and value types in every theme.
+- Arrows beside line numbers fold and unfold objects and arrays. Press Ctrl+F to search the response body.
+- The privacy policy explains what is stored locally and what is shared when you use external AI, OAuth, shared collections or downloads.
 
 ### Search terms
 
@@ -99,13 +97,11 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 
 ### Novedades de esta versión
 
-Nexo API 1.0: cada mensaje en tu idioma y cada componente al día.
+Nexo API 1.0.1 facilita la lectura del JSON formateado.
 
-- Cada error y aviso que escribe Nexo, en peticiones, scripts, bases de datos y sus módulos, aparece ahora en el idioma de la app. Lo que dice un servidor se muestra tal cual llega.
-- El modelo de IA local dice qué encontró «Medir de nuevo» y ofrece el modelo más grande en cuanto cabe en tu equipo.
-- Las sesiones de SQL Server que aún no han terminado una petición se cuentan desde su inicio de sesión.
-- Un fichero de DuckDB cerrado y abierto de nuevo enseguida ya no falla en Windows.
-- Cada componente actualizado a su última versión, con sus arreglos de seguridad: Angular 22.3, Tauri 2.13, Rust 1.100.1 y Node 26.14.
+- Las respuestas formateadas usan colores por nivel para las parejas de llaves y corchetes, y distinguen las claves y los tipos de valores en todos los temas.
+- Las flechas junto a los números de línea permiten plegar y desplegar objetos y listas. Pulsa Ctrl+F para buscar en el cuerpo de la respuesta.
+- La política de privacidad explica qué se guarda en tu equipo y qué se comparte al usar IA externa, OAuth, colecciones compartidas o descargas.
 
 ### Términos de búsqueda
 
