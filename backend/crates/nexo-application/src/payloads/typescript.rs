@@ -15,6 +15,7 @@ pub fn typescript_contract() -> String {
         CookieKey::TYPESCRIPT.to_string(),
         GitFile::TYPESCRIPT.to_string(),
         MongoConnection::TYPESCRIPT.to_string(),
+        MongoOidc::TYPESCRIPT.to_string(),
         MongoCollectionRef::TYPESCRIPT.to_string(),
         ComparedHeader::TYPESCRIPT.to_string(),
         ComparedResponse::TYPESCRIPT.to_string(),

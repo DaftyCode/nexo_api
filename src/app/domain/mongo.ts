@@ -33,6 +33,47 @@ export interface MongoConnectionValue {
   mcpHidden?: string[];
   /** How it reaches its servers: a SOCKS5 proxy or an SSH tunnel; directly without it. */
   nexoRoute?: StoredRoute;
+  /** MONGODB-OIDC settings, kept outside the URI as Compass keeps them. */
+  oidc?: MongoOidcSettings;
+}
+
+/**
+ * MONGODB-OIDC: whether the person trusts the connection's servers with the sign-in of their
+ * identity provider (otherwise only MongoDB Atlas and this computer receive it), whether the
+ * server takes the ID token instead of the access token, and where the browser sign-in
+ * returns (Compass's address when blank).
+ */
+export interface MongoOidcSettings {
+  trusted?: boolean;
+  idToken?: boolean;
+  redirectUri?: string;
+}
+
+/**
+ * Where the identity provider returns after the sign-in: Compass's address, so the same
+ * application registration serves both.
+ */
+export const DEFAULT_OIDC_REDIRECT_URI = 'http://localhost:27097/redirect';
+
+/** OIDC settings read defensively; `undefined` when none is set. */
+export function oidcSettings(value: unknown): MongoOidcSettings | undefined {
+  const source = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const redirectUri = typeof source['redirectUri'] === 'string' ? source['redirectUri'].trim() : '';
+  const settings: MongoOidcSettings = {
+    ...(source['trusted'] === true ? { trusted: true } : {}),
+    ...(source['idToken'] === true ? { idToken: true } : {}),
+    ...(redirectUri ? { redirectUri } : {}),
+  };
+  return Object.keys(settings).length ? settings : undefined;
+}
+
+/** What is wrong with the redirect URI of a MONGODB-OIDC sign-in, if anything. */
+export function oidcProblem(auth: AuthChoice, redirectUri: string): string | undefined {
+  const uri = redirectUri.trim();
+  if (auth !== 'MONGODB-OIDC' || !uri) return undefined;
+  return /^https?:\/\/[^/\s]+/i.test(uri)
+    ? undefined
+    : 'The redirect URI is an http:// or https:// address';
 }
 
 /** A server of a connection, as "Test connection" found it. */
@@ -57,13 +98,15 @@ export interface ConnectionReport {
   authMechanism?: string;
 }
 
-export type AuthChoice = 'none' | 'default' | 'SCRAM-SHA-256' | 'SCRAM-SHA-1' | 'MONGODB-X509';
+export type AuthChoice =
+  'none' | 'default' | 'SCRAM-SHA-256' | 'SCRAM-SHA-1' | 'MONGODB-X509' | 'MONGODB-OIDC';
 export const AUTH_CHOICES: readonly AuthChoice[] = [
   'none',
   'default',
   'SCRAM-SHA-256',
   'SCRAM-SHA-1',
   'MONGODB-X509',
+  'MONGODB-OIDC',
 ];
 export const READ_PREFERENCES = [
   '',
@@ -200,6 +243,7 @@ export function connectionValue(value: unknown): MongoConnectionValue {
   const text = (key: string) =>
     typeof source[key] === 'string' ? (source[key] as string) : undefined;
   const route = source['nexoRoute'] ? storedRoute(readRoute(source['nexoRoute'])) : undefined;
+  const oidc = oidcSettings(source['oidc']);
   return {
     uri: text('uri') ?? '',
     ...(text('password') ? { password: text('password') } : {}),
@@ -218,6 +262,7 @@ export function connectionValue(value: unknown): MongoConnectionValue {
         }
       : {}),
     ...(route ? { nexoRoute: route } : {}),
+    ...(oidc ? { oidc } : {}),
   };
 }
 

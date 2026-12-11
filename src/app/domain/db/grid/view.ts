@@ -61,11 +61,6 @@ function compareKeys(a: SortKey, b: SortKey): number {
   return collator.compare(String(a.value), String(b.value));
 }
 
-/** Numbers compare as numbers, `NULL` last, everything else by its text. */
-export function compareValues(a: unknown, b: unknown): number {
-  return compareKeys(sortKey(a), sortKey(b));
-}
-
 /** The rows shown, as indexes of the rows loaded: filtered, then sorted. */
 export function shownRows(rows: readonly unknown[][], view: GridView): number[] {
   const wanted = view.filter.trim().toLowerCase();

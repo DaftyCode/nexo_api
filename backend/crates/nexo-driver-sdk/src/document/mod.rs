@@ -33,6 +33,11 @@ pub mod options {
     /// may only reach some hosts): the first server is asked for the others before the
     /// driver connects to them all.
     pub const CHECK_MEMBERS: &str = "checkMembers";
+    /// `true` when the person trusts the connection's servers with the sign-in of their
+    /// identity provider (MONGODB-OIDC); otherwise only MongoDB Atlas and this computer are.
+    pub const OIDC_TRUSTED: &str = "oidcTrusted";
+    /// `true` to send the identity provider's ID token instead of its access token.
+    pub const OIDC_ID_TOKEN: &str = "oidcIdToken";
 }
 
 pub mod methods {

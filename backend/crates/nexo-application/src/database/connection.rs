@@ -56,7 +56,14 @@ pub(super) fn check_same(stored: &Value, sent: &MongoConnection) -> Result<()> {
     };
     let same_secret =
         |name: &str, sent: Option<&String>| field(name) == sent.map(|text| text.trim());
+    // Trusting the servers decides who receives the identity provider's token.
+    let stored_trust = stored
+        .pointer("/oidc/trusted")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let sent_trust = sent.oidc.as_ref().and_then(|oidc| oidc.trusted);
     if same_template("uri", Some(&sent.uri))
+        && stored_trust == sent_trust.unwrap_or(false)
         && same_template("caPem", sent.ca_pem.as_ref())
         && same_template("certPem", sent.cert_pem.as_ref())
         && same_secret("password", sent.password.as_ref())
@@ -111,7 +118,10 @@ impl Application {
                 .collect()
         };
         let field = |text: Option<String>| text.map(|text| replace_vault(&text, values, false));
+        let oidc = connection.oidc.take().unwrap_or_default();
         Ok(DatabaseConnection {
+            oidc_trusted: oidc.trusted.unwrap_or(false),
+            oidc_id_token: oidc.id_token.unwrap_or(false),
             uri: replace_vault(&connection.uri, values, true),
             password: field(connection.password),
             ca_pem: field(connection.ca_pem),

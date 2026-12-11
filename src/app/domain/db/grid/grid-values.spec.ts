@@ -13,7 +13,7 @@ import {
 } from './cells';
 import { copyAs, jsonValue, sqlLiteral } from './copy';
 import { clickSelection, moveSelection, selectedRange, startSelection } from './selection';
-import { compareValues, emptyView, moveColumn, shownRows } from './view';
+import { emptyView, moveColumn, shownRows } from './view';
 
 const column = (name: string, extra: Partial<ResultColumn> = {}): ResultColumn => ({
   name,
@@ -175,14 +175,13 @@ describe('the selection of the grid', () => {
 
 describe('the order and figures of the grid', () => {
   it('orders numbers, texts and NULL last', () => {
-    expect(compareValues(null, null)).toBe(0);
-    expect(compareValues(null, 1)).toBe(1);
-    expect(compareValues(1, null)).toBe(-1);
-    expect(compareValues({ $t: 'decimal', v: 'x' }, { $t: 'decimal', v: 'y' })).toBeLessThan(0);
-    const rows = [[2], [1], [2]];
-    expect(shownRows(rows, { ...emptyView(), sort: { column: 0, descending: true } })).toEqual([
-      0, 2, 1,
-    ]);
+    const sorted = (rows: unknown[][], descending = false) =>
+      shownRows(rows, { ...emptyView(), sort: { column: 0, descending } });
+    expect(sorted([[null], [null]])).toEqual([0, 1]);
+    expect(sorted([[null], [1]])).toEqual([1, 0]);
+    expect(sorted([[1], [null]])).toEqual([0, 1]);
+    expect(sorted([[{ $t: 'decimal', v: 'y' }], [{ $t: 'decimal', v: 'x' }]])).toEqual([1, 0]);
+    expect(sorted([[2], [1], [2]], true)).toEqual([0, 2, 1]);
   });
 
   it('moves a column before or after another, from any order', () => {

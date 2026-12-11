@@ -4,9 +4,16 @@ use crate::error::Error;
 use mongodb::error::{Error as DriverError, ErrorKind};
 use nexo_driver_sdk::{Text, text};
 
-/// A driver error as a message for the person.
+/// A driver error as a message for the person. The host's own answer to `auth.token` (a
+/// MONGODB-OIDC sign-in it asks for) goes back as it came.
 pub fn driver(error: DriverError) -> Error {
+    if let Some(host) = error.get_custom::<nexo_driver_sdk::DriverError>() {
+        return Error::Host(host.clone());
+    }
     let message = match error.kind.as_ref() {
+        ErrorKind::Authentication { message, .. } if message.contains("MONGODB-OIDC") => {
+            oidc(message)
+        }
         ErrorKind::Authentication { message, .. } => text!(
             "Authentication failed: check the user, the password and the authentication database ({message})",
             message
@@ -42,6 +49,20 @@ pub fn driver(error: DriverError) -> Error {
         _ => Text::verbatim(error.to_string()),
     };
     Error::Validation(message)
+}
+
+/// A MONGODB-OIDC sign-in the library refused or the server did not accept.
+fn oidc(message: &str) -> Text {
+    if message.contains("allowed list of hosts") {
+        text!(
+            "This server is not trusted with the sign-in of your identity provider: if you trust it, select «Trust this server with the sign-in» in the connection's authentication"
+        )
+    } else {
+        text!(
+            "The MONGODB-OIDC sign-in failed: {message}. Check that your identity provider account may use this server.",
+            message
+        )
+    }
 }
 
 /// No server could be used: the reason the driver gives, with a hint for the usual ones.
@@ -89,5 +110,27 @@ mod tests {
                 .contains("whether TLS is needed")
         );
         assert_eq!(server_selection("other"), "No server answered: other.");
+    }
+
+    #[test]
+    fn keeps_the_answer_of_the_host_and_explains_oidc_failures() {
+        let asked = nexo_driver_sdk::DriverError::auth(text!("Sign in"))
+            .with_detail(serde_json::json!({"oidc": {"issuer": "https://idp.test"}}));
+        assert_eq!(
+            driver(DriverError::custom(asked.clone())),
+            Error::Host(asked)
+        );
+        let untrusted = oidc(
+            "MONGODB-OIDC failure: The Connection address is not in the allowed list of hosts",
+        );
+        assert!(
+            untrusted.as_str().contains("Trust this server"),
+            "{untrusted}"
+        );
+        let refused = oidc("MONGODB-OIDC failure: invalid token");
+        assert!(refused.as_str().contains("invalid token"), "{refused}");
+        // Any other custom error is not the host's: it is said as the library says it.
+        let other = driver(DriverError::custom(7_u8));
+        assert!(matches!(other, Error::Validation(_)));
     }
 }

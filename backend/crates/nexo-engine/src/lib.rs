@@ -36,6 +36,7 @@ pub mod oauth2_flow;
 mod oauth2_prepare;
 mod oauth2_sign_in;
 pub mod oauth2_tokens;
+pub mod oidc_tokens;
 pub mod performance;
 pub mod protection;
 pub mod realtime;
@@ -96,6 +97,14 @@ impl Engine {
         Self::with_policy(data, master_key, Policy::from_env())
     }
     pub fn with_policy(data: &Path, master_key: Option<String>, egress: Policy) -> Result<Self> {
+        let engine = Self::unshared(data, master_key, egress)?;
+        // The server keys the person trusts for SSH tunnels; OpenSSH's own file is read too.
+        route::ssh::tunnels().set_known_hosts(data.join("ssh").join("known_hosts"));
+        Ok(engine)
+    }
+    /// The engine without the SSH tunnels every engine of the process shares: for tests that
+    /// run next to the tunnels' own.
+    fn unshared(data: &Path, master_key: Option<String>, egress: Policy) -> Result<Self> {
         let key = load_master_key(data, master_key)?;
         let mocks = Arc::new(Mocks::default());
         let ports = {
@@ -103,8 +112,6 @@ impl Engine {
             Arc::new(move || mocks.ports()) as Arc<dyn Fn() -> Vec<u16> + Send + Sync>
         };
         let vault = Arc::new(Vault::new(data.join("vault"), key, "local"));
-        // The server keys the person trusts for SSH tunnels; OpenSSH's own file is read too.
-        route::ssh::tunnels().set_known_hosts(data.join("ssh").join("known_hosts"));
         let databases = ScriptDatabases::default();
         let runs = Arc::new(Runs::new(
             Arc::new(Jars::new(data.join("cookies"))),

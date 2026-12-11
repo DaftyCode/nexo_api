@@ -214,9 +214,3 @@ export function clientList(text: string): Record<string, string>[] {
 export function typedConfirmation(message: string): string | undefined {
   return /Type (.+) to confirm it/.exec(message)?.[1];
 }
-
-/** The database of a keys tab (`db3` → 3). */
-export function databaseNumber(name: string | undefined): number {
-  const found = /^db(\d+)$/.exec(name ?? '');
-  return found ? Number(found[1]) : 0;
-}

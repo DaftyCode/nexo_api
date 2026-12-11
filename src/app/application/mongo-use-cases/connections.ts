@@ -161,7 +161,11 @@ export class MongoConnectionCases {
         await this.save(
           workspace,
           connection.name,
-          { uri: connection.uri, ...(connection.color ? { color: connection.color } : {}) },
+          {
+            uri: connection.uri,
+            ...(connection.color ? { color: connection.color } : {}),
+            ...(connection.oidc ? { oidc: connection.oidc } : {}),
+          },
           { password: connection.password },
         ),
       );

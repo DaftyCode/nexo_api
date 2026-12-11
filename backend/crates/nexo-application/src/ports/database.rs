@@ -21,6 +21,10 @@ pub struct DatabaseConnection {
     pub secret_hosts: Vec<(String, AllowedHosts)>,
     /// How it reaches its servers: directly, a SOCKS5 proxy or an SSH tunnel.
     pub route: ConnectionRoute,
+    /// MONGODB-OIDC: the person trusts its servers with the sign-in of their identity
+    /// provider, and the server takes the ID token instead of the access token.
+    pub oidc_trusted: bool,
+    pub oidc_id_token: bool,
 }
 impl std::fmt::Debug for DatabaseConnection {
     /// Never shows the password or the key, should a connection end up in a log.

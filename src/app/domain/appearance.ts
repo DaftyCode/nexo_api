@@ -44,7 +44,6 @@ export const visualTemplates = [
 ] as const satisfies readonly VisualTemplate[];
 
 export type VisualTemplateId = (typeof visualTemplates)[number]['id'];
-export const defaultVisualTemplate: VisualTemplateId = visualTemplates[0].id;
 
 /** The template with that id, or the default one for anything else. */
 export function visualTemplate(value: unknown): (typeof visualTemplates)[number] {

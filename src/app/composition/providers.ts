@@ -10,6 +10,7 @@ import { IntegrationUseCases } from '../application/integration-use-cases';
 import { DataUseCases } from '../application/data-use-cases';
 import { ProtocolUseCases } from '../application/protocol-use-cases';
 import type { MongoUseCases } from '../application/mongo-use-cases';
+import { OidcSignIns } from '../application/oidc-sign-ins';
 import type { DatabaseUseCases } from '../application/database-use-cases';
 import { ReportUseCases } from '../application/report-use-cases';
 import { ModulesUseCases } from '../application/modules-use-cases';
@@ -36,6 +37,8 @@ export const SHARED = new InjectionToken<SharedUseCases>('Nexo shared collection
 /** Loads the MongoDB use cases with the panel, so the first screen does not carry them. */
 export type MongoLoader = () => Promise<MongoUseCases>;
 export const MONGO = new InjectionToken<MongoLoader>('Nexo MongoDB connections');
+/** Who signs in when a MongoDB server asks for MONGODB-OIDC: the workspace sets it. */
+export const OIDC_SIGN_INS = new InjectionToken<OidcSignIns>('Nexo MONGODB-OIDC sign-ins');
 /** Loads the database section's use cases with its panel. */
 export type DatabaseLoader = () => Promise<DatabaseUseCases>;
 export const DATABASES = new InjectionToken<DatabaseLoader>('Nexo database connections');
@@ -81,16 +84,18 @@ export const workspaceProviders = [
   { provide: TRANSFER_FILES, useFactory: transferFiles },
   { provide: DATABASE_FILES, useFactory: databaseFiles },
   { provide: NATIVE_FILES, useFactory: nativeFiles },
+  { provide: OIDC_SIGN_INS, useFactory: () => new OidcSignIns() },
   {
     provide: MONGO,
     useFactory: (): MongoLoader => {
       const api = inject(HttpApi);
       const files = inject(BrowserFiles);
       const preferences = inject(BrowserPreferences);
+      const signIns = inject(OIDC_SIGN_INS);
       let loaded: Promise<MongoUseCases> | undefined;
       return () =>
         (loaded ??= import('../application/mongo-use-cases').then(
-          ({ MongoUseCases }) => new MongoUseCases(api, () => files.id(), preferences),
+          ({ MongoUseCases }) => new MongoUseCases(api, () => files.id(), preferences, signIns),
         ));
     },
   },

@@ -67,6 +67,7 @@ export function connectionPayload(
     certPem: resolve(value.certPem),
     keyPem: typed.keyPem?.trim() || value.keyPem,
     route: value.nexoRoute,
+    oidc: value.oidc,
   };
   for (const key of Object.keys(connection) as (keyof MongoConnection)[])
     if (connection[key] === undefined) delete connection[key];

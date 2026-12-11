@@ -63,3 +63,41 @@ fn a_saved_connection_keeps_its_route_for_scripts() {
     let direct = super::saved_connection(&json!({"uri": "mongodb://db.test"}), &Default::default());
     assert!(direct.get("route").is_none());
 }
+
+#[test]
+fn trusting_the_servers_with_the_oidc_sign_in_is_part_of_the_saved_connection() {
+    let stored =
+        json!({"uri": "mongodb://db.test/?authMechanism=MONGODB-OIDC", "oidc": {"trusted": true}});
+    let sent = |trusted: Option<bool>| MongoConnection {
+        uri: "mongodb://db.test/?authMechanism=MONGODB-OIDC".into(),
+        oidc: Some(crate::payloads::MongoOidc {
+            trusted,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert!(check_same(&stored, &sent(Some(true))).is_ok());
+    assert!(check_same(&stored, &sent(Some(false))).is_err());
+    assert!(check_same(&stored, &sent(None)).is_err());
+    let untrusted = json!({"uri": "mongodb://db.test/?authMechanism=MONGODB-OIDC"});
+    assert!(check_same(&untrusted, &sent(None)).is_ok());
+    assert!(check_same(&untrusted, &sent(Some(true))).is_err());
+}
+
+#[test]
+fn a_saved_connection_keeps_only_the_oidc_settings_the_payload_knows() {
+    let saved = super::saved_connection(
+        &json!({"uri": "mongodb://db.test", "oidc": {
+            "trusted": true, "idToken": "yes", "redirectUri": "http://localhost:27097/redirect", "other": 1
+        }}),
+        &serde_json::Map::new(),
+    );
+    assert_eq!(
+        saved["oidc"],
+        json!({"trusted": true, "redirectUri": "http://localhost:27097/redirect"})
+    );
+    let payload: MongoConnection = serde_json::from_value(saved).unwrap();
+    assert_eq!(payload.oidc.unwrap().trusted, Some(true));
+    let none = super::saved_connection(&json!({"uri": "u", "oidc": {"x": 1}}), &Default::default());
+    assert!(none.get("oidc").is_none());
+}

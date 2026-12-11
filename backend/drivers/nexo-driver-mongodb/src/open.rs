@@ -1,7 +1,7 @@
 //! Opening a connection: every server checked with the host before the library connects to
 //! it, and the description of what was opened.
 use super::*;
-use mongodb::options::Socks5Proxy;
+use mongodb::options::{AuthMechanism, Socks5Proxy};
 use nexo_driver_sdk::text;
 
 impl MongoDriver {
@@ -28,6 +28,15 @@ impl MongoDriver {
         connection: &DatabaseConnection,
     ) -> Result<Opened> {
         let (mut options, files) = connection::options(connection, &self.tls_directory).await?;
+        // MONGODB-OIDC: the token comes from the host, which keeps it and has the person
+        // sign in.
+        if let Some(credential) = options
+            .credential
+            .as_mut()
+            .filter(|credential| credential.mechanism == Some(AuthMechanism::MongoDbOidc))
+        {
+            credential.oidc_callback = connection::oidc::callback(link.clone(), connection);
+        }
         options.socks5_proxy = connection.proxy.clone().map(|proxy| {
             let credentials = proxy
                 .user

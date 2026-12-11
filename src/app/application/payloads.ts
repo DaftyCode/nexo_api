@@ -53,7 +53,14 @@ export interface MongoConnection {
     remoteDns?: boolean;
     profile?: string;
   };
+  oidc?: MongoOidc;
   sshProfiles?: never;
+}
+
+export interface MongoOidc {
+  trusted?: boolean;
+  idToken?: boolean;
+  redirectUri?: string;
 }
 
 export interface MongoCollectionRef {

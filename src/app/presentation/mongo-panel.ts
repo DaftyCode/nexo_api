@@ -28,10 +28,11 @@ import {
   formatMongoUri,
   isMongoConnection,
   isVaultReference,
+  oidcProblem,
   parseMongoUri,
 } from '../domain/mongo';
 import { readRoute, routeProblem } from '../domain/route';
-import { PanelModel, emptyModel, storedValue, typedSecrets } from './mongo-panel/model';
+import { PanelModel, emptyModel, oidcFields, storedValue, typedSecrets } from './mongo-panel/model';
 import { MessagePipe } from './message-pipe';
 
 type Tab = 'server' | 'authentication' | 'tls' | 'options' | 'route';
@@ -86,7 +87,10 @@ export class MongoPanel {
   private readonly stored = computed(() => connectionValue(this.selected()?.value));
   protected readonly uri = computed(() => formatMongoUri(this.model()));
   protected readonly problem = computed(
-    () => connectionProblem(this.model()) ?? routeProblem(this.model().route),
+    () =>
+      connectionProblem(this.model()) ??
+      oidcProblem(this.model().auth, this.model().oidcRedirectUri) ??
+      routeProblem(this.model().route),
   );
   protected readonly passwordStored = computed(() => !!this.stored().password);
   protected readonly keyStored = computed(() => !!this.stored().keyPem);
@@ -132,6 +136,7 @@ export class MongoPanel {
       caPem: value.caPem ?? '',
       certPem: value.certPem ?? '',
       route: readRoute(value.nexoRoute),
+      ...oidcFields(value),
     });
     this.report.set(undefined);
     this.notice.set({ key: '' });

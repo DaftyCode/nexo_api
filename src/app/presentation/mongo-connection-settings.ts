@@ -1,7 +1,7 @@
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { FieldTree, FormField } from '@angular/forms/signals';
-import { AUTH_CHOICES, READ_PREFERENCES } from '../domain/mongo';
+import { AUTH_CHOICES, DEFAULT_OIDC_REDIRECT_URI, READ_PREFERENCES } from '../domain/mongo';
 import { Route } from '../domain/route';
 import { CodeEditor } from './code-editor';
 import type { PanelModel } from './mongo-panel';
@@ -29,6 +29,7 @@ export class MongoConnectionSettings {
   protected readonly settings = computed(() => this.fields()().value());
   protected readonly authChoices = AUTH_CHOICES;
   protected readonly readPreferences = READ_PREFERENCES;
+  protected readonly defaultRedirectUri = DEFAULT_OIDC_REDIRECT_URI;
   protected setRoute(route: Route) {
     this.fields().route().value.set(route);
   }

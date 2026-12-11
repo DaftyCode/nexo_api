@@ -1,14 +1,11 @@
 /**
- * SQL generated from a table or from rows of a grid, as DBeaver's «Generate SQL»: `SELECT`,
- * `INSERT`, `UPDATE`, `DELETE` and `MERGE` with every column (values as `:name` parameters,
- * the key in the `WHERE`), or the statements of some rows with their values.
+ * SQL generated from a table, as DBeaver's «Generate SQL»: `SELECT`, `INSERT`, `UPDATE`,
+ * `DELETE` and `MERGE` with every column (values as `:name` parameters, the key in the `WHERE`).
  */
-import { SqlStyle, sqlLiteral } from './grid/copy';
-import { ResultColumn } from './results';
+import { SqlStyle } from './grid/copy';
 import { quoteName } from './tree';
 
 export type Generated = 'select' | 'insert' | 'update' | 'delete' | 'merge';
-export const GENERATED: readonly Generated[] = ['select', 'insert', 'update', 'delete', 'merge'];
 
 /** A table and its columns, the key among them. */
 export interface GeneratedTable {
@@ -81,46 +78,4 @@ function merge(
     .join(', ')}\nWHEN NOT MATCHED THEN INSERT (${list}) VALUES (${columns
     .map((name) => `s.${name}`)
     .join(', ')});`;
-}
-
-/** The statements of some rows of a grid, with their values; the key from the columns. */
-export function generateRows(
-  kind: 'insert' | 'update' | 'delete',
-  table: { schema?: string; name: string },
-  columns: readonly ResultColumn[],
-  rows: readonly (readonly unknown[])[],
-  style: SqlStyle,
-): string {
-  const q = (name: string) => quoteName(name, style);
-  const target = [table.schema, table.name]
-    .filter((part): part is string => !!part)
-    .map(q)
-    .join('.');
-  const names = columns.map((column) => column.origin?.column ?? column.name);
-  const key = columns.map((column, at) => (column.key ? at : -1)).filter((at) => at >= 0);
-  const keyed = key.length ? key : columns.map((_, at) => at);
-  const condition = (row: readonly unknown[]) =>
-    keyed
-      .map((at) =>
-        row[at] === null || row[at] === undefined
-          ? `${q(names[at])} IS NULL`
-          : `${q(names[at])} = ${sqlLiteral(row[at], style)}`,
-      )
-      .join(' AND ');
-  return rows
-    .map((row) => {
-      if (kind === 'insert')
-        return `INSERT INTO ${target} (${names.map(q).join(', ')}) VALUES (${row
-          .map((value) => sqlLiteral(value, style))
-          .join(', ')});`;
-      if (kind === 'delete') return `DELETE FROM ${target} WHERE ${condition(row)};`;
-      const set = row
-        .map((value, at) =>
-          key.includes(at) ? '' : `${q(names[at])} = ${sqlLiteral(value, style)}`,
-        )
-        .filter(Boolean)
-        .join(', ');
-      return `UPDATE ${target} SET ${set} WHERE ${condition(row)};`;
-    })
-    .join('\n');
 }

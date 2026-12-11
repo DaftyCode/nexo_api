@@ -6,10 +6,14 @@ use crate::{
     redact::Secrets,
 };
 use async_trait::async_trait;
-use nexo_application::ports::{ConnectionRoute, NetworkPolicy};
+use nexo_application::ports::{
+    ConnectionRoute, IdentityToken, IdentityTokenRequest, IdentityTokens, NetworkPolicy,
+};
 use nexo_domain::{Text, text};
 use nexo_driver_sdk::{
-    DriverError, Handler, Result, methods,
+    DriverError, Handler, Result,
+    auth::{Token, TokenParams},
+    methods,
     protocol::{LogParams, NetResolveParams, NetResolved},
 };
 use serde_json::{Value, json};
@@ -21,6 +25,8 @@ pub(crate) struct Answers {
     pub connections: Arc<Connections>,
     pub secrets: Arc<Secrets>,
     pub log: LogSink,
+    /// Where the tokens of identity providers come from (`auth.token`).
+    pub identity: Option<Arc<dyn IdentityTokens>>,
 }
 
 impl Answers {
@@ -46,9 +52,50 @@ impl Answers {
     }
 }
 
+impl Answers {
+    /// `auth.token`: a token of the identity provider the connection's server signs in with
+    /// (MONGODB-OIDC), kept by the engine; or an `auth` error whose detail says where the
+    /// person must sign in. The token joins the secrets kept out of the driver's log.
+    async fn token(&self, params: Value) -> Result<Value> {
+        let params: TokenParams = serde_json::from_value(params).map_err(|error| {
+            DriverError::invalid(nexo_driver_sdk::text!("Invalid request: {error}", error))
+        })?;
+        self.connections
+            .secret_hosts(&params.connection, &self.module)
+            .ok_or_else(|| DriverError::invalid(nexo_driver_sdk::text!("Unknown connection")))?;
+        let Some(identity) = &self.identity else {
+            return Err(DriverError::unsupported(nexo_driver_sdk::text!(
+                "Nexo keeps no identity provider tokens here"
+            )));
+        };
+        let request = IdentityTokenRequest {
+            issuer: params.issuer,
+            client_id: params.client_id,
+            scopes: params.scopes,
+            id_token: params.id_token,
+            refused: params.refused,
+        };
+        match identity.identity_token(request).await {
+            Ok(IdentityToken::Token { id, value }) => {
+                self.secrets.add(Some(&value));
+                Ok(json!(Token { id, token: value }))
+            }
+            Ok(IdentityToken::SignIn(sign_in)) => Err(DriverError::auth(nexo_driver_sdk::text!(
+                "Sign in with {issuer} to use this connection",
+                issuer = sign_in.issuer.clone()
+            ))
+            .with_detail(json!({ "oidc": sign_in }))),
+            Err(error) => Err(DriverError::invalid(crate::sdk_text(&error.text()))),
+        }
+    }
+}
+
 #[async_trait]
 impl Handler for Answers {
     async fn request(&self, method: &str, params: Value) -> Result<Value> {
+        if method == methods::AUTH_TOKEN {
+            return self.token(params).await;
+        }
         if method != methods::NET_RESOLVE && method != methods::NET_CHECK {
             return Err(DriverError::unsupported(nexo_driver_sdk::text!(
                 "The host does not answer {method}",
@@ -163,3 +210,6 @@ impl Handler for Answers {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

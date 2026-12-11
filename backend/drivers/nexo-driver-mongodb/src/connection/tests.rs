@@ -1,4 +1,5 @@
 use super::*;
+use mongodb::options::ServerAddress;
 
 fn connection(uri: &str) -> DatabaseConnection {
     DatabaseConnection {
@@ -134,4 +135,70 @@ async fn certificates_turn_tls_on_unless_the_uri_turns_it_off() {
     assert_eq!(tls.allow_invalid_certificates, Some(true));
     drop(files);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn signs_in_with_oidc_only_through_nexo_and_trusts_servers_when_told() {
+    let uri = "mongodb://ana@db1.example.com:27017,10.0.0.7/?authMechanism=MONGODB-OIDC";
+    let (built, _) = options(&connection(uri), &directory()).await.unwrap();
+    let credential = built.credential.unwrap();
+    assert_eq!(credential.mechanism, Some(AuthMechanism::MongoDbOidc));
+    // Not trusted: the library's own list (MongoDB Atlas and this computer) decides.
+    assert_eq!(credential.mechanism_properties, None);
+
+    let mut trusted = connection(uri);
+    trusted.oidc_trusted = true;
+    let (built, _) = options(&trusted, &directory()).await.unwrap();
+    let properties = built.credential.unwrap().mechanism_properties.unwrap();
+    let allowed: Vec<&str> = properties
+        .get_array("ALLOWED_HOSTS")
+        .unwrap()
+        .iter()
+        .filter_map(|host| host.as_str())
+        .collect();
+    assert_eq!(allowed, ["db1.example.com", "*.example.com", "10.0.0.7"]);
+
+    let mut with_password = connection(uri);
+    with_password.password = Some("secret".into());
+    assert!(error(with_password).await.contains("not with a password"));
+    let workload = connection(
+        "mongodb://db.test/?authMechanism=MONGODB-OIDC&authMechanismProperties=ENVIRONMENT:k8s",
+    );
+    let workload = error(workload).await;
+    assert!(workload.contains("k8s environment"), "{workload}");
+}
+
+#[test]
+fn trusts_each_server_and_its_domain_but_never_a_top_level_one() {
+    let hosts: Vec<ServerAddress> = [
+        "Mongo.Corp.example:27017",
+        "db.internal",
+        "[::1]:27017",
+        "solo",
+    ]
+    .iter()
+    .map(|host| ServerAddress::parse(host).unwrap())
+    .collect();
+    assert_eq!(
+        oidc::trusted_hosts(&hosts),
+        [
+            "mongo.corp.example",
+            "*.corp.example",
+            "db.internal",
+            "::1",
+            "solo"
+        ]
+    );
+}
+
+#[test]
+fn reads_the_oidc_options_of_connect() {
+    let mut params = ConnectParams::default();
+    params.options.insert("uri".into(), "mongodb://db".into());
+    let plain = DatabaseConnection::from_params(&params).unwrap();
+    assert!(!plain.oidc_trusted && !plain.oidc_id_token);
+    params.options.insert("oidcTrusted".into(), "true".into());
+    params.options.insert("oidcIdToken".into(), "true".into());
+    let oidc = DatabaseConnection::from_params(&params).unwrap();
+    assert!(oidc.oidc_trusted && oidc.oidc_id_token);
 }

@@ -88,8 +88,10 @@ pub async fn application(config: &Config) -> Result<(Arc<Application>, Arc<Engin
     // Database drivers are downloaded modules, run in their own processes; their network
     // goes through the engine's egress policy.
     // A module that opens a file (SQLite) never opens one of Nexo's own data.
+    // MONGODB-OIDC: the engine keeps the identity providers' tokens a driver asks for.
     let host = HostConfig {
         protected: vec![config.data.clone()],
+        identity: Some(engine.clone()),
         ..HostConfig::default()
     };
     let modules = Arc::new(Modules::new(

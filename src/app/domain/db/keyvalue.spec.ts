@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   KvKey,
   clientList,
-  databaseNumber,
   infoSections,
   isBinary,
   keyRows,
@@ -103,11 +102,9 @@ describe('the keys of Redis', () => {
     ]);
   });
 
-  it('reads what a confirmation asks to type and the database of a tab', () => {
+  it('reads what a confirmation asks to type', () => {
     expect(typedConfirmation('Type CONFIG SET to confirm it')).toBe('CONFIG SET');
     expect(typedConfirmation('read-only')).toBeUndefined();
-    expect(databaseNumber('db3')).toBe(3);
-    expect(databaseNumber(undefined)).toBe(0);
   });
 });
 

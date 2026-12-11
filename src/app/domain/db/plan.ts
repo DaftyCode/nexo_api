@@ -147,13 +147,3 @@ export function planWarnings(plan: ExplainPlan): PlanWarning[] {
   });
   return found;
 }
-
-/** Every node of the plan, for counting them. */
-export function planSize(plan: ExplainPlan): number {
-  let size = 0;
-  walk(plan.nodes, () => {
-    size++;
-    return true;
-  });
-  return size;
-}

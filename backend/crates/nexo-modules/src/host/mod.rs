@@ -7,7 +7,7 @@ mod shared;
 
 use crate::connections::{Connection, ConnectionSettings, Destination};
 use idle::close_idle;
-use nexo_application::ports::{ConnectionRoute, NetworkPolicy};
+use nexo_application::ports::{ConnectionRoute, IdentityTokens, NetworkPolicy};
 use nexo_driver_sdk::{
     DriverError, Result, limits, methods,
     protocol::{ConnectParams, Hello, ServerInfo, TestReport},
@@ -65,6 +65,9 @@ pub struct HostConfig {
     pub log: LogSink,
     /// Folders whose files no module opens as a database: Nexo's data.
     pub protected: Vec<PathBuf>,
+    /// Keeps the tokens of identity providers (MONGODB-OIDC) a driver asks for; none
+    /// answers that the host gives no tokens.
+    pub identity: Option<Arc<dyn IdentityTokens>>,
 }
 impl Default for HostConfig {
     fn default() -> Self {
@@ -79,6 +82,7 @@ impl Default for HostConfig {
                 _ => tracing::info!(target: "nexo::driver", module, "{line}"),
             }),
             protected: Vec::new(),
+            identity: None,
         }
     }
 }

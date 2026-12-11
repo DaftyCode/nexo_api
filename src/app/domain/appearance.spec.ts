@@ -1,5 +1,4 @@
 import {
-  defaultVisualTemplate,
   resolveVisualTemplate,
   templateArrangements,
   visualTemplate,
@@ -14,7 +13,7 @@ describe('Visual templates', () => {
       ['studio', 'Studio'],
       ['canvas', 'Canvas'],
     ]);
-    expect(defaultVisualTemplate).toBe('aurora');
+    expect(resolveVisualTemplate(undefined)).toBe('aurora');
   });
 
   it('lays out both Aurora templates the same way and only the light one has light code', () => {

@@ -18,6 +18,7 @@
 //! driver never resolves a name itself: it asks the host with `net.resolve`.
 
 pub mod admin;
+pub mod auth;
 mod client;
 #[cfg(feature = "conformance")]
 pub mod conformance;
@@ -100,6 +101,9 @@ pub mod methods {
     /// (MongoDB): the host checks it as `net.resolve` does, without resolving it for the
     /// driver.
     pub const NET_CHECK: &str = "net.check";
+    /// Asked by the driver: a token of the identity provider its server signs in with
+    /// (MONGODB-OIDC), see [`crate::auth`].
+    pub const AUTH_TOKEN: &str = "auth.token";
     /// Notified by the driver: a line for the host's log.
     pub const LOG: &str = "log";
 }

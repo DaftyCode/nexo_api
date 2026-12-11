@@ -10,6 +10,8 @@ import { PreferencePort } from './ports';
 import { MongoTuningCases } from './mongo-use-cases/tuning';
 import { MongoTransferCases } from './mongo-use-cases/transfer';
 import { MongoWriteCases } from './mongo-use-cases/writes';
+import { withOidcSignIn } from './mongo-use-cases/oidc';
+import { OidcSignIns } from './oidc-sign-ins';
 
 export { resolveVariables };
 export {
@@ -61,7 +63,17 @@ export class MongoUseCases {
   readonly compare: MongoCompareCases;
   readonly transfer: MongoTransferCases;
 
-  constructor(api: MongoPorts, id: () => string, preferences: PreferencePort = memory()) {
+  /**
+   * `signIns` signs in when a server asks for MONGODB-OIDC; the call goes once more after
+   * the sign-in.
+   */
+  constructor(
+    engine: MongoPorts,
+    id: () => string,
+    preferences: PreferencePort = memory(),
+    signIns: OidcSignIns = new OidcSignIns(),
+  ) {
+    const api = withOidcSignIn(engine, signIns);
     this.connections = new MongoConnectionCases(api, id);
     this.queries = new MongoQueryCases(api, id);
     this.aggregations = new MongoAggregationCases(api, id);

@@ -57,6 +57,19 @@ fn error(error: DriverError) -> Error {
                 "MongoDB is now a downloadable module, and it is not installed: open a MongoDB connection in Databases to download it"
             ))
         }
+        // MONGODB-OIDC: the person must sign in with the identity provider the detail names.
+        ErrorCode::Auth
+            if error
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.get("oidc").is_some()) =>
+        {
+            Error::Database {
+                code: "oidc".into(),
+                message: driver_text(&error),
+                detail: error.detail.map(|detail| *detail),
+            }
+        }
         _ => Error::Validation(driver_text(&error)),
     }
 }
@@ -78,7 +91,7 @@ impl Documents {
         // listens on another port, with another password.
         let proxy = network.socks_proxy(&connection.route).await?;
         let key = format!(
-            "{}\0{:?}\0{:?}\0{:?}\0{:?}\0{:?}\0{:?}\0{}\0{}",
+            "{}\0{:?}\0{:?}\0{:?}\0{:?}\0{:?}\0{:?}\0{}\0{}\0{}\0{}",
             connection.uri,
             connection.password,
             connection.ca_pem,
@@ -88,6 +101,8 @@ impl Documents {
             proxy.as_ref().map(|p| (&p.host, p.port, &p.credentials)),
             connection.route.route,
             connection.route.profiles,
+            connection.oidc_trusted,
+            connection.oidc_id_token,
         );
         let mut sessions = self.sessions.lock().await;
         if let Some(session) = sessions.get_mut(&key) {
@@ -160,6 +175,14 @@ impl Documents {
             params
                 .options
                 .insert(options::CHECK_MEMBERS.into(), "true".into());
+        }
+        for (name, on) in [
+            (options::OIDC_TRUSTED, connection.oidc_trusted),
+            (options::OIDC_ID_TOKEN, connection.oidc_id_token),
+        ] {
+            if on {
+                params.options.insert(name.into(), "true".into());
+            }
         }
         let settings = ConnectionSettings {
             secret_hosts: connection.secret_hosts.clone(),

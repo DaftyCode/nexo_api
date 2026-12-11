@@ -11,6 +11,8 @@ use nexo_driver_sdk::{
 };
 use std::{path::Path, time::Duration};
 
+pub mod oidc;
+
 /// A connection: its URI without a password (variables already replaced), its secrets and
 /// how it reaches its servers.
 #[derive(Clone, Default)]
@@ -29,6 +31,10 @@ pub struct DatabaseConnection {
     /// Some servers may be refused: the first one is asked for the others before the
     /// driver connects to them all.
     pub check_members: bool,
+    /// MONGODB-OIDC: the person trusts its servers with the sign-in of their identity
+    /// provider, and whether they receive the ID token instead of the access token.
+    pub oidc_trusted: bool,
+    pub oidc_id_token: bool,
 }
 impl std::fmt::Debug for DatabaseConnection {
     /// Never shows the password or the key, should a connection end up in a log.
@@ -58,12 +64,19 @@ impl DatabaseConnection {
             cert_pem: params.tls.cert_pem.clone(),
             key_pem: params.tls.key_pem.clone(),
             proxy: params.proxy.clone(),
-            check_members: params
-                .options
-                .get(names::CHECK_MEMBERS)
-                .is_some_and(|value| value == "true"),
+            check_members: option_on(params, names::CHECK_MEMBERS),
+            oidc_trusted: option_on(params, names::OIDC_TRUSTED),
+            oidc_id_token: option_on(params, names::OIDC_ID_TOKEN),
         })
     }
+}
+
+/// Whether an option of `connect` is `true`.
+fn option_on(params: &ConnectParams, name: &str) -> bool {
+    params
+        .options
+        .get(name)
+        .is_some_and(|value| value == "true")
 }
 
 fn invalid(message: Text) -> Error {
@@ -137,15 +150,17 @@ pub async fn options(
         .await
         .map_err(crate::errors::driver)?;
 
-    if let Some(credential) = &options.credential {
+    let hosts = options.hosts.clone();
+    if let Some(credential) = &mut options.credential {
         match &credential.mechanism {
             None
             | Some(AuthMechanism::ScramSha1)
             | Some(AuthMechanism::ScramSha256)
             | Some(AuthMechanism::MongoDbX509) => {}
+            Some(AuthMechanism::MongoDbOidc) => oidc::prepare(credential, connection, &hosts)?,
             Some(other) => {
                 return Err(invalid(text!(
-                    "The {other} authentication mechanism is not supported yet; use SCRAM-SHA-256, SCRAM-SHA-1 or X.509",
+                    "The {other} authentication mechanism is not supported yet; use SCRAM-SHA-256, SCRAM-SHA-1, X.509 or MONGODB-OIDC",
                     other = other.as_str()
                 )));
             }

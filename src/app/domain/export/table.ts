@@ -8,9 +8,6 @@ import { RunReport } from '../reports';
 import { BOM } from './bom';
 
 export type TableFormat = 'csv' | 'xlsx';
-export const TABLE_FORMATS: readonly TableFormat[] = ['csv', 'xlsx'];
-/** CSV separators: a comma, a semicolon (what Excel expects where the decimal mark is a comma) or a tab. */
-export const CSV_SEPARATORS = [',', ';', '\t'] as const;
 /** Columns of a table, at most; the rest of the fields are left out. */
 export const MAX_TABLE_COLUMNS = 1000;
 

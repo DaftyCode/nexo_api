@@ -14,6 +14,7 @@ import {
   AI,
   SHARED,
   MONGO,
+  OIDC_SIGN_INS,
   DATABASES,
   TRANSFER_FILES,
   DATABASE_FILES,
@@ -29,6 +30,7 @@ import { SharedUseCases } from '../application/shared-use-cases';
 import { DataUseCases } from '../application/data-use-cases';
 import { ProtocolUseCases } from '../application/protocol-use-cases';
 import { MongoUseCases } from '../application/mongo-use-cases';
+import { OidcSignIns } from '../application/oidc-sign-ins';
 import { DatabaseUseCases } from '../application/database-use-cases';
 import { IntegrationUseCases } from '../application/integration-use-cases';
 import { AppearanceUseCases } from '../application/appearance-use-cases';
@@ -173,6 +175,8 @@ export function testProviders(responses: Record<string, FakeResponse> = {}) {
       api.downloads.push({ name, content: String(content) });
     },
   };
+  // MONGODB-OIDC sign-ins: the workspace state registers who signs in.
+  const signIns = new OidcSignIns();
   return [
     provideRouter([]),
     ...languageProviders(),
@@ -196,12 +200,13 @@ export function testProviders(responses: Record<string, FakeResponse> = {}) {
     // The web version: the file of a SQLite connection is typed.
     { provide: DATABASE_FILES, useValue: new BrowserDatabaseFiles() },
     { provide: NATIVE_FILES, useValue: new BrowserNativeFiles() },
+    { provide: OIDC_SIGN_INS, useValue: signIns },
     {
       provide: MONGO,
       useValue: (
         (cases) => () =>
           Promise.resolve(cases)
-      )(new MongoUseCases(api, files.id)),
+      )(new MongoUseCases(api, files.id, undefined, signIns)),
     },
     {
       provide: DATABASES,

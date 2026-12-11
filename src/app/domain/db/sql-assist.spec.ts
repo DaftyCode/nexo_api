@@ -1,6 +1,6 @@
 import { readCommand, scriptParts, withClientVariables } from './client-commands';
 import { bindParameters, parametersOf } from './sql-params';
-import { generateFor, generateRows } from './sql-generate';
+import { generateFor } from './sql-generate';
 import { SQL_TEMPLATES, readTemplates, snippetText } from './sql-templates';
 
 const postgres = { name: 'postgresql', quoteOpen: '"', quoteClose: '"' };
@@ -86,20 +86,6 @@ describe('generated SQL', () => {
       'ON DUPLICATE KEY UPDATE status = VALUES(status)',
     );
     expect(generateFor(table, 'merge', postgres)).toContain('MERGE INTO shop.orders t');
-  });
-
-  it('writes the statements of rows with their values', () => {
-    const columns = [
-      { name: 'id', typeName: 'int', kind: 'integer', key: true },
-      { name: 'status', typeName: 'text', kind: 'text' },
-    ];
-    const rows = [[1, "it's"]];
-    expect(generateRows('update', { name: 'orders' }, columns, rows, postgres)).toBe(
-      "UPDATE orders SET status = 'it''s' WHERE id = 1;",
-    );
-    expect(generateRows('delete', { name: 'orders' }, columns, rows, postgres)).toBe(
-      'DELETE FROM orders WHERE id = 1;',
-    );
   });
 });
 

@@ -80,6 +80,7 @@ impl Shared {
             connections: self.connections.clone(),
             secrets: Arc::new(Secrets::default()),
             log: self.config.log.clone(),
+            identity: self.config.identity.clone(),
         };
         let generation = self.generations.fetch_add(1, Ordering::Relaxed);
         let process = DriverProcess::start(&path, generation, answers).await?;

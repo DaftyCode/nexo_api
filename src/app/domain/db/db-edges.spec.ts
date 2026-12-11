@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readCommand, scriptParts } from './client-commands';
 import { engineOfScheme, engineProfile, tlsModeOf } from './engines';
-import type { ResultColumn } from './results';
-import { generateFor, generateRows } from './sql-generate';
+import { generateFor } from './sql-generate';
 import { groupQuery, qualifiedName, readHistory, readScript } from './sql';
 import { emptyTableQuery, foreignKeys, tableSelect } from './table-query';
 import { formatDbUrl, parseDbUrl } from './url';
@@ -114,19 +113,6 @@ describe('SQL generated from a table, at its edges', () => {
       'INSERT INTO t (id, v)\nVALUES (:id, :v)\nON CONFLICT (id) DO UPDATE SET v = excluded.v;',
     );
     expect(generateFor(keyless, 'merge', postgres)).toContain('ON t.a = s.a AND t.b = s.b');
-  });
-
-  it('writes rows without a key, NULL by IS NULL', () => {
-    const columns: ResultColumn[] = [
-      { name: 'a', typeName: 'text', kind: 'text' },
-      { name: 'b', typeName: 'text', kind: 'text' },
-    ];
-    expect(generateRows('delete', { name: 'log' }, columns, [['x', null]], postgres)).toBe(
-      "DELETE FROM log WHERE a = 'x' AND b IS NULL;",
-    );
-    expect(generateRows('insert', { name: 'log' }, columns, [['x', null]], postgres)).toBe(
-      "INSERT INTO log (a, b) VALUES ('x', NULL);",
-    );
   });
 });
 

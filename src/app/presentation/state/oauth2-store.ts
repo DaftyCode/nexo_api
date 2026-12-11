@@ -1,4 +1,6 @@
-import { signal } from '@angular/core';
+import { inject, signal } from '@angular/core';
+import { OIDC_SIGN_INS } from '../../composition/providers';
+import { OidcSignInRequest, oidcAuthorization } from '../../application/oidc-sign-ins';
 import {
   AuthDraft,
   OAuth2Token,
@@ -33,6 +35,26 @@ export class OAuth2Store {
     private readonly collections: CollectionsStore,
   ) {
     this.signIn = new SignInStore(state);
+    // MONGODB-OIDC: the sign-in a MongoDB server asks for is a browser sign-in of OAuth 2.0.
+    inject(OIDC_SIGN_INS).signInWith((request) => this.signInOidc(request));
+  }
+
+  /**
+   * The sign-in a MongoDB server asks for (MONGODB-OIDC), in the browser like any OAuth 2.0
+   * sign-in. Its token is kept under the name the engine looks for; a failure is said where
+   * the call that needed it fails.
+   */
+  async signInOidc(request: OidcSignInRequest): Promise<boolean> {
+    this.signIn.tokenName = request.tokenName;
+    const context = {
+      workspace: this.state.workspaceId(),
+      environment: [],
+      globals: [],
+      ancestors: [],
+    };
+    const token = await this.signIn.run(oidcAuthorization(request), context);
+    if (token) void this.loadTokens();
+    return !!token;
   }
 
   /**

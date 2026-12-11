@@ -2,6 +2,7 @@
 use crate::{
     DriverError, Peer, Result,
     admin::{AdminParams, KillParams, Killed, LockList, SessionList},
+    auth::{Token, TokenParams},
     dashboard::{DashboardParams, Dashboards},
     ddl::{DdlModel, DdlModelParams, DdlPlan, DdlPlanParams},
     explain::{ExplainParams, Plan},
@@ -74,6 +75,17 @@ impl HostLink {
         };
         self.peer.request(methods::NET_CHECK, json!(params)).await?;
         Ok(())
+    }
+    /// A token of the identity provider the server signs in with, from the host: the one it
+    /// keeps, renewed if needed. When there is none, an `auth` error whose detail says where
+    /// the person must sign in (see [`crate::auth`]).
+    pub async fn token(&self, params: &TokenParams) -> Result<Token> {
+        let answer = self
+            .peer
+            .request(methods::AUTH_TOKEN, json!(params))
+            .await?;
+        serde_json::from_value(answer)
+            .map_err(|error| DriverError::internal(text!("Unreadable answer: {error}", error)))
     }
     /// A line for the host's log. Never a secret.
     pub async fn log(&self, level: &str, message: impl Into<String>) {

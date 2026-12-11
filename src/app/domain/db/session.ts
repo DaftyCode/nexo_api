@@ -78,18 +78,6 @@ export interface DatabaseSession {
   dashboards?: Record<string, DashboardLayout>;
 }
 
-export function emptyDatabaseSession(): DatabaseSession {
-  return {
-    expanded: [],
-    active: '',
-    bookmarks: [],
-    simple: true,
-    tabs: [],
-    activeTab: '',
-    drafts: {},
-  };
-}
-
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)

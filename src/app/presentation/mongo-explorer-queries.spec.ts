@@ -128,8 +128,11 @@ describe('MongoExplorer', { timeout: 20_000 }, () => {
     await click(/^Cancel$/);
     expect(calls('mongo.cancel')[0].payload).toEqual({ workspace: 'local', id: running });
     release({ documents: [], truncated: false, elapsedMs: 1 });
-    await settle();
-    expect(text()).toContain('No documents');
+    // The answer arrives through promises, not on a task Angular waits for.
+    await vi.waitFor(async () => {
+      await settle();
+      expect(text()).toContain('No documents');
+    });
   });
 
   it('saves queries, reopens them, and runs them from the history', async () => {

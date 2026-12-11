@@ -4,8 +4,6 @@
  * cursor runs. The lines of `_bulk` and `_msearch` go as they are written (NDJSON).
  */
 
-export const REST_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'PATCH'] as const;
-
 /** A request of the console, with where it is in the text. */
 export interface RestBlock {
   method: string;

@@ -13,8 +13,24 @@ payload! {
             cert_pem "certPem": String => "string",
             key_pem "keyPem": String => "string",
             route "route": Map<String, Value> => "{\n    via?: 'direct' | 'http' | 'socks5' | 'ssh';\n    host?: string;\n    port?: number | string;\n    username?: string;\n    password?: string;\n    remoteDns?: boolean;\n    profile?: string;\n  }",
+            oidc "oidc": MongoOidc => "MongoOidc",
             // Filled by the application from the SSH profile the route names (ssh.rs).
             ssh_profiles "sshProfiles": Map<String, Value> => "never",
+        }
+    }
+}
+
+payload! {
+    /// MONGODB-OIDC, as Compass sets it: whether the person trusts the connection's servers
+    /// with the sign-in of their identity provider (otherwise only MongoDB Atlas and this
+    /// computer receive it), whether the server takes the ID token instead of the access
+    /// token, and the redirect URI the browser sign-in returns to (the interface's).
+    closed MongoOidc {
+        required {}
+        optional {
+            trusted "trusted": bool => "boolean",
+            id_token "idToken": bool => "boolean",
+            redirect_uri "redirectUri": String => "string",
         }
     }
 }

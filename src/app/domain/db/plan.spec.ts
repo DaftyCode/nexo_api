@@ -1,4 +1,4 @@
-import { ExplainPlan, planRows, planSize, planWarnings } from './plan';
+import { ExplainPlan, planRows, planWarnings } from './plan';
 
 const estimated: ExplainPlan = {
   mode: 'estimated',
@@ -46,7 +46,6 @@ describe('execution plans', () => {
     ]);
     expect(rows.map((row) => row.share)).toEqual([1, 0.8, 0.6, 0.01]);
     expect(planRows(estimated, new Set(['0.0'])).map((row) => row.id)).toEqual(['0', '0.0']);
-    expect(planSize(estimated)).toBe(4);
   });
 
   it('measures the bars by time once the plan was run', () => {

@@ -56,10 +56,10 @@
     @if (settings().auth !== 'none') {
       <div class="row">
         <label class="field grow"
-          >{{ 'Username' | transloco
+          >{{ (settings().auth === 'MONGODB-OIDC' ? 'Username (optional)' : 'Username') | transloco
           }}<input [formField]="fields().username" autocomplete="off" spellcheck="false"
         /></label>
-        @if (settings().auth !== 'MONGODB-X509') {
+        @if (settings().auth !== 'MONGODB-X509' && settings().auth !== 'MONGODB-OIDC') {
           <label class="field grow"
             >{{ 'Password' | transloco
             }}<input
@@ -71,20 +71,61 @@
               "
           /></label>
         }
-        <label class="field grow"
-          >{{ 'Authentication database' | transloco
-          }}<input [formField]="fields().authSource" placeholder="admin" spellcheck="false"
-        /></label>
+        @if (settings().auth !== 'MONGODB-OIDC') {
+          <label class="field grow"
+            >{{ 'Authentication database' | transloco
+            }}<input [formField]="fields().authSource" placeholder="admin" spellcheck="false"
+          /></label>
+        }
       </div>
-      <p class="muted">
-        {{
-          'The password is saved in the vault, never in the URI. A vault reference also works.'
-            | transloco
-        }}
-      </p>
+      @if (settings().auth === 'MONGODB-OIDC') {
+        <p class="muted">
+          {{
+            'You sign in with your identity provider in the browser when the server asks. The token is kept in the vault, renewed by itself and listed in Manage Tokens: deleting it there signs you out.'
+              | transloco
+          }}
+        </p>
+        <label class="check-field"
+          ><input type="checkbox" [formField]="fields().oidcTrusted" />{{
+            'Trust this server with the sign-in' | transloco
+          }}</label
+        >
+        <p class="muted">
+          {{
+            'Unless you trust it, only MongoDB Atlas and this computer receive the sign-in of your identity provider.'
+              | transloco
+          }}
+        </p>
+        <label class="check-field"
+          ><input type="checkbox" [formField]="fields().oidcIdToken" />{{
+            'Send the ID token instead of the access token' | transloco
+          }}</label
+        >
+        <label class="field"
+          >{{ 'Redirect URI' | transloco
+          }}<input
+            [formField]="fields().oidcRedirectUri"
+            [placeholder]="defaultRedirectUri"
+            autocomplete="off"
+            spellcheck="false"
+        /></label>
+        <p class="muted">
+          {{
+            "Where the identity provider returns after you sign in: register it in the provider's application. Blank uses Compass's."
+              | transloco
+          }}
+        </p>
+      } @else {
+        <p class="muted">
+          {{
+            'The password is saved in the vault, never in the URI. A vault reference also works.'
+              | transloco
+          }}
+        </p>
+      }
     }
     <p class="muted">
-      {{ 'Kerberos, LDAP, AWS IAM and OIDC are not supported yet.' | transloco }}
+      {{ 'Kerberos, LDAP and AWS IAM are not supported yet.' | transloco }}
     </p>
   }
   @case ('tls') {
