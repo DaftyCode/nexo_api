@@ -26,7 +26,7 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 - Collection runner with iterations and JSON/CSV data
 - WebSocket, Socket.IO, MQTT, Kafka and gRPC clients
 - Reach servers through HTTP and SOCKS5 proxies or SSH tunnels with reusable profiles
-- MongoDB: explorer, aggregations, schema, indexes, shell, SQL, import/export and compare
+- MongoDB: explorer, aggregations, schema, indexes, shell, SQL, import/export and compare, signing in with SCRAM, X.509 or OIDC
 - PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch, Drill, Hive, Ignite and files with DuckDB: navigator, SQL editor, data grid, structure editor, data transfer, compare and sync, ER diagrams, session and lock managers and server dashboards
 - AI assistant run inside Nexo on your GPU, or with your own key for Anthropic, OpenAI, Google or compatible servers
 - Collections shared with your team through a synced folder or a WebDAV server, encrypted with a team key
@@ -36,11 +36,11 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 
 ### What's new in this version
 
-Nexo API 1.0.1 makes formatted JSON easier to read.
+Nexo API 1.0.2 signs in to MongoDB with your identity provider.
 
-- Formatted responses use matching colours for nested braces and brackets, and distinct colours for keys and value types in every theme.
-- Arrows beside line numbers fold and unfold objects and arrays. Press Ctrl+F to search the response body.
-- The privacy policy explains what is stored locally and what is shared when you use external AI, OAuth, shared collections or downloads.
+- MongoDB connections accept MONGODB-OIDC: choose it in the Authentication tab, without a password, and sign in with your identity provider in the browser when the server asks.
+- The token is kept in the encrypted vault, renewed by itself and listed in Manage Tokens: deleting it there signs you out.
+- Only MongoDB Atlas and servers on your computer receive the sign-in, unless you mark another server as trusted.
 
 ### Search terms
 
@@ -87,7 +87,7 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 - Runner de colecciones con iteraciones y datos JSON/CSV
 - Clientes de WebSocket, Socket.IO, MQTT, Kafka y gRPC
 - Llega a los servidores por proxies HTTP y SOCKS5 o túneles SSH con perfiles reutilizables
-- MongoDB: explorador, agregaciones, esquema, índices, shell, SQL, importar/exportar y comparar
+- MongoDB: explorador, agregaciones, esquema, índices, shell, SQL, importar/exportar y comparar, con inicio de sesión SCRAM, X.509 u OIDC
 - PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch, Drill, Hive, Ignite y ficheros con DuckDB: navegador, editor SQL, rejilla de datos, editor de estructura, transferencia de datos, comparar y sincronizar, diagramas ER, gestores de sesiones y bloqueos y paneles del servidor
 - Asistente de IA que funciona dentro de Nexo en tu GPU, o con tu propia clave de Anthropic, OpenAI, Google o servidores compatibles
 - Colecciones compartidas con tu equipo por una carpeta sincronizada o un servidor WebDAV, cifradas con una clave de equipo
@@ -97,11 +97,11 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 
 ### Novedades de esta versión
 
-Nexo API 1.0.1 facilita la lectura del JSON formateado.
+Nexo API 1.0.2 inicia sesión en MongoDB con tu proveedor de identidad.
 
-- Las respuestas formateadas usan colores por nivel para las parejas de llaves y corchetes, y distinguen las claves y los tipos de valores en todos los temas.
-- Las flechas junto a los números de línea permiten plegar y desplegar objetos y listas. Pulsa Ctrl+F para buscar en el cuerpo de la respuesta.
-- La política de privacidad explica qué se guarda en tu equipo y qué se comparte al usar IA externa, OAuth, colecciones compartidas o descargas.
+- Las conexiones de MongoDB admiten MONGODB-OIDC: elígelo en la pestaña Autenticación, sin contraseña, e inicia sesión con tu proveedor de identidad en el navegador cuando el servidor lo pida.
+- El token se guarda en el vault cifrado, se renueva solo y aparece en Gestionar tokens: si lo borras allí, cierras la sesión.
+- Solo MongoDB Atlas y los servidores de tu equipo reciben el inicio de sesión, salvo que marques otro servidor como de confianza.
 
 ### Términos de búsqueda
 
