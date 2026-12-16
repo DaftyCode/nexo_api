@@ -63,7 +63,7 @@
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.2",
-    "@jsverse/transloco": "8.4.0",
+    "@jsverse/transloco": "8.4.1",
     "@lezer/highlight": "1.2.5",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/cli": "2.13.0",
