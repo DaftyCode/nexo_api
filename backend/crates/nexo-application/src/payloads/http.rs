@@ -67,13 +67,15 @@ pub enum RunAction {
 
 payload! {
     /// `import`: a collection, environment, cURL command, HAR or OpenAPI document, an
-    /// export of Insomnia, Bruno, Hoppscotch or Thunder Client, or the files of a Bruno
-    /// collection folder (`files`, with `content` empty).
+    /// export of Insomnia, Bruno, Hoppscotch or Thunder Client, the files of a Bruno
+    /// collection folder (`files`, with `content` empty) or a ZIP of documents in base64
+    /// (`archive`), such as the export of a workspace.
     closed ImportPayload {
         required { content "content": String => "string" }
         optional {
             workspace "workspace": String => "string",
             files "files": Vec<Value> => "readonly { path: string; content: string }[]",
+            archive "archive": String => "string",
         }
     }
 }

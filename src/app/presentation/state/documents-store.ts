@@ -56,14 +56,19 @@ export class DocumentsStore {
     return created;
   }
   /**
-   * Imports a collection, environment or definition, or a Bruno collection folder from its
-   * `files`; returns the first document created and the report of the import.
+   * Imports a collection, environment or definition, the documents of a ZIP file or a Bruno
+   * collection folder from its `files`; returns the first document created and the report
+   * of the import.
    */
   async importContent(content: string, files?: readonly File[]) {
     const workspace = this.context.workspaceId();
-    const imported = files
-      ? await this.context.cases.importFolder(workspace, files)
-      : await this.context.cases.import(workspace, content);
+    const imports = this.context.cases.imports;
+    const archive = files?.length === 1 && /\.zip$/i.test(files[0].name) ? files[0] : undefined;
+    const imported = archive
+      ? await imports.archive(workspace, archive)
+      : files
+        ? await imports.folder(workspace, files)
+        : await imports.import(workspace, { content });
     await this.refresh();
     return imported;
   }

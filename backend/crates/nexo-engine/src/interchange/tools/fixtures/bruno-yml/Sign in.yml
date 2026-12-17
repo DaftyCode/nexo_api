@@ -1,0 +1,26 @@
+info:
+  name: Sign in
+  type: http
+  seq: 1
+
+http:
+  method: post
+  url: "{{baseUrl}}/sign-in"
+  body:
+    type: form-urlencoded
+    data:
+      - name: user
+        value: ana
+      - name: remember
+        value: "yes"
+        disabled: true
+  auth:
+    type: oauth1
+    consumerKey: store-app
+    signatureMethod: RSA-SHA256
+    privateKey:
+      type: file
+      value: keys/signing.key
+    version: "1.0"
+    placement: header
+    includeBodyHash: false

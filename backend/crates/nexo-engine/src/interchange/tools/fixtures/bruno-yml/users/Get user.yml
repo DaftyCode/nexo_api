@@ -1,0 +1,55 @@
+info:
+  name: Get user
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/users/:id?fields=name"
+  params:
+    - name: fields
+      value: name
+      type: query
+    - name: sort by
+      value: name
+      type: query
+      disabled: true
+    - name: id
+      value: "7"
+      type: path
+  headers:
+    - name: Accept
+      value: application/json
+    - name: X-Quoted
+      value: "yes"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: userId
+      value: "7"
+      description: The user to read
+  actions:
+    - type: set-variable
+      phase: after-response
+      selector:
+        expression: res.body.name
+        method: jsonq
+      variable:
+        name: lastName
+        scope: request
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        test("is the user", function () {
+          expect(res.body.id).to.equal(7);
+        });
+
+settings:
+  encodeUrl: true
+
+docs: Reads a user.

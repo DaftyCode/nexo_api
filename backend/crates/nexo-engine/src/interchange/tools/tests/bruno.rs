@@ -47,7 +47,11 @@ pub(super) fn bruno_files() -> Vec<Value> {
 
 #[test]
 fn bruno_folders_read_every_block_of_their_files() {
-    let result = import(&json!({"content": "", "files": bruno_files()})).unwrap();
+    pet_store(&import(&json!({"content": "", "files": bruno_files()})).unwrap());
+}
+
+/// What the Pet Store collection of the fixtures brings, written in either format.
+pub(super) fn pet_store(result: &Value) {
     let collection = &result["value"];
     assert_eq!(collection["info"]["name"], "Pet Store");
     assert_eq!(
@@ -166,19 +170,23 @@ fn bruno_folders_read_every_block_of_their_files() {
         ("secret", "Local: token"),
     ] {
         assert!(
-            noted(&result, code, item),
+            noted(result, code, item),
             "{code} {item}: {:?}",
-            codes(&result)
+            codes(result)
         );
     }
     assert_eq!(result["report"]["requests"], 5, "node_modules is left out");
 }
 
 #[test]
-fn bruno_folders_need_their_bruno_json() {
+fn bruno_folders_need_their_collection_or_folder_file() {
     let files = json!([{"path": "a/x.bru", "content": "get {\n  url: http://a.test\n}\n"}]);
     let error = import(&json!({"content": "", "files": files})).unwrap_err();
-    assert!(error.to_string().contains("bruno.json"));
+    assert!(
+        error
+            .to_string()
+            .contains("bruno.json or opencollection.yml")
+    );
 }
 
 #[test]

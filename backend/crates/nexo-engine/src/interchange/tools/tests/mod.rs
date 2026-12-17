@@ -2,6 +2,7 @@
 //! them.
 
 mod bruno;
+mod bruno_yaml;
 mod insomnia;
 mod others;
 

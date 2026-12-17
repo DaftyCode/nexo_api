@@ -197,10 +197,13 @@ export class Workspace {
       done = await this.state.renameItem(target.document, target.path, m.name);
     if (done) this.dialogs.set(dialog === 'import' && this.state.imported() ? 'imported' : '');
   }
+  /** Imports the file chosen: its text, or every document of a ZIP. */
   async file(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (file) this.formModel.update((m) => ({ ...m, content: '' }));
-    if (file) {
+    if (file && /\.zip$/i.test(file.name))
+      this.imported(await this.state.importContent('', [file]));
+    else if (file) {
       const content = await this.state.cases.files.read(file);
       this.imported(await this.state.importContent(content));
     }

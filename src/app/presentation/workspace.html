@@ -85,6 +85,15 @@ bash install-web.sh  (macOS / Linux)</pre>
         ><button class="button small" (click)="dialogs.set('import')">
           {{ 'Import' | transloco }}</button
         ><button
+          class="button small"
+          (click)="state.export()"
+          [title]="
+            'Download every collection and environment of the workspace, and its globals, as a ZIP'
+              | transloco
+          "
+        >
+          {{ 'Export' | transloco }}</button
+        ><button
           class="icon-button"
           (click)="dialogs.set('shortcuts')"
           [attr.aria-label]="'Keyboard shortcuts' | transloco"

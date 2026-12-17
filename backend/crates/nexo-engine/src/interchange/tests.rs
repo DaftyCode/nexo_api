@@ -113,3 +113,18 @@ fn curl_reads_files_from_their_paths() {
     let binary = code(json!({"mode": "file", "file": {"src": "data.bin"}}));
     assert!(binary.contains("--data-binary '@data.bin'"), "{binary}");
 }
+#[test]
+fn postman_globals_files_are_globals_and_environments_stay_environments() {
+    let globals = import(&json!({"content": r#"{"name": "My globals", "values": [], "_postman_variable_scope": "globals"}"#})).unwrap();
+    assert_eq!(globals["kind"], "globals");
+    assert_eq!(globals["name"], "My globals");
+    let unnamed =
+        import(&json!({"content": r#"{"values": [], "_postman_variable_scope": "globals"}"#}))
+            .unwrap();
+    assert_eq!(unnamed["name"], "Globals");
+    let environment =
+        import(&json!({"content": r#"{"values": [], "_postman_variable_scope": "environment"}"#}))
+            .unwrap();
+    assert_eq!(environment["kind"], "environment");
+    assert_eq!(environment["name"], "Imported environment");
+}

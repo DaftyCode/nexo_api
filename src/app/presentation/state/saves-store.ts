@@ -83,11 +83,17 @@ export class SavesStore {
       return named('Import completed', document.name);
     });
   }
-  /** Downloads a collection or environment as JSON, and says so. */
-  export(document: WorkspaceDocument) {
+  /**
+   * Downloads a collection or environment as JSON or, without one, the whole workspace as a
+   * ZIP, and says so.
+   */
+  export(document?: WorkspaceDocument) {
+    const imports = this.context.cases.imports;
+    const workspace = this.context.workspaceId();
+    const name = () => this.session.workspaces().find((w) => w.id === workspace)?.name ?? '';
     return this.announce('The file could not be downloaded', async () =>
       success('File downloaded', 'toast.downloaded', {
-        v0: this.context.cases.export(document),
+        v0: document ? imports.export(document) : await imports.exportWorkspace(workspace, name()),
       }),
     );
   }

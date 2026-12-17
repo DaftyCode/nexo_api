@@ -1,0 +1,13 @@
+info:
+  name: People
+  type: folder
+  seq: 1
+
+request:
+  headers:
+    - name: X-Area
+      value: users
+  auth: inherit
+  variables:
+    - name: limit
+      value: "20"

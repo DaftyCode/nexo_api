@@ -5,8 +5,9 @@
  * about.
  */
 
-/** The tools Nexo imports from, by the name the engine gives them. */
+/** The tools Nexo imports from, by the name the engine gives them; `archive` is a ZIP. */
 export const IMPORT_SOURCES: Readonly<Record<string, string>> = {
+  archive: 'ZIP',
   insomnia: 'Insomnia',
   bruno: 'Bruno',
   hoppscotch: 'Hoppscotch',
@@ -73,8 +74,8 @@ export const BRUNO_MAX_FILES = 5000;
 export const BRUNO_MAX_FILE = 1_000_000;
 
 /**
- * Whether a file of a chosen folder is part of a Bruno collection: its `.bru` files,
- * `bruno.json` and the key files OAuth 1.0 requests name; never what is inside
+ * Whether a file of a chosen folder is part of a Bruno collection: its `.bru` or `.yml`
+ * files, `bruno.json` and the key files OAuth 1.0 requests name; never what is inside
  * `node_modules` or hidden folders.
  */
 export function brunoFile(path: string, size: number): boolean {
@@ -83,5 +84,16 @@ export function brunoFile(path: string, size: number): boolean {
   if (size > BRUNO_MAX_FILE) return false;
   if (parts.slice(0, -1).some((part) => part === 'node_modules' || part.startsWith('.')))
     return false;
-  return name === 'bruno.json' || /\.(bru|pem|key)$/i.test(name);
+  return name === 'bruno.json' || /\.(bru|yml|pem|key)$/i.test(name);
+}
+
+/**
+ * Whether the files of a chosen folder are a Bruno collection or one of its folders: the
+ * file of the collection (`bruno.json`, or `opencollection.yml` in YAML) or of a folder
+ * (`folder.bru`, `folder.yml`) is among them.
+ */
+export function brunoFolder(paths: readonly string[]): boolean {
+  return paths.some((path) =>
+    /(^|[\\/])(bruno\.json|opencollection\.yml|folder\.bru|folder\.yml)$/.test(path),
+  );
 }

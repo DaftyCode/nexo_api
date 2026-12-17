@@ -1,0 +1,25 @@
+info:
+  name: Upload photo
+  type: http
+  seq: 3
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/users/7/photo"
+  body:
+    type: multipart-form
+    data:
+      - name: caption
+        type: text
+        value: My dog
+      - name: photo
+        type: file
+        value:
+          - photos/rex.png
+        contentType: image/png
+      - name: old
+        type: file
+        value:
+          - photos/a.png
+          - photos/b.png
+        disabled: true

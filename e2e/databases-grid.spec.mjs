@@ -75,7 +75,8 @@ SELECT * FROM shop.customers ORDER BY id`,
   await expect(page.getByRole('tab', { name: /SELECT \* FROM shop.customers/ })).toBeVisible();
   await page.getByRole('grid', { name: 'Rows' }).focus();
   await page.keyboard.press('ControlOrMeta+a');
-  await page.getByRole('button', { name: 'Export', exact: true }).first().click();
+  // The grid's, not the one of the workspace bar.
+  await footer.getByRole('button', { name: 'Export', exact: true }).first().click();
   await page.getByRole('menuitem', { name: 'INSERT', exact: true }).click();
   const inserts = await page.evaluate(() => navigator.clipboard.readText());
   expect(inserts).toMatch(/^INSERT INTO shop\.customers \(/);

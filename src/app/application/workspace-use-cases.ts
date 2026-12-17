@@ -31,7 +31,7 @@ import {
   createDocument,
 } from './workspace-use-cases/types';
 import { VariableCases } from './workspace-use-cases/variables';
-import { BRUNO_MAX_FILES, brunoFile, readImportReport } from '../domain/import-report';
+import { ImportCases } from './workspace-use-cases/imports';
 import { SessionCases } from './workspace-use-cases/sessions';
 import { SshProfileCases } from './workspace-use-cases/ssh';
 import { ProxyProfileCases } from './workspace-use-cases/proxy';
@@ -42,19 +42,7 @@ import { MaskingCases } from './workspace-use-cases/masking';
 import { SchemaCases } from './workspace-use-cases/schema';
 import { TableExportCases } from './workspace-use-cases/table-export';
 
-/** A file of a Bruno collection folder, as the engine reads it. */
-export interface ImportedFile {
-  path: string;
-  content: string;
-}
-interface ImportResult {
-  kind: string;
-  name: string;
-  value: unknown;
-  more?: { kind: string; name: string; value: unknown }[];
-  report?: unknown;
-}
-
+export type { ImportedFile, ImportInput } from './workspace-use-cases/imports';
 export type {
   ExecutionContext,
   PastedOAuth2Token,
@@ -97,6 +85,8 @@ export class WorkspaceUseCases {
   readonly tables: TableExportCases;
   /** JSON Schema read from the responses of a request. */
   readonly schemas: SchemaCases;
+  /** Imports of every kind, and exports of documents and of a whole workspace. */
+  readonly imports: ImportCases;
 
   constructor(
     private readonly api: ApiPort,
@@ -117,6 +107,7 @@ export class WorkspaceUseCases {
     this.masking = new MaskingCases(api);
     this.tables = new TableExportCases(this.masking);
     this.schemas = new SchemaCases(api, (document) => this.compare.historyResponse(document));
+    this.imports = new ImportCases(api, files, this.variables);
   }
 
   // Connection and session.
@@ -248,39 +239,5 @@ export class WorkspaceUseCases {
     for (const index of path.slice(1)) existing = existing?.item?.[index] ?? existing;
     const value = updateItem(collection, path, toItem(request, existing));
     return this.api.save({ ...document, value });
-  }
-  /**
-   * Imports a collection, environment or definition, or the export of another API client
-   * with the environments that came with it; returns the first document and, for other
-   * tools, the report of what came and what did not.
-   */
-  async import(workspace: string, content: string, files?: readonly ImportedFile[]) {
-    const result = await this.api.execute<ImportResult>('import', {
-      content,
-      ...(files ? { files } : {}),
-    });
-    const document = await this.createDocument(workspace, result.kind, result.name, result.value);
-    for (const more of result.more ?? [])
-      await this.createDocument(workspace, more.kind, more.name, more.value);
-    return { document, report: readImportReport(result.report) };
-  }
-  /** Imports a Bruno collection from the files of its folder, chosen in the browser. */
-  async importFolder(workspace: string, files: readonly File[]) {
-    const path = (file: File) => file.webkitRelativePath || file.name;
-    const chosen = files.filter((file) => brunoFile(path(file), file.size));
-    if (!chosen.some((file) => path(file).endsWith('bruno.json')))
-      throw new Error('Choose the folder of a Bruno collection, the one with bruno.json');
-    if (chosen.length > BRUNO_MAX_FILES)
-      throw new Error('A Bruno collection can have at most 5000 files');
-    const read = await Promise.all(
-      chosen.map(async (file) => ({ path: path(file), content: await this.files.read(file) })),
-    );
-    return this.import(workspace, '', read);
-  }
-  /** Downloads a collection or environment as JSON; returns the name of the file. */
-  export(document: WorkspaceDocument) {
-    const name = `${document.name.replace(/[^\w .-]/g, '_')}.${document.kind === 'environment' ? 'environment' : 'collection'}.json`;
-    this.files.download(name, JSON.stringify(document.value, null, 2));
-    return name;
   }
 }

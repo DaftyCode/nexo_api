@@ -1,11 +1,13 @@
 // Contract tests of the imports from other API clients (B-07): an export of Insomnia,
-// Bruno, Hoppscotch and Thunder Client, with folders, authorization, variables and bodies,
-// is imported and its requests are sent as the tool would send them.
+// Bruno (in `.bru` files or YAML), Hoppscotch and Thunder Client, with folders,
+// authorization, variables and bodies, or a ZIP of documents such as the export of a
+// workspace, is imported and its requests are sent as the tool would send them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { until } from './server.mjs';
 import { server, echo } from './http-fixture.mjs';
 
@@ -91,10 +93,11 @@ async function folderFiles(folder, root = folder) {
   return files;
 }
 
-test('a Bruno collection folder sends with what its collection and folders set', async () => {
+/** Imports the Pet Store collection of a Bruno fixture folder and sends its requests. */
+async function sendsPetStore(folder) {
   const imported = await server.execute('import', {
     content: '',
-    files: await folderFiles(join(fixtures, 'bruno')),
+    files: await folderFiles(join(fixtures, folder)),
   });
   assert.equal(imported.report.source, 'bruno');
   const local = imported.more.find((document) => document.name === 'Local').value.values;
@@ -109,7 +112,117 @@ test('a Bruno collection folder sends with what its collection and folders set',
   const created = sent['Create user'].echo;
   assert.equal(created.authorization, basic('admin:pw'));
   assert.deepEqual(JSON.parse(created.body), { name: 'Rex', tags: ['dog'] });
-});
+}
+
+test('a Bruno collection folder sends with what its collection and folders set', () =>
+  sendsPetStore('bruno'));
+
+test('a Bruno collection in YAML (OpenCollection) sends like its .bru twin', () =>
+  sendsPetStore('bruno-yml'));
+
+/**
+ * A ZIP of these files in base64, stored as Nexo's interface writes it or compressed as
+ * Postman does (`deflate`).
+ */
+function zip(files, deflate) {
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  const header = (fields) => {
+    const buffer = Buffer.alloc(fields.reduce((total, [size]) => total + size, 0));
+    let at = 0;
+    for (const [size, value] of fields) at = buffer[`writeUInt${size * 8}LE`](value, at);
+    return buffer;
+  };
+  for (const [path, content] of Object.entries(files)) {
+    const name = Buffer.from(path);
+    const data = Buffer.from(content);
+    const stored = deflate ? deflateRawSync(data) : data;
+    const shared = [
+      [2, 0x0800],
+      [2, deflate ? 8 : 0],
+      [4, 0],
+      [4, crc32(data)],
+      [4, stored.length],
+      [4, data.length],
+      [2, name.length],
+      [2, 0],
+    ];
+    const local = Buffer.concat([header([[4, 0x04034b50], [2, 20], ...shared]), name]);
+    const entry = [[4, 0x02014b50], [2, 20], [2, 20], ...shared, [2, 0], [2, 0], [2, 0], [4, 0]];
+    central.push(Buffer.concat([header([...entry, [4, offset]]), name]));
+    parts.push(local, stored);
+    offset += local.length + stored.length;
+  }
+  const directory = Buffer.concat(central);
+  const count = central.length;
+  const end = header([
+    [4, 0x06054b50],
+    [2, 0],
+    [2, 0],
+    [2, count],
+    [2, count],
+    [4, directory.length],
+    [4, offset],
+    [2, 0],
+  ]);
+  return Buffer.concat([...parts, directory, end]).toString('base64');
+}
+
+for (const [how, deflate] of [
+  ['stored, as Nexo exports it', false],
+  ['compressed, as Postman writes it', true],
+]) {
+  test(`a ZIP of a workspace, ${how}, sends with its environment and globals`, async () => {
+    const collection = {
+      info: {
+        name: 'Shop',
+        schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
+      },
+      item: [
+        {
+          name: 'Orders',
+          item: [
+            { name: 'List orders', request: { method: 'GET', url: '{{host}}/orders?by={{team}}' } },
+          ],
+        },
+      ],
+    };
+    const environment = {
+      name: 'Local',
+      values: [{ key: 'host', value: echo.url }],
+      _postman_variable_scope: 'environment',
+    };
+    const globals = {
+      name: 'Globals',
+      values: [{ key: 'team', value: 'api' }],
+      _postman_variable_scope: 'globals',
+    };
+    const imported = await server.execute('import', {
+      content: '',
+      archive: zip(
+        {
+          'collections/Shop.postman_collection.json': JSON.stringify(collection),
+          'environments/Local.postman_environment.json': JSON.stringify(environment),
+          'globals.postman_globals.json': JSON.stringify(globals),
+          'notes.txt': 'not a document',
+        },
+        deflate,
+      ),
+    });
+    assert.deepEqual(imported.report, {
+      source: 'archive',
+      requests: 1,
+      folders: 1,
+      environments: 1,
+      notes: [],
+    });
+    const [local, shared] = imported.more;
+    assert.deepEqual([local.kind, shared.kind], ['environment', 'globals']);
+    const sent = await run(imported.value, [...local.value.values, ...shared.value.values]);
+    assert.equal(sent['List orders'].echo.path, '/orders?by=api');
+  });
+}
 
 test('a Hoppscotch collection sends with its variables written as Nexo’s', async () => {
   const environments = await server.execute('import', {

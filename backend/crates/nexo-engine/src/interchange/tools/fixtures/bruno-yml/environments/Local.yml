@@ -1,0 +1,14 @@
+name: Local
+variables:
+  - name: baseUrl
+    value: http://localhost:3000
+  - name: legacyUrl
+    value: http://localhost:2999
+    disabled: true
+  - name: certificate
+    value: |-
+      -----BEGIN CERTIFICATE-----
+      MIIB
+      -----END CERTIFICATE-----
+  - name: token
+    secret: true

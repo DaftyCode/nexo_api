@@ -1,0 +1,27 @@
+opencollection: 1.0.0
+
+info:
+  name: Pet Store
+
+request:
+  headers:
+    - name: X-Client
+      value: bruno-import-test
+    - name: X-Debug
+      value: "1"
+      disabled: true
+  auth:
+    type: bearer
+    token: "{{token}}"
+  variables:
+    - name: apiVersion
+      value: v1
+  scripts:
+    - type: before-request
+      code: req.setHeader("X-Started", Date.now());
+
+docs:
+  content: The pet store, as Bruno keeps it.
+  type: text/markdown
+
+bundled: false

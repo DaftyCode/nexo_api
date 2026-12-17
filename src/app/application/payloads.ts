@@ -193,6 +193,7 @@ export interface ImportPayload {
   content: string;
   workspace?: string;
   files?: readonly { path: string; content: string }[];
+  archive?: string;
 }
 
 export interface ApiInspectPayload {

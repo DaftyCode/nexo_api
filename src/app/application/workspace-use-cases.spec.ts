@@ -245,7 +245,7 @@ describe('WorkspaceUseCases imports', () => {
       Object.defineProperty(file, 'webkitRelativePath', { value: `pets/${file.name}` });
       return file;
     });
-    await expect(cases.importFolder('w', files)).rejects.toThrow(
+    await expect(cases.imports.folder('w', files)).rejects.toThrow(
       'A Bruno collection can have at most 5000 files',
     );
     expect(executed).toEqual([]);

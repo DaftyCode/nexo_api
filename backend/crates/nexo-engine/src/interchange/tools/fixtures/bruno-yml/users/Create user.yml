@@ -1,0 +1,28 @@
+info:
+  name: Create user
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/users"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Rex",
+        "tags": ["dog"]
+      }
+  auth:
+    type: basic
+    username: admin
+    password: "{{password}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setVar("userId", res.body.id);
+
+settings:
+  encodeUrl: true
+  timeout: 0

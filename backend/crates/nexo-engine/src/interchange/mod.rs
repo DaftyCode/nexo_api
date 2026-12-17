@@ -1,6 +1,7 @@
 //! Imports (cURL, collections, environments, HAR, OpenAPI, and the exports of Insomnia,
 //! Bruno, Hoppscotch and Thunder Client) and code generation.
 
+mod archive;
 mod codegen;
 mod openapi;
 mod tools;
@@ -30,6 +31,9 @@ fn js_string(value: &Value) -> String {
 }
 
 pub fn import(payload: &Value) -> Result<Value> {
+    if let Some(archive) = payload["archive"].as_str().filter(|a| !a.trim().is_empty()) {
+        return archive::import_archive(archive);
+    }
     let text = payload["content"].as_str().unwrap_or_default();
     let files = payload["files"]
         .as_array()
@@ -54,11 +58,14 @@ pub fn import(payload: &Value) -> Result<Value> {
         );
     }
     if document["values"].is_array() {
-        let name = document
-            .get("name")
-            .cloned()
-            .unwrap_or(json!("Imported environment"));
-        return Ok(json!({"kind": "environment", "name": name, "value": document}));
+        // Postman writes the scope of the variables: its globals go to the workspace's.
+        let (kind, unnamed) = if document["_postman_variable_scope"] == "globals" {
+            ("globals", "Globals")
+        } else {
+            ("environment", "Imported environment")
+        };
+        let name = document.get("name").cloned().unwrap_or(json!(unnamed));
+        return Ok(json!({"kind": kind, "name": name, "value": document}));
     }
     if let Some(entries) = document["log"]["entries"].as_array() {
         let items: Vec<Value> = entries

@@ -42,7 +42,7 @@
       } @else if (workspace().dialogs() === 'import') {
         <p class="muted">
           {{
-            'Portable collections and environments, OpenAPI, HAR, a cURL command, or what Insomnia, Bruno, Hoppscotch and Thunder Client export.'
+            'Portable collections and environments, a ZIP of them such as the export of a workspace, OpenAPI, HAR, a cURL command, or what Insomnia, Bruno, Hoppscotch and Thunder Client export.'
               | transloco
           }}
         </p>
@@ -50,7 +50,7 @@
           >{{ '↑ Choose a file' | transloco
           }}<input
             type="file"
-            accept=".json,.yaml,.yml,.har,.txt"
+            accept=".json,.yaml,.yml,.har,.txt,.zip"
             (change)="workspace().file($event)" /></label
         ><label class="file-drop"
           >{{ '↑ Choose a Bruno collection folder' | transloco

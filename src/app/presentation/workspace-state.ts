@@ -289,8 +289,8 @@ export class WorkspaceState {
   /** Documents and variables. Imports keep their report in `imported`. */
   importContent: SavesStore['importContent'] = (...args) => this.saves.importContent(...args);
   readonly imported = this.saves.imported;
-  /** Downloads a collection or environment as JSON, and says so. */
-  export = (document: WorkspaceDocument) => this.saves.export(document);
+  /** Downloads a document as JSON or, without one, the workspace as a ZIP, and says so. */
+  export = (document?: WorkspaceDocument) => this.saves.export(document);
   remove = (document: WorkspaceDocument) => this.saves.remove(document);
   selectEnvironment = (id: string) => this.variableStore.select(id);
   /** Tells that the person kept variables changed elsewhere instead of saving theirs. */
