@@ -278,6 +278,7 @@
         [attr.aria-label]="'db.edit.cell' | transloco: { v0: columns()[column].name }"
         [attr.aria-invalid]="!!editor.at()!.error"
         [attr.title]="editor.at()!.error | transloco"
+        (input)="editor.typed(cellInput.value)"
         (keydown.enter)="$event.stopPropagation(); editor.commit(cellInput.value)"
         (keydown.escape)="$event.stopPropagation(); editor.cancel()"
         (keydown)="$event.stopPropagation()"

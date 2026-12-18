@@ -16,8 +16,10 @@ test('Ctrl+Enter in a script editor does not send the request', async ({ page, n
   await editor.press('Control+Enter');
   await expect(page.getByRole('status').filter({ hasText: '200' })).toHaveCount(0);
 
-  // The script API is suggested as one types it, with how each member is used.
+  // The script API is suggested as one types it, with how each member is used. Its language
+  // loads apart, and what is typed before it comes is suggested only at the next key.
   await editor.fill('');
+  await expect(editor).toHaveAttribute('data-language', 'javascript');
   await page.keyboard.type('pm.environment.s');
   const suggestions = page.locator('.cm-tooltip-autocomplete');
   await expect(suggestions).toContainText('set');

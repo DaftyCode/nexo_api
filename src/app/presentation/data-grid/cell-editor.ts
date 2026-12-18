@@ -69,6 +69,14 @@ export class GridCellEditor {
       input?.setSelectionRange(input.value.length, input.value.length);
     });
   }
+  /**
+   * What its input holds as it is typed: the cell drawn again, or a key the grid takes before
+   * the input has the focus, starts from it and loses nothing typed.
+   */
+  typed(text: string) {
+    const at = this.at();
+    if (at && at.text !== text) this.at.set({ ...at, text });
+  }
   commit(text: string) {
     const at = this.at();
     const editing = this.deps.editing();

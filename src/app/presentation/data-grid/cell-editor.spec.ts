@@ -69,6 +69,19 @@ describe('the cell editor of a grid', () => {
     expect(editor.key(key('ArrowDown'))).toBe(false);
   });
 
+  it('keeps what its input holds, so a key the grid takes after it is added to it', () => {
+    const { editor } = fixture();
+    editor.typed('ignored');
+    expect(editor.at()).toBeUndefined();
+    editor.start('1');
+    const started = editor.at();
+    editor.typed('1');
+    expect(editor.at()).toBe(started);
+    editor.typed('130.5');
+    expect(editor.key(key('0'))).toBe(true);
+    expect(editor.at()).toEqual({ row: 1, column: 2, text: '130.50', error: '' });
+  });
+
   it('keeps a value that fits, and shows why one does not', () => {
     const { editor, edits, focused } = fixture();
     editor.commit('ignored');

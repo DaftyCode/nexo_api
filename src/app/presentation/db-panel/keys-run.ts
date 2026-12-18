@@ -27,6 +27,8 @@ export class KeysRun {
   /** The key whose sheet is shown, with its value as last read. */
   readonly selected = signal<KvValue | undefined>(undefined);
   readonly console: KeysConsole;
+  /** A search asked for while a page was being read: it runs once that page has come. */
+  private again = false;
 
   constructor(
     readonly section: DbSection,
@@ -73,8 +75,12 @@ export class KeysRun {
   }
 
   /** Reads the keys again from the start, or the next page. */
-  async load(more = false) {
-    if (this.loading()) return;
+  async load(more = false): Promise<void> {
+    if (this.loading()) {
+      // A search is never lost, such as one made while the first keys are still being read.
+      this.again ||= !more;
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
     try {
@@ -92,6 +98,10 @@ export class KeysRun {
       this.error.set(this.section.state.describe(error));
     } finally {
       this.loading.set(false);
+    }
+    if (this.again) {
+      this.again = false;
+      await this.load();
     }
   }
 

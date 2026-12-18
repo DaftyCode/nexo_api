@@ -31,16 +31,18 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 - AI assistant run inside Nexo on your GPU, or with your own key for Anthropic, OpenAI, Google or compatible servers
 - Collections shared with your team through a synced folder or a WebDAV server, encrypted with a team key
 - Local mock servers and SQL queries over JSON/CSV datasets
-- Import cURL, OpenAPI/Swagger, HAR, portable collections, Insomnia, Bruno, Hoppscotch and Thunder Client; generate code in 8 languages
+- Import cURL, OpenAPI/Swagger, HAR, portable collections, Insomnia, Bruno, Hoppscotch and Thunder Client; export a whole workspace as a ZIP; generate code in 8 languages
 - Works offline, without an account; English and Spanish; four visual themes
 
 ### What's new in this version
 
-Nexo API 1.0.2 signs in to MongoDB with your identity provider.
+Nexo API 1.0.3 imports Bruno's YAML collections and exports a whole workspace at once.
 
-- MongoDB connections accept MONGODB-OIDC: choose it in the Authentication tab, without a password, and sign in with your identity provider in the browser when the server asks.
-- The token is kept in the encrypted vault, renewed by itself and listed in Manage Tokens: deleting it there signs you out.
-- Only MongoDB Atlas and servers on your computer receive the sign-in, unless you mark another server as trusted.
+- Import reads Bruno collections saved in YAML (opencollection.yml) as well as .bru files, and also a single folder chosen from inside a collection.
+- Export, next to Import, downloads every collection and environment of the workspace, and its globals, as one ZIP of portable files.
+- Import takes that ZIP back, or a ZIP of collections and environments such as the ones Postman exports, with its globals.
+- Typing quickly in a cell of the data grid keeps every character.
+- A search in the keys of a Redis database made while its first keys are still loading is no longer lost.
 
 ### Search terms
 
@@ -92,16 +94,18 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 - Asistente de IA que funciona dentro de Nexo en tu GPU, o con tu propia clave de Anthropic, OpenAI, Google o servidores compatibles
 - Colecciones compartidas con tu equipo por una carpeta sincronizada o un servidor WebDAV, cifradas con una clave de equipo
 - Servidores mock locales y consultas SQL sobre datasets JSON/CSV
-- Importa cURL, OpenAPI/Swagger, HAR, colecciones portables, Insomnia, Bruno, Hoppscotch y Thunder Client; genera código en 8 lenguajes
+- Importa cURL, OpenAPI/Swagger, HAR, colecciones portables, Insomnia, Bruno, Hoppscotch y Thunder Client; exporta un workspace entero en un ZIP; genera código en 8 lenguajes
 - Funciona sin conexión y sin cuenta; en español e inglés; cuatro temas visuales
 
 ### Novedades de esta versión
 
-Nexo API 1.0.2 inicia sesión en MongoDB con tu proveedor de identidad.
+Nexo API 1.0.3 importa las colecciones de Bruno en YAML y exporta un workspace entero de una vez.
 
-- Las conexiones de MongoDB admiten MONGODB-OIDC: elígelo en la pestaña Autenticación, sin contraseña, e inicia sesión con tu proveedor de identidad en el navegador cuando el servidor lo pida.
-- El token se guarda en el vault cifrado, se renueva solo y aparece en Gestionar tokens: si lo borras allí, cierras la sesión.
-- Solo MongoDB Atlas y los servidores de tu equipo reciben el inicio de sesión, salvo que marques otro servidor como de confianza.
+- Importar lee las colecciones de Bruno guardadas en YAML (opencollection.yml), además de los archivos .bru, y también una sola carpeta elegida dentro de una colección.
+- Exportar, junto a Importar, descarga todas las colecciones y entornos del workspace, y sus globales, en un solo ZIP de archivos portables.
+- Importar acepta ese ZIP de vuelta, o un ZIP de colecciones y entornos como los que exporta Postman, con sus globales.
+- Escribir rápido en una celda de la rejilla de datos ya no pierde caracteres.
+- Una búsqueda en las claves de una base de Redis hecha mientras cargan sus primeras claves ya no se pierde.
 
 ### Términos de búsqueda
 

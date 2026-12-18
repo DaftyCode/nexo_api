@@ -227,7 +227,11 @@ describe('the menus and panels of the data grid', () => {
     await settle();
     const input = root().querySelector<HTMLInputElement>('input.grid-editor')!;
     expect(input.getAttribute('aria-label')).toBe('Edit id');
-    input.value = '42';
+    // Typed in the input, then a key the grid takes: nothing typed is lost.
+    input.value = '4';
+    input.dispatchEvent(new Event('input'));
+    await press('2');
+    expect(input.value).toBe('42');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await settle();
     expect(edits).toEqual(['42']);
