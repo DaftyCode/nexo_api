@@ -1,4 +1,6 @@
-import { SharedUseCases } from './shared-use-cases';
+import { ApiFailure } from './ports';
+import { CloudSignIns } from './cloud-sign-ins';
+import { GOOGLE_CLIENT_SECRET, SharedUseCases } from './shared-use-cases';
 
 describe('SharedUseCases', () => {
   it('asks the backend for each part of sharing, without a team key it was not given', async () => {
@@ -67,5 +69,109 @@ describe('SharedUseCases', () => {
       ['shared.unlink', { workspace: 'local', collection: 'c1' }],
       ['shared.key', { workspace: 'local', collection: 'c1' }],
     ]);
+  });
+
+  it('keeps the own Google client on this device and its secret in the vault', async () => {
+    const values = new Map<string, string>();
+    const preferences = {
+      read: (key: string) => values.get(key),
+      write: (key: string, value: string) => void values.set(key, value),
+    };
+    const vault = {
+      putSecret: vi.fn(async () => {}),
+      removeSecret: vi.fn(async () => {
+        throw new Error('not there');
+      }),
+    };
+    const cases = new SharedUseCases({} as never, preferences, vault as never);
+    expect(cases.googleClient()).toBeUndefined();
+    await cases.saveGoogleClient(' mine.apps.googleusercontent.com ', 's3cret');
+    expect(cases.googleClient()).toEqual({
+      id: 'mine.apps.googleusercontent.com',
+      secretName: GOOGLE_CLIENT_SECRET,
+    });
+    expect(vault.putSecret).toHaveBeenCalledWith(GOOGLE_CLIENT_SECRET, 's3cret');
+    // A new id keeps the secret already in the vault.
+    await cases.saveGoogleClient('other.apps.googleusercontent.com', '');
+    expect(vault.putSecret).toHaveBeenCalledTimes(1);
+    await cases.saveGoogleClient(' ', 'ignored');
+    expect(cases.googleClient()).toBeUndefined();
+    expect(vault.removeSecret).toHaveBeenCalledWith(GOOGLE_CLIENT_SECRET);
+    // Without a vault nothing breaks.
+    await new SharedUseCases({} as never).saveGoogleClient('x', 'y');
+  });
+
+  it('signs in to Google Drive when it asks, and tries once more with what was picked', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const signIn = new ApiFailure('Sign in to Google Drive', 'signin', 400);
+    let refuse = 1;
+    const api = {
+      execute: async (operation: string, payload: Record<string, unknown>) => {
+        calls.push([operation, payload]);
+        if (operation === 'shared.signin') return { session: 's', authorizationUrl: 'https://x' };
+        if (refuse-- > 0) throw signIn;
+        return { collection: 'c1' };
+      },
+    };
+    const values = new Map([['shared.google.client', 'mine']]);
+    const preferences = { read: (key: string) => values.get(key), write: () => {} };
+    const signIns = new CloudSignIns();
+    signIns.signInWith(async (start) => {
+      await start(false);
+      return { picked: ['f1'] };
+    });
+    const cases = new SharedUseCases(api as never, preferences, undefined, signIns);
+    const client = { id: 'mine', secretName: GOOGLE_CLIENT_SECRET };
+    expect(
+      await cases.link('local', { drive: 'https://drive.google.com/drive/folders/f' }),
+    ).toEqual({ collection: 'c1' });
+    expect(calls).toEqual([
+      [
+        'shared.link',
+        { workspace: 'local', drive: 'https://drive.google.com/drive/folders/f', client },
+      ],
+      [
+        'shared.signin',
+        {
+          workspace: 'local',
+          drive: 'https://drive.google.com/drive/folders/f',
+          client,
+          openBrowser: false,
+        },
+      ],
+      [
+        'shared.link',
+        {
+          workspace: 'local',
+          drive: 'https://drive.google.com/drive/folders/f',
+          client,
+          picked: ['f1'],
+        },
+      ],
+    ]);
+    calls.length = 0;
+    expect(await cases.signIn('local', 'c1')).toBe(true);
+    expect(calls).toEqual([
+      ['shared.signin', { workspace: 'local', collection: 'c1', openBrowser: false }],
+    ]);
+  });
+
+  it('gives up when nobody signs in, and asks no sign-in for other places or failures', async () => {
+    const signIn = new ApiFailure('Sign in to Google Drive', 'signin', 400);
+    const other = new ApiFailure('Gone', 'not_found', 404);
+    const failing = (error: unknown) =>
+      new SharedUseCases({
+        execute: async (operation: string) => {
+          if (operation === 'shared.signin') return {};
+          throw error;
+        },
+      } as never);
+    const drive = { drive: 'https://drive.google.com/file/d/1ELSk6NQsZOe9nYCytcpLYhnL5MxAr2qD' };
+    await expect(failing(signIn).link('local', drive)).rejects.toBe(signIn);
+    await expect(failing(signIn).link('local', { path: 'D:/x.nexo-collection' })).rejects.toBe(
+      signIn,
+    );
+    await expect(failing(other).share('local', 'c1', drive, true, [])).rejects.toBe(other);
+    expect(await failing(other).signIn('local', 'c1')).toBe(false);
   });
 });

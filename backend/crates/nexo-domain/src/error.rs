@@ -15,6 +15,10 @@ pub enum Error {
     Conflict,
     #[error("{0}")]
     Unavailable(Text),
+    /// A place in the cloud (a shared collection in Google Drive) needs the person to sign
+    /// in, in the browser, before Nexo can reach it. The interface answers it by signing in.
+    #[error("{0}")]
+    SignIn(Text),
     /// Something of Nexo itself failed. The interface answers it as an internal failure;
     /// the message goes to the log and to the places that show what a step did.
     #[error("{0}")]
@@ -35,9 +39,10 @@ impl Error {
     /// What the error says, as a message to translate.
     pub fn text(&self) -> Text {
         match self {
-            Self::Validation(text) | Self::Unavailable(text) | Self::Infrastructure(text) => {
-                text.clone()
-            }
+            Self::Validation(text)
+            | Self::Unavailable(text)
+            | Self::Infrastructure(text)
+            | Self::SignIn(text) => text.clone(),
             Self::Database { message, .. } => message.clone(),
             Self::Unauthorized => text!("Open Nexo from its launcher to start a session"),
             Self::NotFound => text!("Resource not found"),
@@ -51,6 +56,7 @@ impl Error {
         match self {
             Self::Validation(text) => Self::Validation(text.map(change)),
             Self::Unavailable(text) => Self::Unavailable(text.map(change)),
+            Self::SignIn(text) => Self::SignIn(text.map(change)),
             Self::Infrastructure(text) => Self::Infrastructure(text.map(change)),
             Self::Database {
                 code,

@@ -195,7 +195,7 @@ export function testProviders(responses: Record<string, FakeResponse> = {}) {
       provide: AI,
       useValue: new AiUseCases(api, api, memoryPreferences(), api, () => Promise.resolve()),
     },
-    { provide: SHARED, useValue: new SharedUseCases(api) },
+    { provide: SHARED, useValue: new SharedUseCases(api, undefined, api) },
     { provide: TRANSFER_FILES, useValue: new TestTransferFiles() },
     // The web version: the file of a SQLite connection is typed.
     { provide: DATABASE_FILES, useValue: new BrowserDatabaseFiles() },

@@ -1,7 +1,7 @@
 @if (shared.dialog(); as dialog) {
   <div class="modal-backdrop">
     <section
-      class="modal"
+      class="modal shared-modal"
       role="dialog"
       aria-modal="true"
       [attr.aria-label]="'shared.title.' + dialog.mode | transloco"
@@ -29,16 +29,31 @@
       @if (error(); as error) {
         <p class="global-alert" role="alert">{{ error | transloco }}</p>
       }
+      @if (skipped().length) {
+        <p class="global-alert" role="alert">
+          {{ 'shared.skipped' | transloco: { v0: skipped().join(', ') } }}
+        </p>
+      }
       @if (dialog.mode === 'manage') {
         @if (link(); as link) {
           <dl class="shared-facts">
-            <dt>{{ (link.kind === 'url' ? 'Server' : 'File') | transloco }}</dt>
+            <dt>
+              {{
+                (link.kind === 'url' ? 'Server' : link.kind === 'drive' ? 'Google Drive' : 'File')
+                  | transloco
+              }}
+            </dt>
             <dd>{{ link.path }}</dd>
             <dt>{{ 'Encrypted' | transloco }}</dt>
             <dd>{{ (link.encrypted ? 'Yes' : 'No') | transloco }}</dd>
           </dl>
           @if (link.error) {
             <p class="global-alert" role="alert">{{ link.error | message: link.errorText }}</p>
+          }
+          @if (link.signIn) {
+            <button type="button" class="button primary" (click)="signIn()">
+              {{ 'Sign in to Google Drive' | transloco }}
+            </button>
           }
           @for (conflict of link.conflicts; track conflict.id) {
             <div class="row shared-conflict">
@@ -63,9 +78,53 @@
               {{ 'In a synced folder or on a network drive' | transloco }}
             </option>
             <option value="url">{{ 'On a server (WebDAV)' | transloco }}</option>
+            <option value="drive">{{ 'In Google Drive' | transloco }}</option>
           </select></label
         >
-        @if (model().where === 'folder') {
+        @if (model().where === 'drive') {
+          <label class="field"
+            >{{
+              (dialog.mode === 'share'
+                ? 'Link of the folder in Google Drive'
+                : 'Link of the file or folder in Google Drive'
+              ) | transloco
+            }}<input
+              [formField]="fields.drive"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="https://drive.google.com/drive/folders/…"
+          /></label>
+          @if (model().drive.trim() && !drive()) {
+            <p class="muted" role="status">
+              {{
+                'Paste the link of a file or a folder of Google Drive (Share → Copy link)'
+                  | transloco
+              }}
+            </p>
+          } @else if (dialog.mode === 'share' && drive()?.target === 'file') {
+            <p class="muted" role="status">
+              {{ 'Share in a folder of Google Drive: paste the link of the folder' | transloco }}
+            </p>
+          }
+          <p class="muted">
+            {{ (ownClient() ? 'shared.drive.hint.own' : 'shared.drive.hint') | transloco }}
+          </p>
+          <details class="shared-guide">
+            <summary>{{ 'Your own Google client' | transloco }}</summary>
+            <p class="muted">{{ 'shared.drive.own' | transloco }}</p>
+            <label class="field"
+              >{{ 'Client ID' | transloco
+              }}<input [formField]="fields.clientId" spellcheck="false" autocomplete="off"
+            /></label>
+            <label class="field"
+              >{{ 'Client secret' | transloco
+              }}<input type="password" [formField]="fields.clientSecret" autocomplete="off"
+            /></label>
+            <button type="button" class="button small" (click)="saveClient()">
+              {{ 'Save the client' | transloco }}
+            </button>
+          </details>
+        } @else if (model().where === 'folder') {
           <div class="row">
             <label class="field grow"
               >{{ (dialog.mode === 'share' ? 'Where its file goes' : 'Its file') | transloco

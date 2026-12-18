@@ -131,6 +131,13 @@ impl IntoResponse for ApiError {
                 None,
             ),
             Error::Conflict => (StatusCode::CONFLICT, "conflict".into(), self.0.text(), None),
+            // The interface signs in, in the browser, and asks again.
+            Error::SignIn(message) => (
+                StatusCode::BAD_REQUEST,
+                "signin".into(),
+                message.clone(),
+                None,
+            ),
             Error::Unavailable(message) => (
                 StatusCode::SERVICE_UNAVAILABLE,
                 "unavailable".into(),

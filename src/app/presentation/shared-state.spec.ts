@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { CollectionItem, WorkspaceDocument, fromItem } from '../domain/models';
 import { TEST_API, TestApi, testProviders } from '../testing/providers';
+import { SHARED } from '../composition/providers';
+import { GOOGLE_CLIENT_SECRET } from '../application/shared-use-cases';
 import { SharedState } from './shared-state';
 import { WorkspaceState } from './workspace-state';
 
@@ -81,7 +83,9 @@ describe('SharedState', () => {
     api.responses['shared.share'] = { collection: 'c1' };
     expect(await shared.share('c1', { path: link.path }, false, [])).toBe('');
     api.responses['shared.link'] = { collection: 'c2' };
-    expect(await shared.link({ path: 'D:/Drive/Team.nexo-collection' }, 'k')).toBe('c2');
+    expect(await shared.link({ path: 'D:/Drive/Team.nexo-collection' }, 'k')).toEqual({
+      collection: 'c2',
+    });
     api.responses['shared.sync'] = { links: [link] };
     await shared.sync('c1');
     api.responses['shared.resolve'] = { links: [link] };
@@ -103,5 +107,32 @@ describe('SharedState', () => {
     TestBed.tick();
     await new Promise((done) => setTimeout(done, 0));
     expect(shared.links()).toEqual([]);
+  });
+
+  it('signs in to Google Drive again and keeps the own Google client', async () => {
+    api.responses['shared.sync'] = { links: [link] };
+    api.responses['shared.signin'] = {
+      session: 's1',
+      authorizationUrl: 'https://x',
+      mode: 'local',
+    };
+    api.responses['oauth2.authorize'] = (body: Record<string, unknown>) =>
+      body['action'] === 'status' ? { state: 'done', picked: ['f1'] } : {};
+    // The sign-in shows like any other, in the system browser, and then brings it in step.
+    await shared.signIn('c1');
+    expect(api.calls.find((call) => call.operation === 'shared.signin')?.payload).toEqual({
+      workspace: 'local',
+      collection: 'c1',
+      openBrowser: true,
+    });
+    expect(api.calls.filter((call) => call.operation === 'shared.sync')).toHaveLength(1);
+    // Cancelled: nothing more.
+    TestBed.inject(SHARED).signIns.signInWith(async () => undefined);
+    await shared.signIn('c1');
+    expect(api.calls.filter((call) => call.operation === 'shared.sync')).toHaveLength(1);
+    expect(shared.googleClient()).toBeUndefined();
+    await shared.saveGoogleClient('mine.apps.googleusercontent.com', 'secret');
+    expect(shared.googleClient()?.id).toBe('mine.apps.googleusercontent.com');
+    expect(api.secretNames).toContain(GOOGLE_CLIENT_SECRET);
   });
 });

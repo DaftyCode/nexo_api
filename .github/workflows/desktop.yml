@@ -134,12 +134,19 @@ jobs:
       - name: Build with the Windows bootstrap
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          # The Google client Nexo signs in to Google Drive with (C-02), kept in the
+          # repository's settings; a build without it signs in with the person's own client.
+          NEXO_GOOGLE_CLIENT_ID: ${{ vars.NEXO_GOOGLE_CLIENT_ID }}
+          NEXO_GOOGLE_CLIENT_SECRET: ${{ secrets.NEXO_GOOGLE_CLIENT_SECRET }}
         run: .\build.ps1 -SkipSystemInstall -Bundles '${{ matrix.bundles }}'
       - name: Build with the macOS or Linux bootstrap
         if: runner.os != 'Windows'
         env:
           APPLE_SIGNING_IDENTITY: '-'
           NO_STRIP: 'true'
+          NEXO_GOOGLE_CLIENT_ID: ${{ vars.NEXO_GOOGLE_CLIENT_ID }}
+          NEXO_GOOGLE_CLIENT_SECRET: ${{ secrets.NEXO_GOOGLE_CLIENT_SECRET }}
         run: bash build.sh --skip-system-install --bundles '${{ matrix.bundles }}'
       - name: Package for the Microsoft Store (MSIX)
         if: runner.os == 'Windows'

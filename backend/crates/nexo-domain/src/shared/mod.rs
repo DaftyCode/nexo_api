@@ -3,10 +3,13 @@
 //! sync, or a network drive). Its content is the collection and the environments chosen,
 //! as they may be shared (credentials masked, secret values left out), in the clear or
 //! sealed with a team key that never goes in the file. Two people's changes are joined
-//! element by element (`merge`).
+//! element by element (`merge`). The file may also be in Google Drive, reached through its
+//! API from the link a person pastes (`drive`).
+mod drive;
 mod merge;
 mod rows;
 
+pub use drive::{DriveLink, DriveTarget, drive_address, drive_link, is_drive_id, parse_drive_link};
 pub use merge::{Conflict, Merged, merge};
 pub use rows::merge_rows;
 

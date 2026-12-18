@@ -102,6 +102,13 @@ export interface OAuth2SignIn {
   opened: boolean;
   /** Shown in the desktop app's sign-in window instead of the system browser. */
   window?: boolean;
+  /**
+   * A sign-in to Google Drive (C-02): only in the system browser, as Google refuses a
+   * sign-in in a window of an app.
+   */
+  systemBrowser?: boolean;
+  /** Google's file picker shows the files to give Nexo. */
+  picker?: boolean;
 }
 
 /**
@@ -126,6 +133,8 @@ export interface OAuth2SignInStatus {
   error?: string;
   /** The same, as the message to translate. */
   errorText?: Message;
+  /** The files picked in Google's file picker. */
+  picked?: string[];
 }
 
 /**

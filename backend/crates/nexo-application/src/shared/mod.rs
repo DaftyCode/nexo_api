@@ -4,8 +4,12 @@
 //! the person turns it off); bringing one in reads it into the workspace. After every save of
 //! the collection or of an environment shared with it, and when the file changed on the disk
 //! (`shared.poll`, which only looks at its size and time), both are brought in step (sync.rs).
-//! What both people changed differently waits for the person (`shared.resolve`).
+//! What both people changed differently waits for the person (`shared.resolve`). The file
+//! may also be in Google Drive, reached through its API (drive.rs, C-02).
 mod content;
+mod drive;
+mod join;
+mod link;
 mod share;
 mod sync;
 
@@ -22,8 +26,12 @@ pub(super) fn text(payload: &Map<String, Value>, name: &str) -> String {
         .to_owned()
 }
 
-/// Where a payload says the file is: the URL of a server, or a path in a folder.
+/// Where a payload says the file is: Google Drive, the URL of a server, or a path in a
+/// folder.
 pub(super) fn location(payload: &Map<String, Value>) -> Result<Value> {
+    if let Some(location) = drive::location(payload)? {
+        return Ok(location);
+    }
     let url = text(payload, "url");
     if !url.is_empty() {
         let lower = url.to_ascii_lowercase();
@@ -48,12 +56,15 @@ pub(super) fn location(payload: &Map<String, Value>) -> Result<Value> {
     Ok(json!({"kind": "folder", "path": path}))
 }
 
-/// The path or the URL of a location.
-pub(super) fn place(location: &Value) -> &str {
-    location["path"]
-        .as_str()
-        .or(location["url"].as_str())
-        .unwrap_or_default()
+/// The path, the URL or the link of Google Drive of a location.
+pub(super) fn place(location: &Value) -> String {
+    drive::address(location).unwrap_or_else(|| {
+        location["path"]
+            .as_str()
+            .or(location["url"].as_str())
+            .unwrap_or_default()
+            .to_owned()
+    })
 }
 
 pub(super) fn new_id() -> Result<DocumentId> {
@@ -79,7 +90,7 @@ fn status(link: &Document) -> Value {
            "kind": value["location"]["kind"],
            "encrypted": !value["keyName"].is_null(), "environments": environments,
            "conflicts": conflicts, "error": value["error"], "errorText": value["errorText"],
-           "synced": value["synced"]})
+           "signIn": value["signIn"] == true, "synced": value["synced"]})
 }
 
 impl Application {
@@ -96,6 +107,7 @@ impl Application {
         match operation {
             Operation::SharedShare => self.share_collection(&workspace, &payload).await,
             Operation::SharedLink => self.link_shared(&workspace, &payload).await,
+            Operation::SharedSignIn => self.sign_in_shared(&workspace, &payload).await,
             Operation::SharedPoll => {
                 let opening = payload.get("opening").and_then(Value::as_bool) == Some(true);
                 self.poll_shared(&workspace, opening).await
@@ -112,8 +124,13 @@ impl Application {
                             self.record_shared_error(&link.id, &error).await;
                             return Err(error);
                         }
+                        // Reloading a collection of a folder of Drive brings what was added there.
+                        if link.value["location"]["folder"].is_string() {
+                            self.follow_folders(&workspace).await;
+                        }
                     }
                     Operation::SharedUnlink => {
+                        self.forget_in_folder(&link).await?;
                         self.workspaces.delete(&link.id, link.revision).await?
                     }
                     _ => return Ok(json!({"key": self.team_key(&link.value).await?})),
@@ -123,10 +140,15 @@ impl Application {
         }
     }
 
+    /// The shared collections of a workspace (not the folders of Drive it follows).
     pub(super) async fn links(&self, workspace: &WorkspaceId) -> Result<Vec<Document>> {
-        self.workspaces
+        Ok(self
+            .workspaces
             .documents(workspace, Some(DocumentKind::SharedLink))
-            .await
+            .await?
+            .into_iter()
+            .filter(|link| link.value["collection"].is_string())
+            .collect())
     }
 
     pub(super) async fn link_of(
@@ -148,6 +170,7 @@ impl Application {
     async fn record_shared_error(&self, id: &DocumentId, error: &Error) {
         if let Ok(mut link) = self.workspaces.document(id).await {
             error.text().put(&mut link.value, "error");
+            link.value["signIn"] = json!(matches!(error, Error::SignIn(_)));
             let _ = self.workspaces.save(link).await;
         }
     }
@@ -160,7 +183,7 @@ impl Application {
         let links = self.links(workspace).await?;
         let paths: Vec<Value> = links
             .iter()
-            .filter(|link| link.value["location"]["kind"] != "url")
+            .filter(|link| link.value["location"]["kind"] == "folder")
             .map(|link| link.value["location"]["path"].clone())
             .collect();
         let stamps = if paths.is_empty() {
@@ -174,7 +197,7 @@ impl Application {
         let mut changed = Vec::new();
         for link in &links {
             let calm = link.value["error"].is_null();
-            let quiet = if link.value["location"]["kind"] == "url" {
+            let quiet = if link.value["location"]["kind"] != "folder" {
                 !opening && !link.value["stamp"].is_null()
             } else {
                 let path = link.value["location"]["path"].as_str().unwrap_or_default();
@@ -188,6 +211,14 @@ impl Application {
                 Ok(false) => {}
                 Err(error) => self.record_shared_error(&link.id, &error).await,
             }
+        }
+        if opening {
+            changed.extend(
+                self.follow_folders(workspace)
+                    .await
+                    .into_iter()
+                    .map(Value::from),
+            );
         }
         Ok(json!({"changed": changed, "links": self.shared_status(workspace).await?["links"]}))
     }
@@ -225,6 +256,7 @@ impl Application {
             .link_of(&document.workspace_id, document.id.as_str())
             .await
         {
+            self.forget_in_folder(&link).await?;
             self.workspaces.delete(&link.id, link.revision).await?;
         }
         Ok(())

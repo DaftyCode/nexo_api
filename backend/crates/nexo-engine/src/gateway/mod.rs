@@ -129,12 +129,20 @@ impl ExecutionGateway for Engine {
             Operation::AiPoll => self.assistant.poll(&payload),
             Operation::AiStop => self.assistant.stop(&payload),
             Operation::AiContinue => self.assistant.resume(&payload),
+            Operation::SharedRead if crate::shared::is_drive(&payload) => {
+                self.drive_read(&payload).await
+            }
             Operation::SharedRead => {
                 crate::shared::read(&payload, &self.egress, &self.mocks.ports()).await
+            }
+            Operation::SharedWrite if crate::shared::is_drive(&payload) => {
+                self.drive_write(&payload).await
             }
             Operation::SharedWrite => {
                 crate::shared::write(&payload, &self.egress, &self.mocks.ports()).await
             }
+            Operation::SharedList => self.drive_list(&payload).await,
+            Operation::SharedDriveSignIn => self.drive_sign_in(&payload).await,
             Operation::SharedStat => crate::shared::stat(&payload),
             Operation::SharedKeyNew => Ok(crate::shared::new_key()),
             Operation::OauthToken => self.oauth_token(&payload).await,
@@ -203,6 +211,7 @@ impl ExecutionGateway for Engine {
             // runs the assistant's tools itself.
             | Operation::AiTool
             | Operation::SharedShare
+            | Operation::SharedSignIn
             | Operation::SharedLink
             | Operation::SharedSync
             | Operation::SharedPoll

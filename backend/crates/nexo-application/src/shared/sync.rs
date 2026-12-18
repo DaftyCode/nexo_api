@@ -4,11 +4,12 @@
 //! since the last sync, this Nexo's changes are written; when someone did, both are joined
 //! element by element (`shared::merge`), this Nexo keeps the joined collection with its own
 //! credentials, and the file gets it, written only if it is still the version read.
-use super::content::{
-    element, locked, merge_environments, now, restore, restore_rows, shared_rows,
+use super::{
+    content::{locked, now, shared_rows},
+    drive,
 };
 use crate::{Application, mcp, operations::Operation};
-use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared, text};
+use nexo_domain::{Document, DocumentId, Error, Result, text};
 use serde_json::{Value, json};
 
 impl Application {
@@ -66,8 +67,9 @@ impl Application {
         expected: Option<&str>,
     ) -> Result<Value> {
         let auth = self.resolved_auth(&link["location"]).await?;
-        let mut payload =
-            json!({"location": link["location"], "content": content, "resolvedAuth": auth});
+        let client = self.resolved_client(&link["location"]).await?;
+        let mut payload = json!({"location": link["location"], "content": content,
+                                 "resolvedAuth": auth, "resolvedClient": client});
         if let Some(key) = key {
             payload["resolvedKey"] = json!(key);
         }
@@ -95,24 +97,27 @@ impl Application {
 
     async fn sync_once(&self, link: &Document, join: bool) -> Result<bool> {
         let mut state = link.value.clone();
-        let collection = self
-            .workspaces
-            .document(&DocumentId::parse(
-                state["collection"].as_str().unwrap_or_default(),
-            )?)
-            .await?;
+        let id = DocumentId::parse(state["collection"].as_str().unwrap_or_default())?;
+        let collection = self.workspaces.document(&id).await?;
         let key = self.team_key(&state).await?;
-        // A server is asked with the version this Nexo knows: unchanged, it sends nothing.
+        // A server or Drive is asked with the version this Nexo knows: unchanged, it sends
+        // nothing.
         let auth = self.resolved_auth(&state["location"]).await?;
+        let client = self.resolved_client(&state["location"]).await?;
         let read = self
             .executor
             .execute(
                 Operation::SharedRead,
-                json!({"location": state["location"], "resolvedKey": key, "resolvedAuth": auth, "known": state["version"]}),
+                json!({"location": state["location"], "resolvedKey": key, "resolvedAuth": auth,
+                       "resolvedClient": client, "known": state["version"]}),
             )
             .await?;
         if read["locked"] == true {
             return Err(locked());
+        }
+        // A file of Drive is not made again where it was: its link would no longer name it.
+        if read["found"] != true && drive::is_drive(&state["location"]) {
+            return Err(drive::gone());
         }
         if !join && read["found"] == true && read["version"] != state["version"] {
             // Someone else wrote: the next poll joins both.
@@ -128,6 +133,8 @@ impl Application {
         let ours = self.shared_content(&state, &collection).await?;
         let mut changed = false;
         let mut written = read.clone();
+        // What the file had when this Nexo wrote over it.
+        let mut written_over = state["base"].clone();
         if read["found"] != true || read["version"] == state["version"] {
             if read["found"] != true || ours != state["base"] {
                 written = self
@@ -137,49 +144,47 @@ impl Application {
             }
         } else {
             let theirs = &read["content"];
-            let merged = shared::merge(
-                &state["base"]["collection"],
-                &ours["collection"],
-                &theirs["collection"],
-            );
-            let environments = merge_environments(
-                &state["base"]["environments"],
-                &ours["environments"],
-                &theirs["environments"],
-            );
-            let local = restore(&merged.value, &collection.value);
-            if local != collection.value {
-                self.workspaces
-                    .save(Document {
-                        value: local,
-                        ..collection.clone()
-                    })
-                    .await?;
-                changed = true;
-            }
-            changed |= self
-                .apply_environments(&collection.workspace_id, &mut state, &environments)
-                .await?;
-            let joined = json!({"collection": merged.value, "environments": environments});
+            let base = state["base"].clone();
+            let (moved, joined) = self.join(&mut state, &id, &base, &ours, theirs).await?;
+            changed |= moved;
             if joined != *theirs {
                 written = self
                     .write_shared(&state, &joined, &key, read["version"].as_str())
                     .await?;
             }
+            written_over = theirs.clone();
             state["base"] = joined;
-            let mut conflicts = state["conflicts"].as_array().cloned().unwrap_or_default();
-            for conflict in merged.conflicts {
-                // What this Nexo had, credentials included, to put back if the person keeps it.
-                let mine = element(&collection.value, &conflict.id).unwrap_or(conflict.mine);
-                conflicts.retain(|kept| kept["id"] != conflict.id.as_str());
-                conflicts.push(json!({"id": conflict.id, "name": conflict.name, "mine": mine, "theirs": conflict.theirs}));
-            }
-            state["conflicts"] = Value::Array(conflicts);
+        }
+        // Drive writes without a condition: a teammate's version written just before this
+        // one comes back, and is joined and written too.
+        for _ in 0..3 {
+            let Some(lost) = written
+                .get("overwritten")
+                .filter(|lost| lost.is_object())
+                .cloned()
+            else {
+                break;
+            };
+            let ours = state["base"].clone();
+            let (moved, joined) = self
+                .join(&mut state, &id, &written_over, &ours, &lost)
+                .await?;
+            changed |= moved;
+            let version = written["version"].clone();
+            written = if joined == ours {
+                json!({"version": version})
+            } else {
+                self.write_shared(&state, &joined, &key, version.as_str())
+                    .await?
+            };
+            written_over = ours;
+            state["base"] = joined;
         }
         state["version"] = written["version"].clone();
         state["stamp"] = super::share::stamp(&written);
         state["error"] = Value::Null;
         state["errorText"] = Value::Null;
+        state["signIn"] = Value::Null;
         state["synced"] = json!(now());
         self.workspaces
             .save(Document {
@@ -187,57 +192,6 @@ impl Application {
                 ..link.clone()
             })
             .await?;
-        Ok(changed)
-    }
-
-    /// The environments of the file in this Nexo: each one's secret values kept, and those a
-    /// teammate added created.
-    pub(super) async fn apply_environments(
-        &self,
-        workspace: &WorkspaceId,
-        state: &mut Value,
-        joined: &Value,
-    ) -> Result<bool> {
-        let mut changed = false;
-        for env in joined.as_array().into_iter().flatten() {
-            let file_id = env["id"].as_str().unwrap_or_default().to_owned();
-            let local = state["environments"][&file_id]
-                .as_str()
-                .and_then(|id| DocumentId::parse(id).ok());
-            match local {
-                Some(id) => {
-                    let Ok(mut document) = self.workspaces.document(&id).await else {
-                        continue;
-                    };
-                    let values = restore_rows(&env["values"], &document.value["values"]);
-                    if values != document.value["values"] {
-                        document.value["values"] = values;
-                        self.workspaces.save(document).await?;
-                        changed = true;
-                    }
-                }
-                None => {
-                    let id = DocumentId::parse(uuid::Uuid::new_v4().to_string())?;
-                    let name = env["name"]
-                        .as_str()
-                        .unwrap_or("Shared environment")
-                        .to_owned();
-                    let value = json!({"name": name, "values": env["values"]});
-                    let document = Document {
-                        id: id.clone(),
-                        workspace_id: workspace.clone(),
-                        kind: DocumentKind::Environment,
-                        name,
-                        revision: 0,
-                        updated_at: 0,
-                        value,
-                    };
-                    self.workspaces.save(document).await?;
-                    state["environments"][&file_id] = json!(id.as_str());
-                    changed = true;
-                }
-            }
-        }
         Ok(changed)
     }
 }

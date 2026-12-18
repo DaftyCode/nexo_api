@@ -1,11 +1,30 @@
-import { SharedLink, SharedPlace } from '../domain/shared';
-import { ExecutionPort } from './ports';
+import { SharedCloudClient, SharedLink, SharedPlace } from '../domain/shared';
+import { CloudSignIns } from './cloud-sign-ins';
+import { ExecutionPort, PreferencePort, SecretVaultPort, failureCode } from './ports';
+import type { Message } from '../domain/messages';
 
 /** What a poll found: the collections that took a teammate's changes, and every link. */
 export interface SharedPoll {
   changed: string[];
   links: SharedLink[];
 }
+
+/** What bringing in gave: the collection, and for a folder of Drive every one and those not. */
+export interface SharedLinked {
+  collection?: string | null;
+  collections?: string[];
+  skipped?: { name: string; error?: string; errorText?: Message }[];
+}
+
+/** The preference with the person's own Google client on this device. */
+const GOOGLE_CLIENT = 'shared.google.client';
+/** The vault secret of the person's own Google client. */
+export const GOOGLE_CLIENT_SECRET = 'Google Drive client secret';
+
+const memory = (): PreferencePort => {
+  const values = new Map<string, string>();
+  return { read: (key) => values.get(key), write: (key, value) => void values.set(key, value) };
+};
 
 /**
  * The collections shared by the team (C-01): sharing one (a new file, sealed with a new team
@@ -14,7 +33,65 @@ export interface SharedPoll {
  * when the person asks for it to give it to a teammate.
  */
 export class SharedUseCases {
-  constructor(private readonly api: ExecutionPort) {}
+  constructor(
+    private readonly api: ExecutionPort,
+    private readonly preferences: PreferencePort = memory(),
+    private readonly vault?: Pick<SecretVaultPort, 'putSecret' | 'removeSecret'>,
+    readonly signIns = new CloudSignIns(),
+  ) {}
+
+  /** The person's own Google client, when they gave one: Nexo then reaches every file. */
+  googleClient(): SharedCloudClient | undefined {
+    const id = this.preferences.read(GOOGLE_CLIENT)?.trim();
+    return id ? { id, secretName: GOOGLE_CLIENT_SECRET } : undefined;
+  }
+  /** Keeps the person's own Google client; its secret goes to the vault. No id forgets it. */
+  async saveGoogleClient(id: string, secret: string) {
+    this.preferences.write(GOOGLE_CLIENT, id.trim());
+    if (!id.trim()) await this.vault?.removeSecret(GOOGLE_CLIENT_SECRET).catch(() => {});
+    else if (secret) await this.vault?.putSecret(GOOGLE_CLIENT_SECRET, secret);
+  }
+
+  /** A place of Google Drive with the person's own client. */
+  private reached(place: SharedPlace): SharedPlace {
+    const client = this.googleClient();
+    return 'drive' in place && client ? { ...place, client } : place;
+  }
+
+  /**
+   * Runs `call`; when Google Drive asks the person to sign in, signs in (picking in
+   * Google's file picker the file or folder of the link) and runs it once more with what was
+   * picked.
+   */
+  private async signedIn<T>(
+    workspace: string,
+    place: SharedPlace,
+    call: (place: SharedPlace) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await call(place);
+    } catch (error) {
+      if (failureCode(error) !== 'signin' || !('drive' in place)) throw error;
+      const signedIn = await this.signIns.signIn((openBrowser) =>
+        this.api.execute('shared.signin', {
+          workspace,
+          drive: place.drive,
+          ...(place.client ? { client: place.client } : {}),
+          openBrowser,
+        }),
+      );
+      if (!signedIn) throw error;
+      return call({ ...place, picked: signedIn.picked });
+    }
+  }
+
+  /** Signs in to Google Drive again for a collection shared there. */
+  async signIn(workspace: string, collection: string): Promise<boolean> {
+    const signedIn = await this.signIns.signIn((openBrowser) =>
+      this.api.execute('shared.signin', { workspace, collection, openBrowser }),
+    );
+    return !!signedIn;
+  }
 
   async status(workspace: string): Promise<SharedLink[]> {
     return (await this.api.execute<{ links: SharedLink[] }>('shared.status', { workspace })).links;
@@ -34,20 +111,18 @@ export class SharedUseCases {
     encrypt: boolean,
     environments: readonly string[],
   ): Promise<{ collection: string; key?: string | null }> {
-    return this.api.execute('shared.share', {
-      workspace,
-      collection,
-      ...place,
-      encrypt,
-      environments,
-    });
+    return this.signedIn(workspace, this.reached(place), (where) =>
+      this.api.execute('shared.share', { workspace, collection, ...where, encrypt, environments }),
+    );
   }
-  link(workspace: string, place: SharedPlace, key?: string): Promise<{ collection: string }> {
-    return this.api.execute('shared.link', {
-      workspace,
-      ...place,
-      ...(key?.trim() ? { key: key.trim() } : {}),
-    });
+  link(workspace: string, place: SharedPlace, key?: string): Promise<SharedLinked> {
+    return this.signedIn(workspace, this.reached(place), (where) =>
+      this.api.execute('shared.link', {
+        workspace,
+        ...where,
+        ...(key?.trim() ? { key: key.trim() } : {}),
+      }),
+    );
   }
   async sync(workspace: string, collection: string): Promise<SharedLink[]> {
     return (

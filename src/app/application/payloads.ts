@@ -126,7 +126,7 @@ export interface AiToolResult {
 }
 
 export interface SharedLocation {
-  kind: 'folder' | 'url';
+  kind: 'folder' | 'url' | 'drive';
   path?: string;
   url?: string;
   auth?: {
@@ -134,12 +134,22 @@ export interface SharedLocation {
     user?: string;
     secretName: string;
   };
+  file?: string;
+  folder?: string;
+  name?: string;
+  resourceKey?: string;
+  client?: SharedCloudClient;
 }
 
 export interface SharedCredential {
   scheme: 'none' | 'basic' | 'bearer';
   user?: string;
   secret?: string;
+}
+
+export interface SharedCloudClient {
+  id: string;
+  secretName?: string;
 }
 
 export interface RequestPayload {
@@ -500,12 +510,27 @@ export interface SharedStatPayload {
   workspace?: string;
 }
 
+export interface SharedListPayload {
+  location: SharedLocation;
+  workspace?: string;
+}
+
+export interface SharedDriveSignInPayload {
+  pick: readonly string[];
+  workspace?: string;
+  folder?: boolean;
+  openBrowser?: boolean;
+}
+
 export interface SharedSharePayload {
   workspace: string;
   collection: string;
   path?: string;
   url?: string;
   credential?: SharedCredential;
+  drive?: string;
+  client?: SharedCloudClient;
+  picked?: readonly string[];
   encrypt?: boolean;
   environments?: readonly string[];
 }
@@ -515,7 +540,18 @@ export interface SharedLinkPayload {
   path?: string;
   url?: string;
   credential?: SharedCredential;
+  drive?: string;
+  client?: SharedCloudClient;
+  picked?: readonly string[];
   key?: string;
+}
+
+export interface SharedSignInPayload {
+  workspace: string;
+  drive?: string;
+  collection?: string;
+  client?: SharedCloudClient;
+  openBrowser?: boolean;
 }
 
 export interface SharedCollectionPayload {
@@ -1302,8 +1338,11 @@ export interface OperationPayloads {
   'shared.write': SharedWritePayload;
   'shared.stat': SharedStatPayload;
   'shared.key.new': WorkspacePayload;
+  'shared.list': SharedListPayload;
+  'shared.drive.signin': SharedDriveSignInPayload;
   'shared.share': SharedSharePayload;
   'shared.link': SharedLinkPayload;
+  'shared.signin': SharedSignInPayload;
   'shared.sync': SharedCollectionPayload;
   'shared.poll': SharedPollPayload;
   'shared.status': WorkspacePayload;

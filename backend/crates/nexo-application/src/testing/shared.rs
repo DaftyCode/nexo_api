@@ -1,6 +1,8 @@
 //! The engine's shared files, kept in memory: each path with its content, the team key it
 //! was sealed with and its version, as `shared.read`, `shared.write` and `shared.stat` see
-//! them. A test plays a teammate by writing a file itself (`Fake::teammate_writes`).
+//! them. A test plays a teammate by writing a file itself (`Fake::teammate_writes`). Google
+//! Drive (C-02) keeps its files as `drive:<id>`, in folders, some not visible to Nexo's own
+//! client until picked (`hidden`), and may lose a write to a teammate's (`lost`).
 use super::*;
 use nexo_domain::text;
 use std::collections::HashMap;
@@ -12,6 +14,35 @@ pub(crate) type SharedFile = (Value, Option<String>, u64);
 pub(crate) struct SharedFiles {
     pub(crate) files: HashMap<String, SharedFile>,
     next: u64,
+    /// The files of each folder of Drive: their ids and names.
+    pub(crate) folders: HashMap<String, Vec<(String, String)>>,
+    /// Files of Drive Nexo's own client may not see yet.
+    pub(crate) hidden: Vec<String>,
+    /// Drive asks the person to sign in.
+    pub(crate) sign_in: bool,
+    /// A teammate's content Drive took just before the next write, which wrote over it.
+    pub(crate) lost: Option<Value>,
+}
+
+/// Where a file is, as the fake keeps it: its path, URL or file of Drive.
+fn place(shared: &SharedFiles, location: &Value) -> String {
+    if location["kind"] == "drive" {
+        let file = location["file"].as_str().map(String::from).or_else(|| {
+            let folder = location["folder"].as_str().unwrap_or_default();
+            shared.folders.get(folder).and_then(|files| {
+                files
+                    .iter()
+                    .find(|(_, name)| location["name"].as_str() == Some(name.as_str()))
+                    .map(|(id, _)| id.clone())
+            })
+        });
+        return format!("drive:{}", file.unwrap_or_default());
+    }
+    location["path"]
+        .as_str()
+        .or(location["url"].as_str())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 impl SharedFiles {
@@ -34,6 +65,17 @@ impl Fake {
         shared.put(path, content, key);
     }
 
+    /// A file of Drive in a folder, written by a teammate.
+    pub(crate) fn drive_file(&self, folder: &str, id: &str, name: &str, content: Value) {
+        let mut shared = self.shared.lock().unwrap();
+        shared.put(&format!("drive:{id}"), content, None);
+        shared
+            .folders
+            .entry(folder.into())
+            .or_default()
+            .push((id.into(), name.into()));
+    }
+
     /// The content of a file now.
     pub(crate) fn shared_file(&self, path: &str) -> Option<SharedFile> {
         self.shared.lock().unwrap().files.get(path).cloned()
@@ -42,21 +84,27 @@ impl Fake {
     pub(super) fn shared_answer(&self, operation: Operation, payload: &Value) -> Result<Value> {
         let mut shared = self.shared.lock().unwrap();
         let location = &payload["location"];
-        let path = location["path"]
-            .as_str()
-            .or(location["url"].as_str())
-            .unwrap_or_default()
-            .to_owned();
+        let path = place(&shared, location);
         let key = payload["resolvedKey"].as_str().map(String::from);
+        let drive = location["kind"] == "drive";
+        if drive && shared.sign_in {
+            return Err(Error::SignIn(text!(
+                "Sign in to Google Drive to reach the shared collection"
+            )));
+        }
+        let hidden = drive
+            && payload["resolvedClient"].is_null()
+            && shared.hidden.iter().any(|id| path == format!("drive:{id}"));
         match operation {
             Operation::SharedRead => {
-                let Some((content, sealed, version)) = shared.files.get(&path).cloned() else {
+                let file = shared.files.get(&path).cloned().filter(|_| !hidden);
+                let Some((content, sealed, version)) = file else {
                     return Ok(json!({"found": false}));
                 };
                 let mut read = answer(version);
                 read["found"] = json!(true);
                 // A server asked with the version it has sends nothing.
-                if location["kind"] == "url" {
+                if location["kind"] != "folder" {
                     read["stamp"] = Value::Null;
                     if payload["known"] == read["version"] {
                         return Ok(
@@ -81,13 +129,52 @@ impl Fake {
                 if current.is_some() && current.as_deref() != payload["expected"].as_str() {
                     return Err(Error::Conflict);
                 }
+                let mut created = None;
+                let mut path = path;
+                if drive && current.is_none() {
+                    let id = format!("new{}", shared.next + 1);
+                    let folder = location["folder"].as_str().unwrap_or_default().to_owned();
+                    let name = location["name"].as_str().unwrap_or_default().to_owned();
+                    shared
+                        .folders
+                        .entry(folder)
+                        .or_default()
+                        .push((id.clone(), name));
+                    path = format!("drive:{id}");
+                    created = Some(id);
+                }
                 let version = shared.put(&path, payload["content"].clone(), key);
                 let mut written = answer(version);
-                if location["kind"] == "url" {
+                if location["kind"] != "folder" {
                     written["stamp"] = Value::Null;
+                }
+                if let Some(id) = created {
+                    written["file"] = json!(id);
+                }
+                if let Some(lost) = shared.lost.take().filter(|_| drive) {
+                    written["overwritten"] = lost;
                 }
                 Ok(written)
             }
+            Operation::SharedList => {
+                let folder = location["folder"].as_str().unwrap_or_default();
+                let visible = |id: &String| {
+                    !payload["resolvedClient"].is_null() || !shared.hidden.contains(id)
+                };
+                let files: Vec<Value> = shared
+                    .folders
+                    .get(folder)
+                    .into_iter()
+                    .flatten()
+                    .filter(|(id, _)| visible(id))
+                    .map(|(id, name)| json!({"id": id, "name": name}))
+                    .collect();
+                Ok(json!({"files": files}))
+            }
+            Operation::SharedDriveSignIn => Ok(
+                json!({"session": "g1", "systemBrowser": true, "pick": payload["pick"],
+                          "folder": payload["folder"], "picker": payload["resolvedClient"].is_null()}),
+            ),
             Operation::SharedStat => {
                 let stamps: serde_json::Map<String, Value> = payload["paths"]
                     .as_array()

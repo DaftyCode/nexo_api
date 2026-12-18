@@ -11,8 +11,9 @@ use nexo_domain::{Error, Result, WorkspaceId, text};
 use serde_json::{Map, Value};
 
 /// Payload fields that only the backend may set; values sent by clients are discarded.
-const INTERNAL_FIELDS: [&str; 10] = [
+const INTERNAL_FIELDS: [&str; 11] = [
     "resolvedKey",
+    "resolvedClient",
     "sshProfiles",
     "readOnlyEnvironment",
     "unattendedEnvironment",

@@ -1,5 +1,5 @@
 import { inject, signal } from '@angular/core';
-import { OIDC_SIGN_INS } from '../../composition/providers';
+import { OIDC_SIGN_INS, SHARED } from '../../composition/providers';
 import { OidcSignInRequest, oidcAuthorization } from '../../application/oidc-sign-ins';
 import {
   AuthDraft,
@@ -37,6 +37,12 @@ export class OAuth2Store {
     this.signIn = new SignInStore(state);
     // MONGODB-OIDC: the sign-in a MongoDB server asks for is a browser sign-in of OAuth 2.0.
     inject(OIDC_SIGN_INS).signInWith((request) => this.signInOidc(request));
+    // Google Drive (C-02): the engine starts the sign-in; it shows here like any other.
+    inject(SHARED).signIns.signInWith(async (start) => {
+      const signedIn = await this.signIn.runCloud(start);
+      if (signedIn) void this.loadTokens();
+      return signedIn;
+    });
   }
 
   /**

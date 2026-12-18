@@ -26,6 +26,7 @@ pub fn typescript_contract() -> String {
         AiToolResult::TYPESCRIPT.to_string(),
         SharedLocation::TYPESCRIPT.to_string(),
         SharedCredential::TYPESCRIPT.to_string(),
+        SharedCloudClient::TYPESCRIPT.to_string(),
     ];
     parts.extend(typescript_interfaces().into_iter().map(String::from));
     parts.push(GitPayload::TYPESCRIPT.to_string());

@@ -7,13 +7,9 @@
 //!
 //! Local listeners accept connections on 127.0.0.1 only, answer only the callback path, ignore
 //! answers whose `state` is not this sign-in's and close once answered or after five minutes.
+mod serve;
+
 use crate::hex;
-use axum::{
-    Router,
-    extract::State,
-    http::{StatusCode, Uri},
-    response::Html,
-};
 use nexo_domain::{Error, Result, Text, text};
 use serde_json::{Map, Value};
 use std::{
@@ -23,6 +19,9 @@ use std::{
 };
 use tokio::sync::watch;
 use url::Url;
+
+pub use serve::open_browser;
+use serve::serve;
 
 use crate::{
     auth::text,
@@ -48,6 +47,8 @@ pub struct Flow {
     /// The provider's answer, until it is read.
     returned: Mutex<Option<Vec<(String, String)>>>,
     outcome: Mutex<Option<std::result::Result<Value, Text>>>,
+    /// The files the person picked in Google's file picker, which answers with them.
+    picked: Mutex<Vec<String>>,
     stop: watch::Sender<bool>,
 }
 impl Flow {
@@ -55,7 +56,20 @@ impl Flow {
         self.started.elapsed() > LIFETIME
     }
     pub fn set_returned(&self, parameters: Vec<(String, String)>) {
+        let picked = parameters
+            .iter()
+            .find(|(key, _)| key == "picked_file_ids")
+            .map(|(_, ids)| picked_ids(ids))
+            .unwrap_or_default();
+        *self.picked.lock().unwrap_or_else(|e| e.into_inner()) = picked;
         *self.returned.lock().unwrap_or_else(|e| e.into_inner()) = Some(parameters);
+    }
+    /// The files picked in Google's file picker, when the sign-in showed it.
+    pub fn picked(&self) -> Vec<String> {
+        self.picked
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
     pub fn take_returned(&self) -> Option<Vec<(String, String)>> {
         self.returned
@@ -76,6 +90,15 @@ impl Flow {
             .unwrap_or_else(|e| e.into_inner())
             .clone()
     }
+}
+
+/// The ids of `picked_file_ids`, comma separated; only those that look like ids.
+fn picked_ids(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|id| nexo_domain::shared::is_drive_id(id))
+        .map(String::from)
+        .collect()
 }
 
 /// A started sign-in, as the interface needs it.
@@ -111,7 +134,8 @@ impl Flows {
             chosen
         };
         let (listener, redirect_uri, state, path, mode) = match callback {
-            Callback::Loopback(url) => {
+            Callback::Loopback(mut url) => {
+                // Port 0: any free port, as Google asks of an app on a computer.
                 let port = url.port_or_known_default().unwrap_or(80);
                 let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
                     .await
@@ -122,6 +146,13 @@ impl Flows {
                             error
                         ))
                     })?;
+                if port == 0 {
+                    let given = listener
+                        .local_addr()
+                        .map_err(|error| invalid(Text::verbatim(error.to_string())))?
+                        .port();
+                    let _ = url.set_port(Some(given));
+                }
                 let path = url.path().to_string();
                 (
                     Some(listener),
@@ -169,6 +200,7 @@ impl Flows {
             started: Instant::now(),
             returned: Mutex::new(None),
             outcome: Mutex::new(None),
+            picked: Mutex::new(Vec::new()),
             stop,
         });
         if let Some(listener) = listener {
@@ -228,68 +260,4 @@ impl Flows {
             let _ = flow.stop.send(true);
         }
     }
-}
-
-const WAITING_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Nexo API</title><body style="font:16px system-ui;margin:3rem"><p>Completing the sign-in…</p><script>if(location.hash.length>1){location.replace(location.pathname+"?"+location.hash.slice(1))}</script>"#;
-const DONE_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>Nexo API</title><body style="font:16px system-ui;margin:3rem"><p>Signed in. You can close this tab and return to Nexo API.</p>"#;
-const FOREIGN_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>Nexo API</title><body style="font:16px system-ui;margin:3rem"><p>This answer does not belong to the sign-in started in Nexo API.</p>"#;
-
-async fn serve(
-    listener: tokio::net::TcpListener,
-    path: String,
-    flow: Arc<Flow>,
-    mut stopped: watch::Receiver<bool>,
-) {
-    let app = Router::new()
-        .fallback(answer)
-        .with_state((flow, Arc::new(path)));
-    let _ = axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            let _ = tokio::time::timeout(LIFETIME, stopped.wait_for(|stop| *stop)).await;
-        })
-        .await;
-}
-
-async fn answer(
-    State((flow, path)): State<(Arc<Flow>, Arc<String>)>,
-    uri: Uri,
-) -> (StatusCode, Html<&'static str>) {
-    if uri.path() != path.as_str() {
-        return (StatusCode::NOT_FOUND, Html("Not found"));
-    }
-    let parameters: Vec<(String, String)> =
-        url::form_urlencoded::parse(uri.query().unwrap_or("").as_bytes())
-            .map(|(k, v)| (k.into_owned(), v.into_owned()))
-            .collect();
-    if parameters.is_empty() {
-        // The implicit grant returns in the fragment, which only the browser sees.
-        return (StatusCode::OK, Html(WAITING_PAGE));
-    }
-    let state = parameters
-        .iter()
-        .find(|(k, _)| k == "state")
-        .map(|(_, v)| v.as_str());
-    if state != Some(flow.state.as_str()) {
-        return (StatusCode::BAD_REQUEST, Html(FOREIGN_PAGE));
-    }
-    flow.set_returned(parameters);
-    let _ = flow.stop.send(true);
-    (StatusCode::OK, Html(DONE_PAGE))
-}
-
-/// Opens an address in the system browser. `NEXO_NO_BROWSER` turns it off for tests.
-pub fn open_browser(address: &str) -> bool {
-    if std::env::var_os("NEXO_NO_BROWSER").is_some() {
-        return false;
-    }
-    let spawned = if cfg!(windows) {
-        std::process::Command::new("rundll32")
-            .args(["url.dll,FileProtocolHandler", address])
-            .spawn()
-    } else if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(address).spawn()
-    } else {
-        std::process::Command::new("xdg-open").arg(address).spawn()
-    };
-    spawned.is_ok()
 }

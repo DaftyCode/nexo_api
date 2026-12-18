@@ -1,3 +1,8 @@
+/* With Google Drive and its own client open, the dialog can be taller than the window. */
+.shared-modal {
+  max-height: 88vh;
+  overflow: auto;
+}
 .shared-guide ul {
   margin: var(--nexo-space-2) 0 0;
   padding-inline-start: var(--nexo-space-5);

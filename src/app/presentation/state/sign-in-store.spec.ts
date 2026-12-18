@@ -7,6 +7,7 @@ import { ApiFailure } from '../../application/ports';
 interface Status {
   state: string;
   token?: unknown;
+  picked?: string[];
   error?: string;
   errorText?: unknown;
 }
@@ -151,5 +152,31 @@ describe('the OAuth 2.0 sign-in in progress', () => {
     await vi.advanceTimersByTimeAsync(800);
     expect(await pasted).toBe('added');
     expect(asked).toContain('cancel');
+  });
+
+  it('signs in to Google Drive in the system browser, even from the desktop app', async () => {
+    const { store, asked } = fixture({
+      window: true,
+      statuses: [{ state: 'done', picked: ['f1', 'f2'] }],
+    });
+    const start = vi.fn(async () => ({ session: 's1', mode: 'local', opened: true }) as never);
+    const running = store.runCloud(start);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(store.current()).toMatchObject({ systemBrowser: true, window: false });
+    await vi.advanceTimersByTimeAsync(800);
+    expect(await running).toEqual({ picked: ['f1', 'f2'] });
+    // The desktop app opens the system browser itself.
+    expect(start).toHaveBeenCalledWith(false);
+    expect(asked[0]).toBe('open');
+
+    const nothing = fixture({ statuses: [{ state: 'done' }] });
+    const plain = nothing.store.runCloud(async () => ({ session: 's1' }) as never);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(await plain).toEqual({ picked: [] });
+
+    const cancelled = fixture({ statuses: [{ state: 'cancelled' }] });
+    const gone = cancelled.store.runCloud(async () => ({ session: 's1' }) as never);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(await gone).toBeUndefined();
   });
 });

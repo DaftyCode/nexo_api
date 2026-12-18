@@ -65,6 +65,7 @@ impl Operation {
                 self,
                 Self::SharedShare
                     | Self::SharedLink
+                    | Self::SharedSignIn
                     | Self::SharedSync
                     | Self::SharedPoll
                     | Self::SharedStatus
@@ -77,7 +78,12 @@ impl Operation {
     pub fn is_shared_file(self) -> bool {
         matches!(
             self,
-            Self::SharedRead | Self::SharedWrite | Self::SharedStat | Self::SharedKeyNew
+            Self::SharedRead
+                | Self::SharedWrite
+                | Self::SharedStat
+                | Self::SharedKeyNew
+                | Self::SharedList
+                | Self::SharedDriveSignIn
         )
     }
     /// Operations on the monitors, which the application schedules, not the engine.
@@ -218,6 +224,7 @@ impl Operation {
                 | Self::MonitorRun
                 | Self::SharedShare
                 | Self::SharedLink
+                | Self::SharedSignIn
                 | Self::SharedSync
                 | Self::SharedPoll
                 | Self::SharedStatus

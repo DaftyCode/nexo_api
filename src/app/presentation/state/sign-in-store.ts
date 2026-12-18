@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { OAuth2SignIn, OAuth2SignInStatus } from '../../domain/auth';
+import type { CloudSignInStart, CloudSignedIn } from '../../application/cloud-sign-ins';
 import { ExecutionContext, PastedOAuth2Token } from '../../application/workspace-use-cases';
 import type { WorkspaceState } from '../workspace-state';
 import { readMessage } from '../../domain/messages';
@@ -21,11 +22,26 @@ export class SignInStore {
 
   /** Runs a browser sign-in until it gives a token, fails or is cancelled (`undefined`). */
   async run(auth: unknown, context: ExecutionContext) {
+    const started = await this.state.cases.oauth2.oauth2Authorize(auth, context);
+    return (await this.follow(started))?.token;
+  }
+  /**
+   * A sign-in to Google Drive the engine starts (C-02), always in the system browser: the
+   * files picked in Google's file picker, or `undefined` when cancelled.
+   */
+  async runCloud(start: CloudSignInStart): Promise<CloudSignedIn | undefined> {
+    const started = await start(!this.state.cases.oauth2.hasSignInWindow);
+    const done = await this.follow({ ...started, systemBrowser: true });
+    return done && { picked: done.picked ?? [] };
+  }
+  /** Shows a started sign-in until it is done (its last status), fails or is cancelled. */
+  private async follow(started: OAuth2SignIn): Promise<OAuth2SignInStatus | undefined> {
     const { cases } = this.state;
-    const started = await cases.oauth2.oauth2Authorize(auth, context);
     // The desktop app shows the page in its own window, like Postman's built-in browser, and
-    // takes the Callback URL from it. "Authorize using browser" keeps the system browser.
-    const inWindow = cases.oauth2.hasSignInWindow && started.mode !== 'relay';
+    // takes the Callback URL from it. "Authorize using browser" keeps the system browser, and
+    // Google refuses a sign-in in a window of an app.
+    const inWindow =
+      cases.oauth2.hasSignInWindow && started.mode !== 'relay' && !started.systemBrowser;
     this.completed = undefined;
     this.current.set({ ...started, window: inWindow, opened: started.opened || inWindow });
     if (inWindow) this.watch(started);
@@ -39,7 +55,7 @@ export class SignInStore {
           this.completed ??
           (await cases.oauth2.oauth2SignIn(this.state.workspaceId(), started.session, 'status'));
         this.completed = undefined;
-        if (status.state === 'done') return status.token;
+        if (status.state === 'done') return status;
         if (status.state === 'error')
           throw new ApiFailure(
             status.error ?? 'The sign-in failed',

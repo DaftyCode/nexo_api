@@ -1,7 +1,9 @@
 //! The file of a collection shared by the team (C-01), as the application asks for it: in
-//! a folder (folder.rs) or at the URL of a server (remote.rs), read in the clear or opened
+//! a folder (folder.rs), at the URL of a server (remote.rs) or in Google Drive (drive/), read
+//! in the clear or opened
 //! with the team key, and written only when nobody changed it since the version the
 //! application read. Only `.nexo-collection` files are read or written.
+mod drive;
 mod folder;
 mod remote;
 
@@ -17,6 +19,7 @@ use nexo_domain::{
 };
 use serde_json::{Value, json};
 
+pub use drive::is_drive;
 pub use folder::stat;
 
 fn version(bytes: &[u8]) -> String {

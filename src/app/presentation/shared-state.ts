@@ -120,12 +120,26 @@ export class SharedState {
     await this.load(this.workspace());
     return shared.key ?? '';
   }
-  /** Brings a shared collection in, with the team key when it is sealed. */
+  /**
+   * Brings a shared collection in, with the team key when it is sealed; from a folder of
+   * Google Drive, every one in it (and says those that could not come).
+   */
   async link(place: SharedPlace, key?: string) {
     const linked = await this.cases.link(this.workspace(), place, key);
     await this.state.refresh();
     await this.load(this.workspace());
-    return linked.collection;
+    return linked;
+  }
+  /** Signs in to Google Drive again for a collection shared there, then brings it in step. */
+  async signIn(collection: string) {
+    if (await this.cases.signIn(this.workspace(), collection)) await this.sync(collection);
+  }
+  /** The person's own Google client, when they gave one. */
+  googleClient() {
+    return this.cases.googleClient();
+  }
+  saveGoogleClient(id: string, secret: string) {
+    return this.cases.saveGoogleClient(id, secret);
   }
   async sync(collection: string) {
     const before = this.state.documents();

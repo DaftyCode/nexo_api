@@ -64,6 +64,7 @@ pub(super) fn collection(fake: &Fake) -> Value {
 }
 
 mod conflicts;
+mod drive;
 mod link;
 mod remote;
 

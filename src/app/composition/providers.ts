@@ -80,7 +80,13 @@ export const workspaceProviders = [
       return new AiUseCases(api, api, inject(BrowserPreferences), api);
     },
   },
-  { provide: SHARED, useFactory: () => new SharedUseCases(inject(HttpApi)) },
+  {
+    provide: SHARED,
+    useFactory: () => {
+      const api = inject(HttpApi);
+      return new SharedUseCases(api, inject(BrowserPreferences), api);
+    },
+  },
   { provide: TRANSFER_FILES, useFactory: transferFiles },
   { provide: DATABASE_FILES, useFactory: databaseFiles },
   { provide: NATIVE_FILES, useFactory: nativeFiles },

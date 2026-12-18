@@ -156,7 +156,13 @@ impl Engine {
             None => json!({"state": "waiting"}),
             Some(Ok(token)) => {
                 self.oauth2_flows.remove(session);
-                json!({"state": "done", "token": token})
+                let mut done = json!({"state": "done", "token": token});
+                // Google's file picker answers with the files the person picked.
+                let picked = flow.picked();
+                if !picked.is_empty() {
+                    done["picked"] = json!(picked);
+                }
+                done
             }
             Some(Err(error)) => {
                 self.oauth2_flows.remove(session);

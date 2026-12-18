@@ -56,3 +56,21 @@ async fn an_internal_failure_hides_its_words() {
     assert_eq!(body["code"], "internal");
     assert_eq!(body["template"], "An internal operation failed");
 }
+
+#[tokio::test]
+async fn a_place_that_needs_a_sign_in_says_so_with_its_code() {
+    let error = Error::SignIn(text!(
+        "Sign in to Google Drive to reach the shared collection"
+    ));
+    let response = ApiError::from(error).into_response();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let bytes = axum::body::to_bytes(response.into_body(), 4096)
+        .await
+        .unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["code"], "signin");
+    assert_eq!(
+        body["template"],
+        "Sign in to Google Drive to reach the shared collection"
+    );
+}

@@ -4,10 +4,17 @@
       class="modal"
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="'Sign in with OAuth 2.0' | transloco"
+      [attr.aria-label]="
+        (signIn.systemBrowser ? 'Sign in to Google Drive' : 'Sign in with OAuth 2.0') | transloco
+      "
     >
       <div class="modal-heading">
-        <h2>{{ 'Sign in with OAuth 2.0' | transloco }}</h2>
+        <h2>
+          {{
+            (signIn.systemBrowser ? 'Sign in to Google Drive' : 'Sign in with OAuth 2.0')
+              | transloco
+          }}
+        </h2>
       </div>
       <p role="status">
         @if (signIn.window) {
@@ -24,6 +31,9 @@
           {{ 'Sign in in the browser. Nexo API continues by itself when you finish.' | transloco }}
         }
       </p>
+      @if (signIn.picker) {
+        <p class="muted">{{ 'shared.drive.pick' | transloco }}</p>
+      }
       @if (!signIn.opened) {
         <p class="muted">{{ 'The browser could not be opened automatically.' | transloco }}</p>
       }
