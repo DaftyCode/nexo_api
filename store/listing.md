@@ -12,7 +12,7 @@ Nexo API is a fast, open source workspace for building, organizing and testing A
 
 Send HTTP and GraphQL requests, organize them in collections and folders, switch between environments and keep your secrets encrypted on your device. Write pre-request and test scripts, run whole collections with data files and check every assertion. Connect to WebSocket, Socket.IO, MQTT, Kafka and gRPC services, browse and edit MongoDB databases, work with PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch and more in a SQL editor, ask an AI assistant about your requests and queries, spin up local mock servers and query JSON or CSV datasets with SQL.
 
-Nexo API has no accounts, no cloud of its own and no telemetry: your collections, environments and history stay on your computer. Requests go only where you send them, and a collection leaves it only when you share it with your team, through your own synced folder or WebDAV server.
+Nexo API has no accounts, no cloud of its own and no telemetry: your collections, environments and history stay on your computer. Requests go only where you send them, and a collection leaves it only when you share it with your team, through your own synced folder, WebDAV server or Google Drive.
 
 It is built with Rust and Tauri, so it starts quickly and uses little memory, and it is free and open source under the MIT license.
 
@@ -29,20 +29,19 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 - MongoDB: explorer, aggregations, schema, indexes, shell, SQL, import/export and compare, signing in with SCRAM, X.509 or OIDC
 - PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch, Drill, Hive, Ignite and files with DuckDB: navigator, SQL editor, data grid, structure editor, data transfer, compare and sync, ER diagrams, session and lock managers and server dashboards
 - AI assistant run inside Nexo on your GPU, or with your own key for Anthropic, OpenAI, Google or compatible servers
-- Collections shared with your team through a synced folder or a WebDAV server, encrypted with a team key
+- Collections shared with your team through a synced folder, a WebDAV server or Google Drive, encrypted with a team key
 - Local mock servers and SQL queries over JSON/CSV datasets
 - Import cURL, OpenAPI/Swagger, HAR, portable collections, Insomnia, Bruno, Hoppscotch and Thunder Client; export a whole workspace as a ZIP; generate code in 8 languages
 - Works offline, without an account; English and Spanish; four visual themes
 
 ### What's new in this version
 
-Nexo API 1.0.3 imports Bruno's YAML collections and exports a whole workspace at once.
+Nexo API 1.0.4 shares collections with your team in Google Drive itself, with no desktop client or copy on your computer.
 
-- Import reads Bruno collections saved in YAML (opencollection.yml) as well as .bru files, and also a single folder chosen from inside a collection.
-- Export, next to Import, downloads every collection and environment of the workspace, and its globals, as one ZIP of portable files.
-- Import takes that ZIP back, or a ZIP of collections and environments such as the ones Postman exports, with its globals.
-- Typing quickly in a cell of the data grid keeps every character.
-- A search in the keys of a Redis database made while its first keys are still loading is no longer lost.
+- Paste the link of a Google Drive file or folder when you share or bring in a collection; Nexo signs in to Google in your browser and reads and writes it through Drive's API.
+- A folder brings every shared collection in it. You choose in Google's file picker what Nexo may open, or use your own Google client to reach the whole folder.
+- What you and a teammate save at the same moment is joined, never written over, and Drive is asked only when the workspace opens or on Reload.
+- The synced folder and WebDAV server ways of sharing stay as they were.
 
 ### Search terms
 
@@ -75,7 +74,7 @@ Nexo API es un espacio de trabajo rápido y de código abierto para crear, organ
 
 Envía peticiones HTTP y GraphQL, organízalas en colecciones y carpetas, cambia de entorno con un clic y guarda tus secretos cifrados en tu dispositivo. Escribe scripts previos y de pruebas, ejecuta colecciones completas con archivos de datos y comprueba cada aserción. Conéctate a servicios WebSocket, Socket.IO, MQTT, Kafka y gRPC, explora y edita bases de datos MongoDB, trabaja con PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch y más en un editor SQL, pregunta a un asistente de IA por tus peticiones y consultas, arranca servidores mock locales y consulta datasets JSON o CSV con SQL.
 
-Nexo API no tiene cuentas, ni nube propia, ni telemetría: tus colecciones, entornos e historial se quedan en tu equipo. Las peticiones solo van adonde tú las envías, y una colección solo sale cuando la compartes con tu equipo, por tu propia carpeta sincronizada o tu servidor WebDAV.
+Nexo API no tiene cuentas, ni nube propia, ni telemetría: tus colecciones, entornos e historial se quedan en tu equipo. Las peticiones solo van adonde tú las envías, y una colección solo sale cuando la compartes con tu equipo, por tu propia carpeta sincronizada, tu servidor WebDAV o tu Google Drive.
 
 Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y es gratuito y de código abierto con licencia MIT.
 
@@ -92,20 +91,19 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 - MongoDB: explorador, agregaciones, esquema, índices, shell, SQL, importar/exportar y comparar, con inicio de sesión SCRAM, X.509 u OIDC
 - PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch, Drill, Hive, Ignite y ficheros con DuckDB: navegador, editor SQL, rejilla de datos, editor de estructura, transferencia de datos, comparar y sincronizar, diagramas ER, gestores de sesiones y bloqueos y paneles del servidor
 - Asistente de IA que funciona dentro de Nexo en tu GPU, o con tu propia clave de Anthropic, OpenAI, Google o servidores compatibles
-- Colecciones compartidas con tu equipo por una carpeta sincronizada o un servidor WebDAV, cifradas con una clave de equipo
+- Colecciones compartidas con tu equipo por una carpeta sincronizada, un servidor WebDAV o Google Drive, cifradas con una clave de equipo
 - Servidores mock locales y consultas SQL sobre datasets JSON/CSV
 - Importa cURL, OpenAPI/Swagger, HAR, colecciones portables, Insomnia, Bruno, Hoppscotch y Thunder Client; exporta un workspace entero en un ZIP; genera código en 8 lenguajes
 - Funciona sin conexión y sin cuenta; en español e inglés; cuatro temas visuales
 
 ### Novedades de esta versión
 
-Nexo API 1.0.3 importa las colecciones de Bruno en YAML y exporta un workspace entero de una vez.
+Nexo API 1.0.4 comparte colecciones con tu equipo en el propio Google Drive, sin el cliente de escritorio ni una copia en tu equipo.
 
-- Importar lee las colecciones de Bruno guardadas en YAML (opencollection.yml), además de los archivos .bru, y también una sola carpeta elegida dentro de una colección.
-- Exportar, junto a Importar, descarga todas las colecciones y entornos del workspace, y sus globales, en un solo ZIP de archivos portables.
-- Importar acepta ese ZIP de vuelta, o un ZIP de colecciones y entornos como los que exporta Postman, con sus globales.
-- Escribir rápido en una celda de la rejilla de datos ya no pierde caracteres.
-- Una búsqueda en las claves de una base de Redis hecha mientras cargan sus primeras claves ya no se pierde.
+- Pega el enlace de un archivo o una carpeta de Google Drive al compartir o traer una colección; Nexo inicia sesión en Google en tu navegador y la lee y escribe por la API de Drive.
+- Una carpeta trae cada colección compartida que tiene. Eliges en el selector de archivos de Google lo que Nexo puede abrir, o usas tu propio cliente de Google para llegar a toda la carpeta.
+- Lo que tú y un compañero guardáis a la vez se junta, nunca se pisa, y a Drive solo se le pregunta al abrir el espacio de trabajo o al pulsar Recargar.
+- Compartir por una carpeta sincronizada o un servidor WebDAV sigue como estaba.
 
 ### Términos de búsqueda
 
