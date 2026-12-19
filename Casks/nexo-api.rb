@@ -1,14 +1,14 @@
 cask "nexo-api" do
-  version "0.1.0"
+  version "1.0.5"
 
   on_arm do
-    sha256 "33114ea5e1f53f4cf6a76de7e45c1072b772b9deb29c287cabbeaac4411f60a6"
-    url "https://github.com/DaftyCode/nexo_api/releases/download/v0.1.0/Nexo.API_0.1.0_aarch64.dmg"
+    sha256 "6abef2ace86155b7fc427124c1ee8e64988f2061a63c3ae17729c22209cd3fd1"
+    url "https://github.com/DaftyCode/nexo_api/releases/download/v1.0.5/Nexo.API_1.0.5_aarch64.dmg"
   end
 
   on_intel do
-    sha256 "ece1747f9e71771e6b7a9e566d26f1953aec6075ee6a2854ed44b7c9418f2a8d"
-    url "https://github.com/DaftyCode/nexo_api/releases/download/v0.1.0/Nexo.API_0.1.0_x64.dmg"
+    sha256 "db82fcdf0e0694afa0257291fb7a2960d624048a087d810b4e8d99480178e921"
+    url "https://github.com/DaftyCode/nexo_api/releases/download/v1.0.5/Nexo.API_1.0.5_x64.dmg"
   end
 
   name "Nexo API"
