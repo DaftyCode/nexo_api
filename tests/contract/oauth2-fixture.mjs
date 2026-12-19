@@ -78,6 +78,10 @@ before(async () => {
       }
       return response.end(JSON.stringify({ access_token: 'code-token', expires_in: 60 }));
     }
+    if (form.refresh_token === 'revoked') {
+      response.statusCode = 400;
+      return response.end(JSON.stringify({ error: 'invalid_grant' }));
+    }
     if (form.client_secret === 'wrong') {
       response.statusCode = 401;
       return response.end(

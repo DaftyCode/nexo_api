@@ -174,4 +174,49 @@ describe('SharedUseCases', () => {
     await expect(failing(other).share('local', 'c1', drive, true, [])).rejects.toBe(other);
     expect(await failing(other).signIn('local', 'c1')).toBe(false);
   });
+
+  it('keeps the own Microsoft client, with its directory, and signs in to OneDrive with it', async () => {
+    const values = new Map<string, string>();
+    const preferences = {
+      read: (key: string) => values.get(key),
+      write: (key: string, value: string) => void values.set(key, value),
+    };
+    const calls: [string, Record<string, unknown>][] = [];
+    let refuse = 1;
+    const api = {
+      execute: async (operation: string, payload: Record<string, unknown>) => {
+        calls.push([operation, payload]);
+        if (operation === 'shared.signin') return { session: 's', authorizationUrl: 'https://x' };
+        if (refuse-- > 0) throw new ApiFailure('Sign in to OneDrive', 'signin', 400);
+        return { collection: 'c1' };
+      },
+    };
+    const signIns = new CloudSignIns();
+    signIns.signInWith(async (start) => {
+      await start(true);
+      return { picked: [] };
+    });
+    const cases = new SharedUseCases(api as never, preferences, undefined, signIns);
+    expect(cases.microsoftClient()).toBeUndefined();
+    cases.saveMicrosoftClient(' app-id ', ' contoso.com ');
+    expect(cases.microsoftClient()).toEqual({ id: 'app-id', tenant: 'contoso.com' });
+    cases.saveMicrosoftClient('app-id', '');
+    expect(cases.microsoftClient()).toEqual({ id: 'app-id' });
+    cases.saveMicrosoftClient('app-id', 'contoso.com');
+
+    const onedrive = 'https://1drv.ms/f/s!Am';
+    const client = { id: 'app-id', tenant: 'contoso.com' };
+    expect(await cases.link('local', { onedrive })).toEqual({ collection: 'c1' });
+    expect(calls).toEqual([
+      ['shared.link', { workspace: 'local', onedrive, client }],
+      ['shared.signin', { workspace: 'local', onedrive, client, openBrowser: true }],
+      // Microsoft has no file picker: the same call again, signed in.
+      ['shared.link', { workspace: 'local', onedrive, client }],
+    ]);
+
+    // No id forgets the client and its directory.
+    cases.saveMicrosoftClient(' ', 'contoso.com');
+    expect(cases.microsoftClient()).toBeUndefined();
+    expect(values.get('shared.microsoft.tenant')).toBe('');
+  });
 });

@@ -9,16 +9,16 @@ import type { CollectionItem } from './models';
 export interface SharedLink {
   collection: string;
   name: string;
-  /** The path of its file, the URL of its server, or its link of Google Drive. */
+  /** The path of its file, the URL of its server, or its address in Google Drive or OneDrive. */
   path: string;
-  kind?: 'folder' | 'url' | 'drive';
+  kind?: 'folder' | 'url' | 'drive' | 'onedrive';
   encrypted: boolean;
   environments: string[];
   conflicts: { id: string; name: string }[];
   error?: string | null;
   /** The same, as the message to translate. */
   errorText?: Message | null;
-  /** Google Drive asks the person to sign in again. */
+  /** Google Drive or OneDrive asks the person to sign in again. */
   signIn?: boolean;
   synced?: number | null;
 }
@@ -30,21 +30,26 @@ export interface SharedCredential {
   secret?: string;
 }
 
-/** The person's own OAuth client of Google; its secret is in the vault under `secretName`. */
+/**
+ * The person's own OAuth client: of Google (its secret is in the vault under `secretName`),
+ * or of Microsoft, registered in the directory (`tenant`) of their organization.
+ */
 export interface SharedCloudClient {
   id: string;
   secretName?: string;
+  tenant?: string;
 }
 
 /**
  * Where a shared collection's file is: a path in a folder, the URL of a server, or the link
  * of a file or a folder of Google Drive (with the person's own client, and the files picked
- * in Google's file picker).
+ * in Google's file picker) or of OneDrive and SharePoint.
  */
 export type SharedPlace =
   | { path: string }
   | { url: string; credential?: SharedCredential }
-  | { drive: string; client?: SharedCloudClient; picked?: readonly string[] };
+  | { drive: string; client?: SharedCloudClient; picked?: readonly string[] }
+  | { onedrive: string; client?: SharedCloudClient };
 
 /** What a link of Google Drive names: a file or a folder, and its id. */
 export interface DriveLink {
@@ -76,6 +81,57 @@ export function driveLink(text: string): DriveLink | undefined {
   else if (parts.length === 1 && ['open', 'uc'].includes(parts[0]!))
     link = { target: 'file', id: url.searchParams.get('id') ?? '' };
   return link && isDriveId(link.id) ? link : undefined;
+}
+
+/** What a link of OneDrive or SharePoint names, when its path says it (`/f/`, `/:f:/`). */
+export interface OneDriveLink {
+  url: string;
+  target?: 'file' | 'folder';
+}
+
+const FILE_LETTERS = ['u', 'w', 'x', 'p', 'b', 't', 'v', 'i', 'o'];
+
+/** Whether `host` is OneDrive's or a SharePoint site of Microsoft 365. */
+function isOneDriveHost(host: string): boolean {
+  if (host === '1drv.ms' || host === 'onedrive.live.com') return true;
+  const tenant = host.endsWith('.sharepoint.com') ? host.slice(0, -'.sharepoint.com'.length) : '';
+  return /^[a-z0-9-]+$/.test(tenant);
+}
+
+/** What the path of a link says it names: `1drv.ms/f/…` and SharePoint's `/:f:/…` are folders. */
+function oneDriveTarget(host: string, path: string): OneDriveLink['target'] {
+  const first = path.split('/').find(Boolean) ?? '';
+  const letter = host === '1drv.ms' ? first : /^:([^:]*):$/.exec(first)?.[1];
+  if (letter === 'f') return 'folder';
+  return letter && FILE_LETTERS.includes(letter) ? 'file' : undefined;
+}
+
+/** The file or folder a link of OneDrive or SharePoint names, as the backend reads it. */
+export function oneDriveLink(text: string): OneDriveLink | undefined {
+  const url = text.trim();
+  // eslint-disable-next-line no-control-regex
+  if (url.length > 2048 || /[\s\u0000-\u001f\u007f]/.test(url) || !url.startsWith('https://'))
+    return undefined;
+  const rest = url.slice('https://'.length);
+  const slash = rest.indexOf('/');
+  const authority = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
+  // A user or a port before the host would make the link point elsewhere.
+  if (/[@:]/.test(authority) || !isOneDriveHost(authority)) return undefined;
+  const path = (slash < 0 ? '' : rest.slice(slash + 1)).split(/[?#]/)[0] ?? '';
+  const query = rest.includes('?') ? rest.slice(rest.indexOf('?') + 1) : '';
+  // The address of the home page names nothing; a link always has a path or an item.
+  if (!path.replace(/^\/+|\/+$/g, '') && !query.split('&').some((pair) => pair.startsWith('id=')))
+    return undefined;
+  const target = oneDriveTarget(authority, path);
+  return { url, ...(target ? { target } : {}) };
+}
+
+/** What a link of Google Drive or OneDrive names, as the backend reads it; not one, `undefined`. */
+export function cloudLink(
+  cloud: 'drive' | 'onedrive',
+  text: string,
+): { target?: 'file' | 'folder' } | undefined {
+  return cloud === 'drive' ? driveLink(text) : oneDriveLink(text);
 }
 
 /** The extension of a shared collection's file: Nexo reads and writes no other. */

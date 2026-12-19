@@ -1,10 +1,12 @@
 //! The file of a collection shared by the team (C-01), as the application asks for it: in
-//! a folder (folder.rs), at the URL of a server (remote.rs) or in Google Drive (drive/), read
-//! in the clear or opened
-//! with the team key, and written only when nobody changed it since the version the
-//! application read. Only `.nexo-collection` files are read or written.
+//! a folder (folder.rs), at the URL of a server (remote.rs), in Google Drive (drive/) or in
+//! OneDrive and SharePoint (onedrive/), read in the clear or opened with the team key, and
+//! written only when nobody changed it since the version the application read. Only
+//! `.nexo-collection` files are read or written.
+mod cloud;
 mod drive;
 mod folder;
+mod onedrive;
 mod remote;
 
 use crate::{egress::Policy, hex, vault::rand_bytes};
@@ -21,6 +23,7 @@ use serde_json::{Value, json};
 
 pub use drive::is_drive;
 pub use folder::stat;
+pub use onedrive::is_onedrive;
 
 fn version(bytes: &[u8]) -> String {
     hex::encode(digest(&SHA256, bytes))

@@ -1,6 +1,6 @@
 //! Sharing a collection: a new file (in a folder, on a server or in a folder of Google
 //! Drive), sealed with a new team key unless the person turns it off.
-use super::{drive, location, new_id, text};
+use super::{drive, location, new_id, onedrive, text};
 use crate::{Application, operations::Operation};
 use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared};
 use serde_json::{Map, Value, json};
@@ -103,7 +103,9 @@ impl Application {
                 "This collection is already shared"
             )));
         }
-        let mut where_to = drive::new_file(location(payload)?, &collection.name)?;
+        let where_to = self.resolve_cloud(location(payload)?).await?;
+        let where_to = drive::new_file(where_to, &collection.name)?;
+        let mut where_to = onedrive::new_file(where_to, drive::file_name(&collection.name))?;
         let given = given_auth(payload);
         let client = self.resolved_client(&where_to).await?;
         if self
@@ -156,6 +158,7 @@ impl Application {
         let content = self.shared_content(&state, &collection).await?;
         let written = self.write_shared(&state, &content, &key, None).await?;
         drive::created(&mut state["location"], &written);
+        onedrive::created(&mut state["location"], &written);
         state["version"] = written["version"].clone();
         state["stamp"] = stamp(&written);
         state["base"] = content;

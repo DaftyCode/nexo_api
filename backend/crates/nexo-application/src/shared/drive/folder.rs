@@ -1,13 +1,14 @@
-//! A folder of Drive followed by a workspace: each shared collection in it is brought, and
-//! those added later when the workspace opens or one of them is reloaded. A collection that
-//! stops being shared is not brought again; the folder stops being followed with the last.
-use super::{super::link::given_key, super::place, picked, text};
+//! A folder of Drive or OneDrive followed by a workspace: each shared collection in it is
+//! brought, and those added later when the workspace opens or one of them is reloaded. A
+//! collection that stops being shared is not brought again; the folder stops being followed
+//! with the last.
+use super::{super::link::given_key, super::onedrive, super::place, picked, text};
 use crate::{Application, operations::Operation};
 use nexo_domain::{Document, DocumentKind, Error, Result, WorkspaceId};
 use serde_json::{Map, Value, json};
 
 impl Application {
-    /// The followed folders of Drive of a workspace.
+    /// The followed folders of Drive and OneDrive of a workspace.
     pub(in crate::shared) async fn drive_folders(
         &self,
         workspace: &WorkspaceId,
@@ -21,15 +22,18 @@ impl Application {
             .collect())
     }
 
-    /// `shared.link` of a folder of Drive: brings each shared collection in it (those
-    /// picked too, with Nexo's own client) and follows the folder.
+    /// `shared.link` of a folder of Drive or OneDrive: brings each shared collection in it
+    /// (those picked too, with Nexo's own Google client) and follows the folder.
     pub(in crate::shared) async fn link_drive_folder(
         &self,
         workspace: &WorkspaceId,
         payload: &Map<String, Value>,
         folder: Value,
     ) -> Result<Value> {
-        let own = !folder["client"].is_null();
+        let cloud = Cloud::of(&folder);
+        // OneDrive shows Nexo every file the person may open; Nexo's Google client, those
+        // picked.
+        let own = !folder["client"].is_null() || cloud == Cloud::Microsoft;
         let picked = picked(payload);
         if !own && picked.is_empty() {
             return Err(Error::SignIn(text!(
@@ -37,20 +41,19 @@ impl Application {
             )));
         }
         let key = given_key(payload)?;
-        let id = folder["folder"].as_str().unwrap_or_default().to_owned();
         // A folder already followed keeps what it ignores; its client is the one given now.
         let mut followed = match self
             .drive_folders(workspace)
             .await?
             .into_iter()
-            .find(|document| document.value["folder"]["folder"] == id.as_str())
+            .find(|document| same_folder(&document.value["folder"], &folder))
         {
             Some(followed) => followed,
             None => Document {
                 id: super::super::new_id()?,
                 workspace_id: workspace.clone(),
                 kind: DocumentKind::SharedLink,
-                name: "Google Drive folder".into(),
+                name: format!("{} folder", cloud.name()),
                 revision: 0,
                 updated_at: 0,
                 value: json!({"keyName": null, "ignored": []}),
@@ -65,20 +68,25 @@ impl Application {
             .bring_folder(workspace, &followed, payload, &picked, &team_key)
             .await?;
         if brought.is_empty() && skipped.is_empty() {
-            return Err(Error::Validation(if listed == 0 {
-                text!("There are no shared collections in that folder of Google Drive")
-            } else {
-                text!(
+            return Err(Error::Validation(match (listed == 0, cloud) {
+                (true, Cloud::Google) => {
+                    text!("There are no shared collections in that folder of Google Drive")
+                }
+                (true, Cloud::Microsoft) => {
+                    text!("There are no shared collections in that folder of OneDrive")
+                }
+                (false, Cloud::Google) => text!(
                     "The shared collections of that folder of Google Drive are already in this workspace"
-                )
+                ),
+                (false, Cloud::Microsoft) => text!(
+                    "The shared collections of that folder of OneDrive are already in this workspace"
+                ),
             }));
         }
         // Followed from now on, with the team key of those added later.
         if let Some(key) = &key {
-            followed.value["keyName"] = json!(
-                self.keep_team_key("Google Drive", &followed.id, key)
-                    .await?
-            );
+            followed.value["keyName"] =
+                json!(self.keep_team_key(cloud.name(), &followed.id, key).await?);
         }
         self.workspaces.save(followed).await?;
         Ok(json!({"collection": brought.first(), "collections": brought, "skipped": skipped}))
@@ -103,15 +111,10 @@ impl Application {
                 json!({"location": folder, "resolvedClient": self.resolved_client(folder).await?}),
             )
             .await?;
-        let mut files: Vec<(String, String)> = listed["files"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|file| (text_of(file, "id"), text_of(file, "name")))
-            .collect();
+        let mut files: Vec<Value> = listed["files"].as_array().cloned().unwrap_or_default();
         for id in picked.iter().filter(|id| **id != text_of(folder, "folder")) {
-            if !files.iter().any(|(known, _)| known == id) {
-                files.push((id.clone(), String::new()));
+            if !files.iter().any(|file| file["id"] == id.as_str()) {
+                files.push(json!({"id": id, "name": ""}));
             }
         }
         let ignored = &followed.value["ignored"];
@@ -122,9 +125,13 @@ impl Application {
             .map(|link| place(&link.value["location"]))
             .collect();
         let (mut brought, mut skipped, listed) = (Vec::new(), Vec::new(), files.len());
-        for (file, name) in files {
-            let mut location = json!({"kind": "drive", "file": file, "folder": folder["folder"]});
-            location["client"] = folder["client"].clone();
+        for listed_file in files {
+            let (file, name) = (text_of(&listed_file, "id"), text_of(&listed_file, "name"));
+            let location = match Cloud::of(folder) {
+                Cloud::Microsoft => onedrive::in_folder(folder, &listed_file),
+                Cloud::Google => json!({"kind": "drive", "file": file, "folder": folder["folder"],
+                                        "client": folder["client"]}),
+            };
             let in_ignored = ignored
                 .as_array()
                 .is_some_and(|ids| ids.contains(&json!(file)));
@@ -164,23 +171,23 @@ impl Application {
     /// A collection of a followed folder that stops being shared is not brought again; a
     /// folder none of whose collections is shared any more stops being followed.
     pub(in crate::shared) async fn forget_in_folder(&self, link: &Document) -> Result<()> {
-        let Some(folder) = link.value["location"]["folder"].as_str() else {
+        let location = &link.value["location"];
+        if !location["folder"].is_string() {
             return Ok(());
-        };
+        }
         let workspace = &link.workspace_id;
         let Some(mut followed) = self
             .drive_folders(workspace)
             .await?
             .into_iter()
-            .find(|document| document.value["folder"]["folder"] == folder)
+            .find(|document| same_folder(&document.value["folder"], location))
         else {
             return Ok(());
         };
-        let others = self
-            .links(workspace)
-            .await?
-            .into_iter()
-            .any(|other| other.id != link.id && other.value["location"]["folder"] == folder);
+        let others =
+            self.links(workspace).await?.into_iter().any(|other| {
+                other.id != link.id && same_folder(&other.value["location"], location)
+            });
         if !others {
             return self
                 .workspaces
@@ -199,4 +206,32 @@ impl Application {
 
 fn text_of(value: &Value, name: &str) -> String {
     value[name].as_str().unwrap_or_default().to_owned()
+}
+
+/// Whether two locations are in the same folder of the same cloud.
+fn same_folder(one: &Value, other: &Value) -> bool {
+    one["kind"] == other["kind"] && one["folder"].is_string() && one["folder"] == other["folder"]
+}
+
+/// The cloud a followed folder is in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cloud {
+    Google,
+    Microsoft,
+}
+impl Cloud {
+    fn of(location: &Value) -> Self {
+        if onedrive::is_onedrive(location) {
+            Self::Microsoft
+        } else {
+            Self::Google
+        }
+    }
+    /// Its name, in the names of its folder's link and team key.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Google => "Google Drive",
+            Self::Microsoft => "OneDrive",
+        }
+    }
 }

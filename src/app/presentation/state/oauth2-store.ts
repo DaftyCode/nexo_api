@@ -5,11 +5,13 @@ import {
   AuthDraft,
   OAuth2Token,
   autoFetches,
-  needsSignIn,
+  browserAuthorizations,
   oauth2UsesBrowser,
+  tokenStep,
   writeAuth,
 } from '../../domain/auth';
-import { RequestAncestor } from '../../domain/variables';
+import type { Collection } from '../../domain/models';
+import { RequestAncestor, requestAncestors } from '../../domain/variables';
 import type { WorkspaceState } from '../workspace-state';
 import { CollectionsStore } from './collections-store';
 import { SignInStore } from './sign-in-store';
@@ -193,18 +195,46 @@ export class OAuth2Store {
     });
   }
   /**
-   * Bruno's "Auto-fetch token" for grants that sign in through a browser: without a usable
-   * token, the sign-in runs first and stores one under the token name, which the engine then
-   * uses. Grants without a browser are fetched by the engine itself.
+   * "Auto-fetch token" before sending the active request (see `tokenBeforeSending`).
    */
   async signInBeforeSending() {
     const request = this.state.active()?.request;
     if (!request) return;
     const auth =
       request.auth.type === 'inherit' ? this.state.activeInheritance()?.source?.auth : request.auth;
+    await this.tokenBeforeSending(auth, this.state.activeAncestors());
+  }
+  /** "Auto-fetch token" before a run, once for each token its authorizations sign in for. */
+  async signInBeforeRunning(collection: Collection) {
+    for (const { auth, path } of browserAuthorizations(collection))
+      await this.tokenBeforeSending(auth, requestAncestors(collection, path));
+  }
+  /**
+   * "Auto-fetch token" for grants that sign in through a browser, with the variables of
+   * `ancestors`: a token about to expire is renewed, or, when there is none or it cannot be,
+   * the sign-in runs and stores one under the token name, which the engine then uses. Grants
+   * without a browser are fetched by the engine itself.
+   */
+  async tokenBeforeSending(auth: AuthDraft | undefined, ancestors: readonly RequestAncestor[]) {
     if (auth?.type !== 'oauth2' || !autoFetches(auth) || !oauth2UsesBrowser(auth)) return;
     await this.loadTokens();
-    if (needsSignIn(auth, this.tokens(), Date.now()))
-      await this.state.oauth2Token(auth, this.state.activeAncestors(), false);
+    const step = tokenStep(auth, this.tokens(), Date.now());
+    if (step.kind === 'refresh' && (await this.renewed(auth, ancestors, step.tokenId))) return;
+    if (step.kind !== 'none') await this.token(auth, ancestors, false);
+  }
+  /** Renews a stored token without a word; when it cannot be, a sign-in follows. */
+  private async renewed(auth: AuthDraft, ancestors: readonly RequestAncestor[], tokenId: string) {
+    const context = {
+      workspace: this.state.workspaceId(),
+      environment: this.state.environmentRows(),
+      globals: this.state.globalRows(),
+      ancestors,
+    };
+    try {
+      await this.state.cases.oauth2.oauth2Token(writeAuth(auth), context, tokenId);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

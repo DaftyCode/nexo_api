@@ -122,7 +122,7 @@ export class SharedState {
   }
   /**
    * Brings a shared collection in, with the team key when it is sealed; from a folder of
-   * Google Drive, every one in it (and says those that could not come).
+   * Google Drive or OneDrive, every one in it (and says those that could not come).
    */
   async link(place: SharedPlace, key?: string) {
     const linked = await this.cases.link(this.workspace(), place, key);
@@ -130,7 +130,7 @@ export class SharedState {
     await this.load(this.workspace());
     return linked;
   }
-  /** Signs in to Google Drive again for a collection shared there, then brings it in step. */
+  /** Signs in to its cloud again for a collection shared there, then brings it in step. */
   async signIn(collection: string) {
     if (await this.cases.signIn(this.workspace(), collection)) await this.sync(collection);
   }
@@ -140,6 +140,13 @@ export class SharedState {
   }
   saveGoogleClient(id: string, secret: string) {
     return this.cases.saveGoogleClient(id, secret);
+  }
+  /** The person's own Microsoft client, when they gave one. */
+  microsoftClient() {
+    return this.cases.microsoftClient();
+  }
+  saveMicrosoftClient(id: string, tenant: string) {
+    this.cases.saveMicrosoftClient(id, tenant);
   }
   async sync(collection: string) {
     const before = this.state.documents();

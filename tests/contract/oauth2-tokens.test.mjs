@@ -152,7 +152,7 @@ test('tokens about to expire are refreshed before sending, and $oauth2 variables
   assert.ok(!JSON.stringify(sent).includes('renewed-token'));
 });
 
-test('Auto-fetch token gets a token once, reuses it by name, and scripts can only reset it', async () => {
+test('Auto-fetch token, on by default, gets a token once, reuses it by name, and scripts can only reset it', async () => {
   const settings = (extra = []) => [
     { key: 'grant_type', value: 'client_credentials' },
     { key: 'accessTokenUrl', value: '{{tokenUrl}}' },
@@ -175,9 +175,10 @@ test('Auto-fetch token gets a token once, reuses it by name, and scripts can onl
     );
   const tokenRequests = () => received.filter((entry) => entry.url === '/token').length;
 
-  // No token yet: one is obtained, stored under its name and sent (redacted in the result).
+  // No token yet, and nothing turned on: one is obtained, stored under its name and sent
+  // (redacted in the result).
   received.length = 0;
-  const first = await send(settings([{ key: 'autoFetchToken', value: true }]));
+  const first = await send(settings());
   assert.equal(JSON.parse(first.body).authorization, 'Bearer [REDACTED]');
   assert.equal(tokenRequests(), 1);
   assert.equal((await named()).length, 1);
@@ -188,7 +189,7 @@ test('Auto-fetch token gets a token once, reuses it by name, and scripts can onl
 
   // A script resets it (it cannot read it): the next send gets a new one.
   const reset = await send(
-    settings([{ key: 'autoFetchToken', value: true }]),
+    settings(),
     "nx.oauth2.reset('AUTO'); nx.test('no token API', () => nx.expect(nx.oauth2.token).to.equal(undefined));",
   );
   assert.ok(
@@ -196,14 +197,15 @@ test('Auto-fetch token gets a token once, reuses it by name, and scripts can onl
     JSON.stringify(reset.assertions),
   );
   assert.equal((await named()).length, 0);
-  await send(settings([{ key: 'autoFetchToken', value: true }]));
+  await send(settings());
   assert.equal(tokenRequests(), 2);
   const [current] = await named();
 
-  // Without Auto-fetch, a deleted token is not sent (no error, no reference in the header).
+  // Turned off, a deleted token is not sent (no error, no reference in the header).
   await server.execute('oauth2.tokens', { action: 'delete', id: current.id });
   const without = await send(
     settings([
+      { key: 'autoFetchToken', value: false },
       { key: 'accessToken', value: current.reference },
       { key: 'oauth2TokenId', value: current.id },
     ]),
@@ -213,10 +215,62 @@ test('Auto-fetch token gets a token once, reuses it by name, and scripts can onl
   assert.equal(tokenRequests(), 2);
 
   // Browser grants are signed in by the interface: the engine sends without a token.
-  const browser = await send([
-    ...browserSettings([{ key: 'tokenName', value: 'AUTO-BROWSER' }]),
-    { key: 'autoFetchToken', value: true },
-  ]);
+  const browser = await send(browserSettings([{ key: 'tokenName', value: 'AUTO-BROWSER' }]));
   assert.equal(JSON.parse(browser.body).authorization, null);
   assert.equal(tokenRequests(), 2);
+});
+
+test('an expired token is renewed before sending, or replaced when it can no longer be', async () => {
+  const expired = Buffer.from(
+    JSON.stringify({ sub: 'ada', exp: Math.floor(Date.now() / 1000) - 60 }),
+  ).toString('base64url');
+  const add = (name, refreshToken) =>
+    server.execute('oauth2.tokens', {
+      action: 'add',
+      name,
+      accessToken: `eyJhbGciOiJSUzI1NiJ9.${expired}.signature`,
+      refreshToken,
+    });
+  const send = (name, extra = []) =>
+    server.execute('request', {
+      request: { url: `${provider.url}/echo`, auth: { type: 'inherit' } },
+      variables: [{ key: 'tokenUrl', value: `${provider.url}/token`, enabled: true }],
+      context: {
+        ancestors: [
+          {
+            name: 'API',
+            auth: {
+              type: 'oauth2',
+              oauth2: [
+                { key: 'grant_type', value: 'client_credentials' },
+                { key: 'accessTokenUrl', value: '{{tokenUrl}}' },
+                { key: 'tokenName', value: name },
+                ...extra,
+              ],
+            },
+          },
+        ],
+      },
+    });
+  const grants = () => received.map((entry) => entry.form.grant_type);
+
+  // One with its name and a refresh token is renewed and used.
+  const named = await add('RENEW-NAMED', 'refresh-1');
+  received.length = 0;
+  const renewed = await send('RENEW-NAMED');
+  assert.deepEqual(grants(), ['refresh_token']);
+  assert.equal(JSON.parse(renewed.body).authorization, 'Bearer [REDACTED]');
+  assert.equal((await details(named.id)).accessToken, 'renewed-token');
+
+  // The selected one, whose refresh token was revoked, is replaced by a new one.
+  const revoked = await add('RENEW-REVOKED', 'revoked');
+  received.length = 0;
+  const replaced = await send('RENEW-REVOKED', [
+    { key: 'accessToken', value: revoked.reference },
+    { key: 'oauth2TokenId', value: revoked.id },
+  ]);
+  assert.deepEqual(grants(), ['refresh_token', 'client_credentials']);
+  assert.equal(JSON.parse(replaced.body).authorization, 'Bearer [REDACTED]');
+  const { tokens } = await server.execute('oauth2.tokens', { action: 'list' });
+  assert.ok(tokens.some((token) => token.name === 'RENEW-REVOKED' && token.id !== revoked.id));
 });

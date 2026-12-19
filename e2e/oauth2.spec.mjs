@@ -152,7 +152,7 @@ test('OAuth 2.0: a token pasted from the browser is used when the address has no
   await expect(current.locator('option:checked')).toContainText('E2E-PASTED');
 });
 
-test('OAuth 2.0: Auto-fetch Token signs in before sending without a token', async ({
+test('OAuth 2.0: Auto-fetch Token, on by default, signs in before sending without a token', async ({
   page,
   nexo,
 }) => {
@@ -167,9 +167,8 @@ test('OAuth 2.0: Auto-fetch Token signs in before sending without a token', asyn
   await page.getByLabel('Auth URL').fill(`${nexo.echo}/authorize`);
   await page.getByLabel('Access Token URL').fill(`${nexo.echo}/token`);
   await page.getByLabel('Client ID').fill('app');
-  await page.getByLabel('Auto-fetch Token').check();
-
-  // Sending without a token opens the sign-in first, as Bruno does.
+  // On by default: sending without a token opens the sign-in first, as Insomnia does.
+  await expect(page.getByLabel('Auto-fetch Token')).toBeChecked();
   const started = await nextAuthorizationUrl(page);
   await page.getByRole('button', { name: 'Send' }).first().click();
   const authorizationUrl = await started.url;

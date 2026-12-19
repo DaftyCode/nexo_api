@@ -226,6 +226,18 @@ fn engine_answer(operation: Operation, payload: &Value) -> Value {
         {
             json!({"status": 200, "body": "ana@corp.com"})
         }
+        // Sealing keeps what it seals in sight, and an import answers what its file says.
+        Operation::ExportSeal => {
+            let contents = payload["contents"].as_array().cloned().unwrap_or_default();
+            let sealed = contents.into_iter().map(|content| match content {
+                Value::Null => Value::Null,
+                content => json!({"sealed": content, "password": payload["password"]}),
+            });
+            json!({ "envelopes": sealed.collect::<Vec<_>>() })
+        }
+        Operation::Import => serde_json::from_str(payload["content"].as_str().unwrap_or(""))
+            .map(|file: Value| file["answer"].clone())
+            .unwrap_or_default(),
         _ => Value::Null,
     }
 }

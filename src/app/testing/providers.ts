@@ -91,7 +91,15 @@ const defaults: Record<string, FakeResponse> = {
 
 export function testProviders(responses: Record<string, FakeResponse> = {}) {
   const documents: WorkspaceDocument[] = [];
-  const answers: Record<string, FakeResponse> = { ...defaults, ...responses };
+  // An export builds the stored documents as they are, as the backend does with nothing ticked.
+  const built = (payload: Record<string, unknown>) => ({
+    documents: documents.filter((d) => (payload['documents'] as string[]).includes(d.id)),
+  });
+  const answers: Record<string, FakeResponse> = {
+    ...defaults,
+    'export.build': built,
+    ...responses,
+  };
   const api: TestApi = {
     documentsStore: documents,
     calls: [],

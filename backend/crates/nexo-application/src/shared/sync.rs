@@ -6,7 +6,7 @@
 //! credentials, and the file gets it, written only if it is still the version read.
 use super::{
     content::{locked, now, shared_rows},
-    drive,
+    drive, onedrive,
 };
 use crate::{Application, mcp, operations::Operation};
 use nexo_domain::{Document, DocumentId, Error, Result, text};
@@ -115,9 +115,13 @@ impl Application {
         if read["locked"] == true {
             return Err(locked());
         }
-        // A file of Drive is not made again where it was: its link would no longer name it.
+        // A file of Drive or OneDrive is not made again where it was: its link would no
+        // longer name it.
         if read["found"] != true && drive::is_drive(&state["location"]) {
             return Err(drive::gone());
+        }
+        if read["found"] != true && onedrive::is_onedrive(&state["location"]) {
+            return Err(onedrive::gone());
         }
         if !join && read["found"] == true && read["version"] != state["version"] {
             // Someone else wrote: the next poll joins both.

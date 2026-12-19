@@ -1,9 +1,9 @@
 import type { OAuth2SignIn } from '../domain/auth';
 
 /**
- * Sign-ins to Google Drive (C-02). The engine starts them, always in the system browser
- * (Google refuses a sign-in in a window of an app); the interface shows them until they end,
- * and they give back the files the person picked in Google's file picker.
+ * Sign-ins to Google Drive and OneDrive (C-02). The engine starts them, always in the system
+ * browser (Google refuses a sign-in in a window of an app); the interface shows them until
+ * they end, and those of Google give back the files the person picked in its file picker.
  */
 
 /** Starts the sign-in; the system browser opens by itself when `openBrowser`. */
@@ -17,7 +17,7 @@ export interface CloudSignedIn {
 /** Shows a sign-in until it ends; `undefined` when the person cancels it. */
 export type CloudSignIn = (start: CloudSignInStart) => Promise<CloudSignedIn | undefined>;
 
-/** Who shows the sign-ins to Google Drive: the interface, once it can. */
+/** Who shows the sign-ins to the clouds: the interface, once it can. */
 export class CloudSignIns {
   private handler?: CloudSignIn;
 

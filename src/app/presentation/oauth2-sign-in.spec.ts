@@ -4,7 +4,7 @@ import { OAuth2SignInDialog } from './oauth2-sign-in';
 import { WorkspaceState } from './workspace-state';
 
 describe('OAuth2SignInDialog', () => {
-  it("says a sign-in to Google Drive, and how to use Google's file picker", async () => {
+  it("says a sign-in to Google Drive or OneDrive, and how to use Google's file picker", async () => {
     TestBed.configureTestingModule({ providers: testProviders(), imports: [OAuth2SignInDialog] });
     const state = TestBed.inject(WorkspaceState);
     const fixture = TestBed.createComponent(OAuth2SignInDialog);
@@ -28,6 +28,12 @@ describe('OAuth2SignInDialog', () => {
     state.oauth2SignIn.set(signIn);
     await fixture.whenStable();
     expect(root.textContent).not.toContain('select all its collections');
+    state.oauth2SignIn.set({ ...signIn, provider: 'onedrive' });
+    await fixture.whenStable();
+    expect(root.querySelector('h2')?.textContent).toContain('Sign in to OneDrive');
+    expect(root.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+      'Sign in to OneDrive',
+    );
     state.oauth2SignIn.set({ ...signIn, systemBrowser: false });
     await fixture.whenStable();
     expect(root.querySelector('h2')?.textContent).toContain('Sign in with OAuth 2.0');

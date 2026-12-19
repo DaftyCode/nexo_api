@@ -88,16 +88,11 @@ export class WorkspaceState {
     this.opened,
   );
   private readonly tree = new TreeStore(this.context, this.store, this.collectionStore);
-  private readonly oauth2Store = new OAuth2Store(this, this.collectionStore);
+  readonly oauth2Store = new OAuth2Store(this, this.collectionStore);
   private readonly cookieStore = new CookiesStore(this.context);
   private readonly schemaStore = new SchemasStore(this);
   private readonly reportStore = new ReportsStore(inject(REPORTS), this);
-  private readonly saves = new SavesStore(
-    this.context,
-    this.store,
-    this.variableStore,
-    this.session,
-  );
+  readonly saves = new SavesStore(this.context, this.store, this.variableStore, this.session);
 
   // Feedback.
   readonly error = this.status.error;

@@ -7,42 +7,9 @@ pub const REDACTED: &str = "[REDACTED]";
 /// Settings that belong to this computer: transport settings and routes (proxy passwords,
 /// SSH profiles) never leave it with a shared document.
 pub(crate) const LOCAL_SETTINGS: [&str; 2] = ["nexoTransport", "nexoRoute"];
-/// Authorization types whose rows may hold credentials.
-pub(super) const AUTH_TYPES: [&str; 13] = [
-    "basic", "bearer", "apikey", "oauth2", "digest", "oauth1", "awsv4", "hawk", "ntlm", "jwt",
-    "asap", "edgegrid", "wsse",
-];
-/// Rows of those types that are credentials.
-pub(super) const SECRET_AUTH_KEYS: [&str; 17] = [
-    "token",
-    "password",
-    "value",
-    "accessToken",
-    "clientSecret",
-    "refreshToken",
-    "code_verifier",
-    "consumerSecret",
-    "tokenSecret",
-    "privateKey",
-    "accessTokenSecret",
-    "secretKey",
-    "secretAccessKey",
-    "sessionToken",
-    "authKey",
-    "secret",
-    "idToken",
-];
-pub(super) const SENSITIVE_HEADERS: [&str; 9] = [
-    "authorization",
-    "proxy-authorization",
-    "cookie",
-    "set-cookie",
-    "x-api-key",
-    "api-key",
-    "x-auth-token",
-    "private-token",
-    "x-access-token",
-];
+// What holds credentials is the same as in an export (C-03).
+pub(super) use nexo_domain::export::{AUTH_TYPES, SECRET_AUTH_KEYS, SENSITIVE_HEADERS};
+pub(crate) use nexo_domain::export::{is_reference, sensitive_name};
 
 /// A value without its secret: empty values and `{{references}}` stay, they hold none.
 pub(super) fn hide(value: &Value) -> Value {
@@ -52,27 +19,6 @@ pub(super) fn hide(value: &Value) -> Value {
         _ if value.is_null() => Value::Null,
         _ => json!(MASKED),
     }
-}
-pub(crate) fn is_reference(text: &str) -> bool {
-    let text = text.trim();
-    text.starts_with("{{") && text.ends_with("}}") && !text[2..text.len() - 2].contains(['{', '}'])
-}
-/// Variable names that hold credentials, as the interface marks them.
-pub(crate) fn sensitive_name(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    ["password", "secret", "token", "authorization", "credential"]
-        .iter()
-        .any(|word| name.contains(word))
-        || [
-            "apikey",
-            "api_key",
-            "api-key",
-            "privatekey",
-            "private_key",
-            "private-key",
-        ]
-        .iter()
-        .any(|word| name.contains(word))
 }
 pub(super) fn masked_rows(rows: &[Value], secret: impl Fn(&Value) -> bool) -> Value {
     Value::Array(

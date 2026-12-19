@@ -4,6 +4,7 @@ mod database;
 mod datasource;
 mod environments;
 mod execute;
+mod export;
 mod masking;
 pub mod mcp;
 mod modules;

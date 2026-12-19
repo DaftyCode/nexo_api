@@ -66,7 +66,7 @@ pub(super) fn address(location: &Value) -> Option<String> {
 }
 
 /// The file a collection is shared as: its name, without what file systems refuse.
-fn file_name(name: &str) -> String {
+pub(super) fn file_name(name: &str) -> String {
     let clean: String = name
         .chars()
         .filter(|character| !REFUSED.contains(*character) && !character.is_control())
@@ -152,6 +152,9 @@ impl Application {
     /// The person's own Google client of a location, its secret from the vault; `null` for
     /// Nexo's own. Only the secret kept for it goes to Google, never another of the vault.
     pub(super) async fn resolved_client(&self, location: &Value) -> Result<Value> {
+        if super::onedrive::is_onedrive(location) {
+            return Ok(super::onedrive::client(location));
+        }
         let client = &location["client"];
         let Some(id) = client["id"].as_str().filter(|_| is_drive(location)) else {
             return Ok(Value::Null);
@@ -176,8 +179,9 @@ impl Application {
         Ok(json!({"id": id, "secret": secret}))
     }
 
-    /// `shared.signin`: the sign-in to Google Drive for a link, or for a collection already
-    /// shared there; with Nexo's own client, Google's file picker shows its file or folder.
+    /// `shared.signin`: the sign-in to Google Drive or OneDrive for a link, or for a
+    /// collection already shared there; with Nexo's own Google client, Google's file picker
+    /// shows its file or folder.
     pub(super) async fn sign_in_shared(
         &self,
         workspace: &WorkspaceId,
@@ -185,14 +189,20 @@ impl Application {
     ) -> Result<Value> {
         let collection = text(payload, "collection");
         let location = if collection.is_empty() {
-            location(payload)?.ok_or_else(|| {
-                Error::Validation(text!(
-                    "Paste the link of a file or a folder of Google Drive (Share → Copy link)"
-                ))
-            })?
+            match location(payload)? {
+                Some(location) => location,
+                None => super::onedrive::location(payload)?.ok_or_else(|| {
+                    Error::Validation(text!(
+                        "Paste the link of a file or a folder of Google Drive (Share → Copy link)"
+                    ))
+                })?,
+            }
         } else {
             self.link_of(workspace, &collection).await?.value["location"].clone()
         };
+        if super::onedrive::is_onedrive(&location) {
+            return self.sign_in_onedrive(&location, payload).await;
+        }
         let folder = is_folder(&location);
         let pick = location[if folder { "folder" } else { "file" }].clone();
         self.executor

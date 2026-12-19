@@ -20,6 +20,9 @@ export interface SharedLinked {
 const GOOGLE_CLIENT = 'shared.google.client';
 /** The vault secret of the person's own Google client. */
 export const GOOGLE_CLIENT_SECRET = 'Google Drive client secret';
+/** The preferences with the person's own Microsoft client: a public client, with no secret. */
+const MICROSOFT_CLIENT = 'shared.microsoft.client';
+const MICROSOFT_TENANT = 'shared.microsoft.tenant';
 
 const memory = (): PreferencePort => {
   const values = new Map<string, string>();
@@ -52,16 +55,36 @@ export class SharedUseCases {
     else if (secret) await this.vault?.putSecret(GOOGLE_CLIENT_SECRET, secret);
   }
 
-  /** A place of Google Drive with the person's own client. */
+  /**
+   * The person's own Microsoft client, when they gave one, with the directory (`tenant`) of
+   * their organization: Nexo then signs in with it instead of its own.
+   */
+  microsoftClient(): SharedCloudClient | undefined {
+    const id = this.preferences.read(MICROSOFT_CLIENT)?.trim();
+    const tenant = this.preferences.read(MICROSOFT_TENANT)?.trim();
+    return id ? { id, ...(tenant ? { tenant } : {}) } : undefined;
+  }
+  /** Keeps the person's own Microsoft client; no id forgets it. */
+  saveMicrosoftClient(id: string, tenant: string) {
+    this.preferences.write(MICROSOFT_CLIENT, id.trim());
+    this.preferences.write(MICROSOFT_TENANT, id.trim() ? tenant.trim() : '');
+  }
+
+  /** A place of Google Drive or OneDrive with the person's own client. */
   private reached(place: SharedPlace): SharedPlace {
-    const client = this.googleClient();
-    return 'drive' in place && client ? { ...place, client } : place;
+    const client =
+      'drive' in place
+        ? this.googleClient()
+        : 'onedrive' in place
+          ? this.microsoftClient()
+          : undefined;
+    return client ? { ...place, client } : place;
   }
 
   /**
-   * Runs `call`; when Google Drive asks the person to sign in, signs in (picking in
-   * Google's file picker the file or folder of the link) and runs it once more with what was
-   * picked.
+   * Runs `call`; when Google Drive or OneDrive asks the person to sign in, signs in (picking
+   * in Google's file picker the file or folder of the link) and runs it once more with what
+   * was picked.
    */
   private async signedIn<T>(
     workspace: string,
@@ -71,21 +94,23 @@ export class SharedUseCases {
     try {
       return await call(place);
     } catch (error) {
-      if (failureCode(error) !== 'signin' || !('drive' in place)) throw error;
+      if (failureCode(error) !== 'signin' || !('drive' in place || 'onedrive' in place))
+        throw error;
+      const where = 'drive' in place ? { drive: place.drive } : { onedrive: place.onedrive };
       const signedIn = await this.signIns.signIn((openBrowser) =>
         this.api.execute('shared.signin', {
           workspace,
-          drive: place.drive,
+          ...where,
           ...(place.client ? { client: place.client } : {}),
           openBrowser,
         }),
       );
       if (!signedIn) throw error;
-      return call({ ...place, picked: signedIn.picked });
+      return call('drive' in place ? { ...place, picked: signedIn.picked } : place);
     }
   }
 
-  /** Signs in to Google Drive again for a collection shared there. */
+  /** Signs in to Google Drive or OneDrive again for a collection shared there. */
   async signIn(workspace: string, collection: string): Promise<boolean> {
     const signedIn = await this.signIns.signIn((openBrowser) =>
       this.api.execute('shared.signin', { workspace, collection, openBrowser }),

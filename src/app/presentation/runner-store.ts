@@ -26,6 +26,8 @@ export class RunnerStore {
       if (!collection) throw new Error('Choose a collection');
       const value = asCollection(collection.value);
       if (!this.confirmed(collection.name, value.item)) return;
+      // Browser sign-ins first; the engine fetches the other tokens itself.
+      await this.state.oauth2Store.signInBeforeRunning(value);
       const environment = this.state.environmentId();
       const started = await this.cases.execute<{ id: string; state: string }>(
         this.state.workspaceId(),

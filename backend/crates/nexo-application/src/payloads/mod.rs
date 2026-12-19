@@ -7,8 +7,9 @@
 //! The top-level fields are closed: unknown ones are refused. Documents inside them
 //! (collections, items, authorizations) keep the Postman format and stay open.
 use crate::operations::{GitOperation, Operation};
-use nexo_domain::{Error, Result, text};
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use check::check;
+use nexo_domain::Result;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 #[macro_use]
@@ -16,6 +17,7 @@ mod declare;
 
 mod ai;
 mod auth;
+mod check;
 mod common;
 mod datasource;
 mod datasource_admin;
@@ -23,6 +25,7 @@ mod datasource_compare;
 mod datasource_kv;
 mod datasource_network;
 mod datasource_query;
+mod export;
 mod git;
 mod http;
 mod masking;
@@ -49,6 +52,7 @@ pub use datasource_compare::*;
 pub use datasource_kv::*;
 pub use datasource_network::*;
 pub use datasource_query::*;
+pub use export::*;
 pub use git::*;
 pub use http::*;
 pub use masking::*;
@@ -63,35 +67,6 @@ pub use protocols::*;
 pub use shared::*;
 pub use ssh::*;
 pub use typescript::typescript_contract;
-
-fn check<T: DeserializeOwned + Serialize>(
-    operation: impl std::fmt::Display,
-    payload: Value,
-) -> Result<Value> {
-    // serde would also read a struct from an array of its fields.
-    if !payload.is_object() {
-        return Err(Error::Validation(text!(
-            "Invalid {operation} payload: expected an object",
-            operation
-        )));
-    }
-    let typed: T = serde_path_to_error::deserialize(payload).map_err(|error| {
-        let path = error.path().to_string();
-        let reason = error.into_inner();
-        Error::Validation(if path == "." {
-            text!("Invalid {operation} payload: {reason}", operation, reason)
-        } else {
-            text!(
-                "Invalid {operation} payload at {path}: {reason}",
-                operation,
-                path,
-                reason
-            )
-        })
-    })?;
-    serde_json::to_value(typed)
-        .map_err(|error| Error::Infrastructure(nexo_domain::Text::verbatim(error.to_string())))
-}
 
 /// Declares which payload each operation takes: `validate` matches every operation without a
 /// wildcard, so a new operation without a payload does not compile, and the TypeScript map
@@ -142,6 +117,9 @@ operation_payloads! {
     RunPause => IdPayload,
     RunResume => IdPayload,
     Import => ImportPayload,
+    ExportPlan => ExportPlanPayload,
+    ExportBuild => ExportBuildPayload,
+    ExportSeal => ExportSealPayload,
     ApiInspect => ApiInspectPayload,
     ApiDiff => ApiDiffPayload,
     Codegen => CodegenPayload,

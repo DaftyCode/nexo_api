@@ -59,8 +59,14 @@ test('the whole workspace is exported as a ZIP and imported back', async ({ page
     .setInputFiles(fileURLToPath(new URL(`${fixtures}bruno-yml`, import.meta.url)));
   const report = page.getByRole('dialog', { name: 'Import report' });
   await report.getByRole('button', { name: 'Close', exact: true }).click();
-  const downloading = page.waitForEvent('download');
   await page.locator('button[title^="Download every collection"]').click();
+  // Its variables have values, which stay out unless ticked.
+  const exporting = page.getByRole('dialog', { name: 'Export' });
+  await expect(
+    exporting.getByRole('checkbox', { name: /^Include variable values/ }),
+  ).not.toBeChecked();
+  const downloading = page.waitForEvent('download');
+  await exporting.getByRole('button', { name: 'Export', exact: true }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('Round trip.zip');
   const archive = info.outputPath(download.suggestedFilename());

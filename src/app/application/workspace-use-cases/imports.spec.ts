@@ -1,5 +1,6 @@
 import { ApiPort, FilePort } from '../ports';
 import { WorkspaceDocument } from '../../domain/models';
+import { WRONG_PASSWORD } from '../../domain/export-choice';
 import { ImportCases } from './imports';
 import { VariableCases } from './variables';
 
@@ -13,6 +14,8 @@ const document = (kind: string, name: string, value: unknown): WorkspaceDocument
   value,
 });
 
+type Answer = (payload: Record<string, unknown>) => unknown;
+
 function fixture(listed: WorkspaceDocument[] = [], answer: unknown = {}) {
   const saved: WorkspaceDocument[] = [];
   const executed: { operation: string; payload: Record<string, unknown> }[] = [];
@@ -24,7 +27,7 @@ function fixture(listed: WorkspaceDocument[] = [], answer: unknown = {}) {
     },
     async execute(operation: string, payload: Record<string, unknown>) {
       executed.push({ operation, payload });
-      return answer;
+      return typeof answer === 'function' ? (answer as Answer)(payload) : answer;
     },
     documents: async () => listed,
     document: async (id: string) => {
@@ -123,28 +126,41 @@ describe('ImportCases', () => {
     await expect(cases.archive('w', large)).rejects.toThrow('A ZIP file can have at most 32 MB');
   });
 
-  it('downloads the collections, environments and globals of a workspace as a ZIP', async () => {
-    const { cases, downloads } = fixture([
-      document('collection', 'Shop', undefined),
-      document('environment', 'Local', { name: 'Local', values: [] }),
-      document('mock', 'Pets', {}),
-    ]);
-    expect(await cases.exportWorkspace('w', 'Team: API')).toBe('Team_ API.zip');
-    expect(downloads).toHaveLength(1);
-    const archive = downloads[0].content as Blob;
-    expect(archive.type).toBe('application/zip');
-    const text = new TextDecoder().decode(await archive.arrayBuffer());
-    expect(text).toContain('collections/Shop.postman_collection.json');
-    expect(text).toContain('"name": "collection-Shop"');
-    expect(text).toContain('environments/Local.postman_environment.json');
-    expect(text).not.toContain('Pets');
+  it('asks the password of sealed secrets until it opens them, or brings the file without them', async () => {
+    const sealed = { kind: 'collection', name: 'Shop', value: {}, sealedSecrets: true };
+    const opened = { kind: 'collection', name: 'Shop', value: {}, secretsKept: ['api key'] };
+    const { cases, executed } = fixture([], (payload: Record<string, unknown>) => {
+      if (payload['password'] === 'wrong') throw new Error(WRONG_PASSWORD);
+      if (payload['password'] === 'broken') throw new Error('The secrets of this file are damaged');
+      return payload['password'] ? opened : sealed;
+    });
+    const asked: boolean[] = [];
+    const answers = ['wrong', 'right'];
+    cases.passwords.askWith(async (wrong) => {
+      asked.push(wrong);
+      return answers.shift();
+    });
+    const result = await cases.import('w', { content: '{}' });
+    expect(asked).toEqual([false, true]);
+    expect(result).toMatchObject({ unsealed: false, secretsKept: ['api key'] });
+    expect(executed.map((each) => each.payload['password'])).toEqual([undefined, 'wrong', 'right']);
+
+    cases.passwords.askWith(async () => undefined);
+    expect(await cases.import('w', { content: '{}' })).toMatchObject({
+      unsealed: true,
+      secretsKept: [],
+    });
+    cases.passwords.askWith(async () => 'broken');
+    await expect(cases.import('w', { content: '{}' })).rejects.toThrow('damaged');
   });
 
-  it('says so when a workspace has nothing to export', async () => {
-    const { cases, downloads } = fixture([document('mock', 'Pets', {})]);
-    await expect(cases.exportWorkspace('w', 'Empty')).rejects.toThrow(
-      'This workspace has no collections or environments',
-    );
-    expect(downloads).toEqual([]);
+  it('brings sealed secrets in without them while nobody can ask the password', async () => {
+    const { cases } = fixture([], {
+      kind: 'collection',
+      name: 'A',
+      value: {},
+      sealedSecrets: true,
+    });
+    expect(await cases.import('w', { content: '{}' })).toMatchObject({ unsealed: true });
   });
 });

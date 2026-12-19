@@ -31,6 +31,7 @@ import {
   createDocument,
 } from './workspace-use-cases/types';
 import { VariableCases } from './workspace-use-cases/variables';
+import { ExportCases } from './workspace-use-cases/exports';
 import { ImportCases } from './workspace-use-cases/imports';
 import { SessionCases } from './workspace-use-cases/sessions';
 import { SshProfileCases } from './workspace-use-cases/ssh';
@@ -43,6 +44,7 @@ import { SchemaCases } from './workspace-use-cases/schema';
 import { TableExportCases } from './workspace-use-cases/table-export';
 
 export type { ImportedFile, ImportInput } from './workspace-use-cases/imports';
+export type { ExportRequest } from './workspace-use-cases/exports';
 export type {
   ExecutionContext,
   PastedOAuth2Token,
@@ -85,8 +87,10 @@ export class WorkspaceUseCases {
   readonly tables: TableExportCases;
   /** JSON Schema read from the responses of a request. */
   readonly schemas: SchemaCases;
-  /** Imports of every kind, and exports of documents and of a whole workspace. */
+  /** Imports of every kind. */
   readonly imports: ImportCases;
+  /** Exports of documents and of a whole workspace, with the values and secrets chosen. */
+  readonly exports: ExportCases;
 
   constructor(
     private readonly api: ApiPort,
@@ -108,6 +112,7 @@ export class WorkspaceUseCases {
     this.tables = new TableExportCases(this.masking);
     this.schemas = new SchemaCases(api, (document) => this.compare.historyResponse(document));
     this.imports = new ImportCases(api, files, this.variables);
+    this.exports = new ExportCases(api, files);
   }
 
   // Connection and session.

@@ -19,6 +19,7 @@ pub mod compare;
 pub mod cookies;
 pub mod datasets;
 pub mod egress;
+pub mod exported;
 pub mod files;
 mod gateway;
 pub mod graphql_sse;

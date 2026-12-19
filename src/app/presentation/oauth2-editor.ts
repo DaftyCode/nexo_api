@@ -82,8 +82,8 @@ export class OAuth2Editor {
     });
   }
   protected toggleAutoFetch(event: Event) {
-    // Bruno's option; stored only when on, so Postman collections stay as they are.
-    this.set('autoFetchToken', (event.target as HTMLInputElement).checked ? true : undefined);
+    // On by default (Insomnia always fetches); stored only when turned off.
+    this.set('autoFetchToken', (event.target as HTMLInputElement).checked ? undefined : false);
   }
   protected toggleAutoRefresh(event: Event) {
     // Stored only when turned off, so collections keep Postman's default.

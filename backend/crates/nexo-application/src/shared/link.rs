@@ -1,7 +1,7 @@
-//! Bringing a shared collection into a workspace (from a folder, a server or Google Drive,
-//! and every collection of a folder of Drive), and keeping one side of what both people
-//! changed.
-use super::{content::locked, drive, location, new_id, place, share::given_auth, text};
+//! Bringing a shared collection into a workspace (from a folder, a server, Google Drive or
+//! OneDrive, and every collection of a folder of either), and keeping one side of what both
+//! people changed.
+use super::{content::locked, drive, location, new_id, onedrive, place, share::given_auth, text};
 use crate::{Application, operations::Operation};
 use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared};
 use serde_json::{Map, Value, json};
@@ -44,15 +44,15 @@ pub(super) fn given_key(payload: &Map<String, Value>) -> Result<Option<String>> 
 
 impl Application {
     /// `shared.link`: brings the shared collection at a path, a URL or a link of Google
-    /// Drive into the workspace; every one of a folder of Drive.
+    /// Drive or OneDrive into the workspace; every one of a folder of either.
     pub(super) async fn link_shared(
         &self,
         workspace: &WorkspaceId,
         payload: &Map<String, Value>,
     ) -> Result<Value> {
         self.require_workspace(workspace).await?;
-        let where_from = location(payload)?;
-        if drive::is_folder(&where_from) {
+        let where_from = self.resolve_cloud(location(payload)?).await?;
+        if drive::is_folder(&where_from) || onedrive::is_folder(&where_from) {
             return self.link_drive_folder(workspace, payload, where_from).await;
         }
         let wanted = place(&where_from);
@@ -89,7 +89,11 @@ impl Application {
             )
             .await?;
         if read["found"] != true {
-            return Err(drive::not_found(&where_from, payload));
+            return Err(if onedrive::is_onedrive(&where_from) {
+                onedrive::not_found()
+            } else {
+                drive::not_found(&where_from, payload)
+            });
         }
         if read["locked"] == true {
             return Err(locked());

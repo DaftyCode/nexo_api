@@ -1,69 +1,9 @@
-//! The application ports the engine implements: execution, the vault and the egress policy.
+//! The application ports the engine implements: execution, the vault (vault.rs) and the
+//! egress policy (network.rs).
 use super::*;
 use nexo_domain::text;
 
-#[async_trait]
-impl nexo_application::ports::NetworkPolicy for Engine {
-    async fn check_destination(&self, host: &str, port: u16) -> Result<()> {
-        self.egress
-            .resolve(host, port, &self.mocks.ports())
-            .await
-            .map(|_| ())
-    }
-    async fn resolve_destination(
-        &self,
-        host: &str,
-        port: u16,
-    ) -> Result<Vec<std::net::SocketAddr>> {
-        self.egress.resolve(host, port, &self.mocks.ports()).await
-    }
-    fn restrictive(&self) -> bool {
-        matches!(self.egress, Policy::DenyPrivate { .. })
-    }
-    async fn socks_proxy(
-        &self,
-        route: &nexo_application::ports::ConnectionRoute,
-    ) -> Result<Option<nexo_application::ports::SocksProxy>> {
-        let route =
-            crate::route::Route::with_profiles(&json!({"route": route.route}), &route.profiles)?;
-        crate::route::Dialer::new(route, self.egress.clone(), self.mocks.ports())
-            .socks_proxy()
-            .await
-    }
-    async fn check_routed_destination(&self, host: &str, port: u16) -> Result<()> {
-        self.egress
-            .check_remote(host, port, &self.mocks.ports())
-            .await
-    }
-    async fn forward(
-        &self,
-        route: &nexo_application::ports::ConnectionRoute,
-        host: &str,
-        port: u16,
-    ) -> Result<nexo_application::ports::Forwarded> {
-        let route =
-            crate::route::Route::with_profiles(&json!({"route": route.route}), &route.profiles)?;
-        match route {
-            crate::route::Route::Direct => {
-                return Err(Error::Validation(text!(
-                    "This connection goes straight to its server: there is nothing to forward"
-                )));
-            }
-            crate::route::Route::Http { .. } => {
-                return Err(Error::Validation(text!(
-                    "This connection cannot go through an HTTP proxy: choose a SOCKS5 proxy or an SSH tunnel"
-                )));
-            }
-            _ => {}
-        }
-        let dialer = crate::route::Dialer::new(route, self.egress.clone(), self.mocks.ports());
-        let forward = crate::route::forward::open(dialer, host.to_string(), port).await?;
-        Ok(nexo_application::ports::Forwarded {
-            address: forward.address,
-            open: Box::new(forward),
-        })
-    }
-}
+mod network;
 
 #[async_trait]
 impl ExecutionGateway for Engine {
@@ -88,7 +28,9 @@ impl ExecutionGateway for Engine {
             Operation::DbQueryParse => crate::sql_model::parse_payload(&payload),
             Operation::RunPause => self.runs.pause(id(&payload)),
             Operation::RunResume => self.runs.resume(id(&payload)),
-            Operation::Import => interchange::import(&payload),
+            // PBKDF2 keeps a thread busy for a moment: not one of the server's.
+            Operation::Import => blocking(move || exported::open(interchange::import(&payload)?, &payload)).await,
+            Operation::ExportSeal => blocking(move || exported::seal(&payload)).await,
             Operation::ApiInspect => api_spec::inspect(&payload),
             Operation::ApiDiff => api_spec::compare(&payload),
             Operation::ResponseCompare => compare::responses(&payload),
@@ -132,16 +74,28 @@ impl ExecutionGateway for Engine {
             Operation::SharedRead if crate::shared::is_drive(&payload) => {
                 self.drive_read(&payload).await
             }
+            Operation::SharedRead if crate::shared::is_onedrive(&payload) => {
+                self.onedrive_read(&payload).await
+            }
             Operation::SharedRead => {
                 crate::shared::read(&payload, &self.egress, &self.mocks.ports()).await
             }
             Operation::SharedWrite if crate::shared::is_drive(&payload) => {
                 self.drive_write(&payload).await
             }
+            Operation::SharedWrite if crate::shared::is_onedrive(&payload) => {
+                self.onedrive_write(&payload).await
+            }
             Operation::SharedWrite => {
                 crate::shared::write(&payload, &self.egress, &self.mocks.ports()).await
             }
+            Operation::SharedList if crate::shared::is_onedrive(&payload) => {
+                self.onedrive_list(&payload).await
+            }
             Operation::SharedList => self.drive_list(&payload).await,
+            Operation::SharedDriveSignIn if payload["provider"] == "onedrive" => {
+                self.onedrive_sign_in(&payload).await
+            }
             Operation::SharedDriveSignIn => self.drive_sign_in(&payload).await,
             Operation::SharedStat => crate::shared::stat(&payload),
             Operation::SharedKeyNew => Ok(crate::shared::new_key()),
@@ -210,6 +164,8 @@ impl ExecutionGateway for Engine {
             // The application sends these to the database modules and the local model, and
             // runs the assistant's tools itself.
             | Operation::AiTool
+            | Operation::ExportPlan
+            | Operation::ExportBuild
             | Operation::SharedShare
             | Operation::SharedSignIn
             | Operation::SharedLink
@@ -284,3 +240,10 @@ impl ExecutionGateway for Engine {
 }
 
 mod vault;
+
+/// Runs CPU-bound work on a thread of its own.
+async fn blocking(work: impl FnOnce() -> Result<Value> + Send + 'static) -> Result<Value> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|_| Error::Infrastructure(text!("The engine stopped while it worked")))?
+}

@@ -54,7 +54,7 @@ impl Engine {
             &[("fields", "id,headRevisionId,trashed")],
         )?;
         let response = self
-            .drive_call(client, &url, |http, _| {
+            .cloud_call(client, &url, |http, _| {
                 with_key(http.get(url.clone()), file, key)
             })
             .await?;
@@ -87,7 +87,7 @@ impl Engine {
         };
         let url = address(&path, &[("alt", "media")])?;
         let response = self
-            .drive_call(client, &url, |http, _| {
+            .cloud_call(client, &url, |http, _| {
                 with_key(http.get(url.clone()), file, key)
             })
             .await?;
@@ -111,7 +111,7 @@ impl Engine {
             &[("uploadType", "media"), ("fields", "id,headRevisionId")],
         )?;
         let response = self
-            .drive_call(client, &url, |http, _| {
+            .cloud_call(client, &url, |http, _| {
                 with_key(http.patch(url.clone()), file, key)
                     .header("content-type", "application/json")
                     .body(bytes.clone())
@@ -143,7 +143,7 @@ impl Engine {
         let metadata = json!({"name": name, "parents": [folder], "mimeType": "application/json"});
         let body = google::multipart(&boundary, &metadata, &bytes);
         let response = self
-            .drive_call(client, &url, |http, _| {
+            .cloud_call(client, &url, |http, _| {
                 http.post(url.clone())
                     .header(
                         "content-type",
@@ -182,7 +182,7 @@ impl Engine {
             }
             let url = address(&format!("/drive/v3/files/{file}/revisions"), &query)?;
             let response = self
-                .drive_call(client, &url, |http, _| {
+                .cloud_call(client, &url, |http, _| {
                     with_key(http.get(url.clone()), file, key)
                 })
                 .await?;
@@ -233,7 +233,7 @@ impl Engine {
             }
             let url = address("/drive/v3/files", &query)?;
             let response = self
-                .drive_call(client, &url, |http, _| http.get(url.clone()))
+                .cloud_call(client, &url, |http, _| http.get(url.clone()))
                 .await?;
             if response.status().as_u16() == 404 {
                 return Err(google::gone());

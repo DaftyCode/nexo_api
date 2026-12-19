@@ -4,6 +4,7 @@ import { ImportReport } from '../../domain/import-report';
 import { EnvironmentSettings } from '../../domain/environment-protection';
 import { VariableRow } from '../../domain/variables';
 import { DocumentsStore } from './documents-store';
+import { ExportStore } from './export-store';
 import { SessionStore } from './session-store';
 import { StateContext, Toast, named, success } from './state-context';
 import { VariablesStore } from './variables-store';
@@ -23,12 +24,17 @@ export type VariablesSave = { saved?: WorkspaceDocument } | undefined;
  * each one said in a toast: what it did, why it did nothing, or why it failed.
  */
 export class SavesStore {
+  /** Exports with the values and secrets chosen, and the password of sealed imports. */
+  readonly exports: ExportStore;
+
   constructor(
     private readonly context: StateContext,
     private readonly documents: DocumentsStore,
     private readonly variables: VariablesStore,
     private readonly session: SessionStore,
-  ) {}
+  ) {
+    this.exports = new ExportStore(context, session);
+  }
 
   private announce(failure: string, action: () => Promise<Toast | undefined>) {
     return this.context.status.announce(failure, action);
@@ -73,29 +79,41 @@ export class SavesStore {
   }
   /** The report of the last import of another tool's export, until the next import. */
   readonly imported = signal<ImportReport | undefined>(undefined);
-  /** Imports content or, with `files`, the folder of a Bruno collection. */
+  /**
+   * Imports content or, with `files`, the folder of a Bruno collection; says when its sealed
+   * secrets stayed out, or which the vault kept with the value it had.
+   */
   importContent(content: string, files?: readonly File[]) {
     this.imported.set(undefined);
-    return this.announce('The import failed', async () => {
-      const { document, report } = await this.documents.importContent(content, files);
-      this.imported.set(report);
+    return this.announce('The import failed', async (): Promise<Toast> => {
+      const imported = await this.documents.importContent(content, files);
+      this.imported.set(imported.report);
       this.variables.validate();
-      return named('Import completed', document.name);
+      const v0 = imported.document.name;
+      if (imported.unsealed)
+        return {
+          kind: 'info',
+          title: 'Imported without its secrets',
+          message: 'toast.unsealed',
+          params: { v0 },
+        };
+      const kept = imported.secretsKept.join(', ');
+      if (kept)
+        return {
+          kind: 'info',
+          title: 'Import completed',
+          message: 'toast.secretsKept',
+          params: { v0, v1: kept },
+        };
+      return named('Import completed', v0);
     });
   }
   /**
    * Downloads a collection or environment as JSON or, without one, the whole workspace as a
-   * ZIP, and says so.
+   * ZIP, choosing first what may go with it, and says so.
    */
   export(document?: WorkspaceDocument) {
-    const imports = this.context.cases.imports;
-    const workspace = this.context.workspaceId();
-    const name = () => this.session.workspaces().find((w) => w.id === workspace)?.name ?? '';
-    return this.announce('The file could not be downloaded', async () =>
-      success('File downloaded', 'toast.downloaded', {
-        v0: document ? imports.export(document) : await imports.exportWorkspace(workspace, name()),
-      }),
-    );
+    return this.exports.open(document);
   }
   remove(document: WorkspaceDocument) {
     return this.announce('It could not be deleted', async () => {

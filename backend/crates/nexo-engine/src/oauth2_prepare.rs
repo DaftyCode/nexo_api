@@ -71,10 +71,16 @@ pub(super) fn oauth2_settings(payload: &Value, stored: &Value) -> Option<Map<Str
     runner::resolved_auth(&probe).ok()
 }
 
+/// Whether an authorization turns a setting off; Auto-fetch and Auto-refresh are on unless so.
+fn turned_off(values: &Map<String, Value>, key: &str) -> bool {
+    matches!(values.get(key), Some(Value::Bool(false))) || auth::text(values.get(key)) == "false"
+}
+
 impl Engine {
     /// Before a request or a run: renews the OAuth 2.0 tokens it uses that expire within a
-    /// minute (Postman's "Auto-refresh Token", on unless turned off; failures keep the old
-    /// token, as in Postman) and provides `{{$oauth2.<name>.access_token}}` (Bruno).
+    /// minute (Postman's "Auto-refresh Token"), obtains the missing ones ("Auto-fetch token",
+    /// as Insomnia does), both on unless turned off, and provides
+    /// `{{$oauth2.<name>.access_token}}` (Bruno).
     pub(super) async fn prepare_oauth2(&self, mut payload: Value) -> Value {
         let text = payload.to_string();
         if text.contains("\"oauth2TokenId\"") {
@@ -84,7 +90,7 @@ impl Engine {
                 self.refresh_expiring(&mut payload, auth).await;
             }
         }
-        if text.contains("\"autoFetchToken\"") {
+        if text.contains("\"oauth2\"") {
             let mut pointers = Vec::new();
             oauth2_pointers(&payload, "", &mut pointers);
             for pointer in pointers {
@@ -98,43 +104,26 @@ impl Engine {
         }
         payload
     }
+    /// Renews the selected token of an authorization when it expires within a minute and
+    /// has a refresh token; a failure keeps the old one, as in Postman.
     pub(super) async fn refresh_expiring(&self, payload: &mut Value, stored: Value) {
         let values = auth::values(&stored);
         let id = auth::text(values.get("oauth2TokenId"));
-        let disabled = matches!(values.get("autoRefreshToken"), Some(Value::Bool(false)))
-            || auth::text(values.get("autoRefreshToken")) == "false";
-        if id.is_empty() || disabled {
+        if id.is_empty() || turned_off(&values, "autoRefreshToken") {
             return;
         }
         let Ok(details) = oauth2_tokens::details(&self.vault, &id).await else {
             return;
         };
-        let expiring = details["expiresAt"]
-            .as_u64()
-            .is_some_and(|at| at <= now_ms() + 60_000);
-        let Some(refresh) = details["refreshToken"].as_str().filter(|t| !t.is_empty()) else {
-            return;
-        };
-        if !expiring {
+        if oauth2_tokens::lasts(&details, now_ms() + 60_000) {
             return;
         }
         let Some(settings) = oauth2_settings(payload, &stored) else {
             return;
         };
-        let Ok(request) = oauth2::token_request(&settings, oauth2::Exchange::Refresh(refresh))
-        else {
+        let Some(token) = self.renew_oauth2(payload, &stored, &settings, &id).await else {
             return;
         };
-        let restricted = secret_hosts::referenced_by(&secret_hosts::restricted(payload), &stored);
-        let Ok(token) = self.post_token(request, &restricted).await else {
-            return;
-        };
-        if oauth2_tokens::replace(&self.vault, &id, &token)
-            .await
-            .is_err()
-        {
-            return;
-        }
         // The vault references were resolved before the refresh: use the new values.
         if let Some(secrets) = payload["resolvedSecrets"].as_object_mut() {
             let access = token["accessToken"].as_str().or(token["idToken"].as_str());
@@ -148,16 +137,70 @@ impl Engine {
             }
         }
     }
-    /// Bruno's "Auto-fetch Token": when an authorization asks for it and has no usable token,
-    /// the newest valid token with its name is used, or, for grants without a browser, a new
-    /// one is obtained and stored. Browser grants are signed in by the interface before
-    /// sending; runs without one send the request as it is, as Bruno's CLI does.
+    /// Renews a stored token with its refresh token; the new values, or `None`.
+    async fn renew_oauth2(
+        &self,
+        payload: &Value,
+        stored: &Value,
+        settings: &Map<String, Value>,
+        id: &str,
+    ) -> Option<Value> {
+        let details = oauth2_tokens::details(&self.vault, id).await.ok()?;
+        let refresh = details["refreshToken"].as_str().filter(|t| !t.is_empty())?;
+        let request = oauth2::token_request(settings, oauth2::Exchange::Refresh(refresh)).ok()?;
+        let restricted = secret_hosts::referenced_by(&secret_hosts::restricted(payload), stored);
+        let token = self.post_token(request, &restricted).await.ok()?;
+        oauth2_tokens::replace(&self.vault, id, &token).await.ok()?;
+        oauth2_tokens::details(&self.vault, id).await.ok()
+    }
+    /// The newest token with the authorization's name that has not expired, or one renewed
+    /// with its refresh token; `skip` is the selected token, already tried.
+    async fn named_token(
+        &self,
+        payload: &Value,
+        stored: &Value,
+        settings: &Map<String, Value>,
+        name: &str,
+        skip: &str,
+    ) -> Option<Value> {
+        let now = now_ms();
+        let named: Vec<Value> = oauth2_tokens::list(&self.vault)
+            .await
+            .ok()?
+            .into_iter()
+            .filter(|token| token["name"].as_str() == Some(name) && token["id"] != skip)
+            .collect();
+        if let Some(token) = named.iter().find(|token| oauth2_tokens::lasts(token, now)) {
+            return Some(token.clone());
+        }
+        if turned_off(&auth::values(stored), "autoRefreshToken") {
+            return None;
+        }
+        for token in named
+            .iter()
+            .filter(|token| token["hasRefreshToken"] == true)
+        {
+            let id = token["id"].as_str()?;
+            if self
+                .renew_oauth2(payload, stored, settings, id)
+                .await
+                .is_some()
+            {
+                return Some(token.clone());
+            }
+        }
+        None
+    }
+    /// "Auto-fetch token", on unless the authorization turns it off: without a token that
+    /// lasts, the newest one with its name is used (renewed if it has to be), or, for grants
+    /// without a browser, a new one is obtained and stored. Browser grants are signed in by
+    /// the interface before sending; runs without one send the request as it is.
     pub(super) async fn fetch_missing(&self, payload: &mut Value, pointer: &str) {
         let Some(stored) = payload.pointer(pointer).cloned() else {
             return;
         };
         let values = auth::values(&stored);
-        if !auth::flag(&values, "autoFetchToken") {
+        if turned_off(&values, "autoFetchToken") {
             return;
         }
         let selected = auth::text(values.get("oauth2TokenId"));
@@ -165,10 +208,10 @@ impl Engine {
         if selected.is_empty() && !auth::text(values.get("accessToken")).is_empty() {
             return;
         }
-        let now = now_ms();
+        // The selected token was renewed above when it could be: it is used until it expires.
         if !selected.is_empty()
             && let Ok(details) = oauth2_tokens::details(&self.vault, &selected).await
-            && oauth2_tokens::usable(&details, now)
+            && oauth2_tokens::lasts(&details, now_ms())
         {
             return;
         }
@@ -179,10 +222,13 @@ impl Engine {
             "" => "Token".to_string(),
             name => name.to_string(),
         };
-        let token = match oauth2_tokens::usable_named(&self.vault, &name, now).await {
-            Ok(Some(token)) => token,
-            _ if oauth2::uses_browser(&settings) => return,
-            _ => {
+        let token = match self
+            .named_token(payload, &stored, &settings, &name, &selected)
+            .await
+        {
+            Some(token) => token,
+            None if oauth2::uses_browser(&settings) => return,
+            None => {
                 let Ok(request) = oauth2::token_request(&settings, oauth2::Exchange::New) else {
                     return;
                 };

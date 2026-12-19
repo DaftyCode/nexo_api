@@ -128,7 +128,7 @@ nx.test('Successful response', () => {{ '{' }}
     </li>
     <li>
       {{
-        'The menu of a collection exports it as portable JSON, without literal secrets, or prints its documentation as PDF.'
+        'The menu of a collection, and the panel of an environment, export it as portable JSON; the menu of a collection also prints its documentation as PDF.'
           | transloco
       }}
     </li>
@@ -138,6 +138,8 @@ nx.test('Successful response', () => {{ '{' }}
           | transloco
       }}
     </li>
+    <li>{{ 'docs.export.secrets' | transloco }}</li>
+    <li>{{ 'docs.import.secrets' | transloco }}</li>
     <li>
       {{
         'Export table… saves a finished run (one row per request and iteration, with its status, time and tests) or a JSON response with an array of objects as an Excel workbook or a CSV file. Embedded fields become columns named with dots; choose a semicolon as separator if your Excel expects one.'

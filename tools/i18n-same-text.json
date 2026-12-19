@@ -129,6 +129,6 @@
     "news, orders",
     "news.*",
     "https://cloud.example.com/remote.php/dav/files/ana/Team.nexo-collection",
-    "https://drive.google.com/drive/folders/…"
+    "common"
   ]
 }

@@ -2,7 +2,8 @@
 //! was sealed with and its version, as `shared.read`, `shared.write` and `shared.stat` see
 //! them. A test plays a teammate by writing a file itself (`Fake::teammate_writes`). Google
 //! Drive (C-02) keeps its files as `drive:<id>`, in folders, some not visible to Nexo's own
-//! client until picked (`hidden`), and may lose a write to a teammate's (`lost`).
+//! client until picked (`hidden`), and may lose a write to a teammate's (`lost`). OneDrive
+//! keeps them as `onedrive:<id>`, in the same folders, with the links that name them.
 use super::*;
 use nexo_domain::text;
 use std::collections::HashMap;
@@ -22,11 +23,24 @@ pub(crate) struct SharedFiles {
     pub(crate) sign_in: bool,
     /// A teammate's content Drive took just before the next write, which wrote over it.
     pub(crate) lost: Option<Value>,
+    /// The links of OneDrive: the file or folder each names, and whether it is a folder.
+    pub(crate) links: HashMap<String, (String, bool)>,
+}
+
+/// Whether a location is in a cloud: Google Drive or OneDrive.
+fn in_cloud(location: &Value) -> bool {
+    location["kind"] == "drive" || location["kind"] == "onedrive"
+}
+
+/// What OneDrive answers of a file or a folder.
+fn onedrive_item(id: &str, name: &str, folder: bool) -> Value {
+    json!({"id": id, "drive": "d1", "name": name, "folder": folder,
+           "address": format!("https://onedrive.test/{id}")})
 }
 
 /// Where a file is, as the fake keeps it: its path, URL or file of Drive.
 fn place(shared: &SharedFiles, location: &Value) -> String {
-    if location["kind"] == "drive" {
+    if in_cloud(location) {
         let file = location["file"].as_str().map(String::from).or_else(|| {
             let folder = location["folder"].as_str().unwrap_or_default();
             shared.folders.get(folder).and_then(|files| {
@@ -36,7 +50,8 @@ fn place(shared: &SharedFiles, location: &Value) -> String {
                     .map(|(id, _)| id.clone())
             })
         });
-        return format!("drive:{}", file.unwrap_or_default());
+        let kind = location["kind"].as_str().unwrap_or_default();
+        return format!("{kind}:{}", file.unwrap_or_default());
     }
     location["path"]
         .as_str()
@@ -67,8 +82,20 @@ impl Fake {
 
     /// A file of Drive in a folder, written by a teammate.
     pub(crate) fn drive_file(&self, folder: &str, id: &str, name: &str, content: Value) {
+        self.cloud_file("drive", folder, id, name, content);
+    }
+
+    /// A file of Drive or OneDrive (`kind`) in a folder, written by a teammate.
+    pub(crate) fn cloud_file(
+        &self,
+        kind: &str,
+        folder: &str,
+        id: &str,
+        name: &str,
+        content: Value,
+    ) {
         let mut shared = self.shared.lock().unwrap();
-        shared.put(&format!("drive:{id}"), content, None);
+        shared.put(&format!("{kind}:{id}"), content, None);
         shared
             .folders
             .entry(folder.into())
@@ -86,7 +113,7 @@ impl Fake {
         let location = &payload["location"];
         let path = place(&shared, location);
         let key = payload["resolvedKey"].as_str().map(String::from);
-        let drive = location["kind"] == "drive";
+        let drive = in_cloud(location);
         if drive && shared.sign_in {
             return Err(Error::SignIn(text!(
                 "Sign in to Google Drive to reach the shared collection"
@@ -140,7 +167,7 @@ impl Fake {
                         .entry(folder)
                         .or_default()
                         .push((id.clone(), name));
-                    path = format!("drive:{id}");
+                    path = format!("{}:{id}", location["kind"].as_str().unwrap_or_default());
                     created = Some(id);
                 }
                 let version = shared.put(&path, payload["content"].clone(), key);
@@ -149,12 +176,36 @@ impl Fake {
                     written["stamp"] = Value::Null;
                 }
                 if let Some(id) = created {
+                    if location["kind"] == "onedrive" {
+                        written["drive"] = json!("d1");
+                        written["address"] = json!(format!("https://onedrive.test/{id}"));
+                    }
                     written["file"] = json!(id);
                 }
                 if let Some(lost) = shared.lost.take().filter(|_| drive) {
                     written["overwritten"] = lost;
                 }
                 Ok(written)
+            }
+            Operation::SharedList if location["link"].is_string() => {
+                let link = location["link"].as_str().unwrap_or_default();
+                let Some((id, folder)) = shared.links.get(link).cloned() else {
+                    return Err(Error::Validation(text!(
+                        "There is no file or folder at that link of OneDrive, or your Microsoft account may not open it"
+                    )));
+                };
+                let mut listed = json!({"item": onedrive_item(&id, &id, folder)});
+                if folder {
+                    let files: Vec<Value> = shared
+                        .folders
+                        .get(&id)
+                        .into_iter()
+                        .flatten()
+                        .map(|(file, name)| onedrive_item(file, name, false))
+                        .collect();
+                    listed["files"] = json!(files);
+                }
+                Ok(listed)
             }
             Operation::SharedList => {
                 let folder = location["folder"].as_str().unwrap_or_default();
@@ -167,13 +218,18 @@ impl Fake {
                     .into_iter()
                     .flatten()
                     .filter(|(id, _)| visible(id))
-                    .map(|(id, name)| json!({"id": id, "name": name}))
+                    .map(|(id, name)| match location["kind"].as_str() {
+                        Some("onedrive") => onedrive_item(id, name, false),
+                        _ => json!({"id": id, "name": name}),
+                    })
                     .collect();
                 Ok(json!({"files": files}))
             }
             Operation::SharedDriveSignIn => Ok(
                 json!({"session": "g1", "systemBrowser": true, "pick": payload["pick"],
-                          "folder": payload["folder"], "picker": payload["resolvedClient"].is_null()}),
+                          "folder": payload["folder"], "provider": payload["provider"],
+                          "client": payload["resolvedClient"],
+                          "picker": payload["resolvedClient"].is_null()}),
             ),
             Operation::SharedStat => {
                 let stamps: serde_json::Map<String, Value> = payload["paths"]

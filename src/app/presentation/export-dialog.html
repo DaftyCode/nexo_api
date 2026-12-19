@@ -1,0 +1,92 @@
+@if (exports.choice()) {
+  <div class="modal-backdrop">
+    <section
+      class="modal export-modal"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="'Export' | transloco"
+    >
+      <div class="modal-heading">
+        <h2>{{ 'Export' | transloco }}</h2>
+        <button
+          class="icon-button"
+          (click)="exports.close()"
+          [attr.aria-label]="'Close dialog' | transloco"
+        >
+          ×
+        </button>
+      </div>
+      <p class="muted">{{ 'export.intro' | transloco }}</p>
+      <div class="export-groups">
+        @for (group of groups; track group) {
+          @if (count(group)) {
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="groupState(group) === 'all'"
+                [indeterminate]="groupState(group) === 'some'"
+                (change)="tickGroup(group, $any($event.target).checked)"
+              />
+              {{ groupText[group] | transloco }} ({{ count(group) }})
+            </label>
+          }
+        }
+      </div>
+      @for (section of sections(); track section.document) {
+        <fieldset class="export-items">
+          <legend>{{ name(section.document) }}</legend>
+          @for (item of section.items; track item.id) {
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="chosen().has(item.id)"
+                (change)="tick(item.id, $any($event.target).checked)"
+              />
+              <span class="export-label">{{ item.label }}</span>
+              <span class="export-kind" [class.secret]="item.group === 'secret'">
+                {{ originText[item.origin] | transloco }}
+                @if (item.group === 'secret') {
+                  · {{ 'Secret' | transloco }}
+                }
+              </span>
+              @if (item.place.length) {
+                <span class="muted">{{ item.place.join(' / ') }}</span>
+              }
+            </label>
+          }
+        </fieldset>
+      }
+      @if (seals()) {
+        <p class="muted">{{ 'export.password' | transloco }}</p>
+        <label class="field"
+          >{{ 'Password' | transloco
+          }}<input type="password" [formField]="fields.password" autocomplete="new-password" />
+        </label>
+        <label class="field"
+          >{{ 'Repeat the password' | transloco
+          }}<input
+            type="password"
+            [formField]="fields.confirmation"
+            autocomplete="new-password"
+            (keydown.enter)="download()"
+        /></label>
+        @if (problem() && model().password) {
+          <p class="global-alert" role="alert">{{ problem() | transloco }}</p>
+        }
+      }
+      <div class="modal-actions">
+        <button type="button" class="button" (click)="exports.close()">
+          {{ 'Cancel' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="button primary"
+          (click)="download()"
+          [disabled]="!!problem() || state.busy()"
+        >
+          {{ 'Export' | transloco }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

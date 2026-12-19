@@ -149,6 +149,7 @@ impl Engine {
             "opened": opened,
             "systemBrowser": true,
             "picker": !client.own,
+            "provider": "drive",
         }))
     }
 }

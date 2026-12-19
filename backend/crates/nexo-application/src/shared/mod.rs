@@ -5,11 +5,13 @@
 //! the collection or of an environment shared with it, and when the file changed on the disk
 //! (`shared.poll`, which only looks at its size and time), both are brought in step (sync.rs).
 //! What both people changed differently waits for the person (`shared.resolve`). The file
-//! may also be in Google Drive, reached through its API (drive.rs, C-02).
+//! may also be in Google Drive (drive/) or in OneDrive and SharePoint (onedrive.rs), reached
+//! through their APIs (C-02).
 mod content;
 mod drive;
 mod join;
 mod link;
+mod onedrive;
 mod share;
 mod sync;
 
@@ -26,10 +28,13 @@ pub(super) fn text(payload: &Map<String, Value>, name: &str) -> String {
         .to_owned()
 }
 
-/// Where a payload says the file is: Google Drive, the URL of a server, or a path in a
-/// folder.
+/// Where a payload says the file is: Google Drive, OneDrive (its link, asked to Graph with
+/// `resolve_cloud` before it is used), the URL of a server, or a path in a folder.
 pub(super) fn location(payload: &Map<String, Value>) -> Result<Value> {
     if let Some(location) = drive::location(payload)? {
+        return Ok(location);
+    }
+    if let Some(location) = onedrive::location(payload)? {
         return Ok(location);
     }
     let url = text(payload, "url");
@@ -56,15 +61,17 @@ pub(super) fn location(payload: &Map<String, Value>) -> Result<Value> {
     Ok(json!({"kind": "folder", "path": path}))
 }
 
-/// The path, the URL or the link of Google Drive of a location.
+/// The path, the URL or the address in Google Drive or OneDrive of a location.
 pub(super) fn place(location: &Value) -> String {
-    drive::address(location).unwrap_or_else(|| {
-        location["path"]
-            .as_str()
-            .or(location["url"].as_str())
-            .unwrap_or_default()
-            .to_owned()
-    })
+    drive::address(location)
+        .or_else(|| onedrive::address(location))
+        .unwrap_or_else(|| {
+            location["path"]
+                .as_str()
+                .or(location["url"].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        })
 }
 
 pub(super) fn new_id() -> Result<DocumentId> {

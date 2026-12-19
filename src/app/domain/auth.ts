@@ -1,16 +1,16 @@
 import type { Collection, CollectionItem } from './models';
+import { autoFetches, oauth2UsesBrowser } from './auth/oauth2';
 
 export {
   autoFetches,
   autoRefreshes,
   isReturnedAddress,
-  needsSignIn,
   oauth2Grant,
   oauth2Grants,
   oauth2Shows,
   oauth2UsesBrowser,
   selectedToken,
-  usableToken,
+  tokenStep,
   withCustomToken,
   withOAuth2Token,
 } from './auth/oauth2';
@@ -21,6 +21,7 @@ export type {
   OAuth2SignInStatus,
   OAuth2Token,
   OAuth2TokenDetails,
+  TokenStep,
 } from './auth/oauth2';
 
 /** Editable authorization of a request, folder or collection. */
@@ -154,6 +155,35 @@ export function inheritedAuth(
     list = folder.item;
   }
   return sources.at(-1);
+}
+
+/**
+ * The OAuth 2.0 authorizations of a collection that fetch their token through a browser
+ * sign-in (its own, its folders' and its requests'), one per token; `path` is where their
+ * variables resolve (the `requestAncestors` of it). A run signs them in before it starts.
+ */
+export function browserAuthorizations(
+  collection: Collection,
+): { auth: AuthDraft; path: number[] }[] {
+  const found = new Map<string, { auth: AuthDraft; path: number[] }>();
+  const add = (stored: unknown, path: number[]) => {
+    if (!isAuth(stored)) return;
+    const auth = readAuth(stored);
+    if (auth.type !== 'oauth2' || !autoFetches(auth) || !oauth2UsesBrowser(auth)) return;
+    const token = `${auth.values['oauth2TokenId'] ?? ''} ${auth.values['tokenName'] ?? ''}`;
+    if (!found.has(token)) found.set(token, { auth, path });
+  };
+  add(collection['auth'], [0]);
+  const walk = (items: readonly CollectionItem[] | undefined, at: number[]) =>
+    items?.forEach((item, index) => {
+      const path = [...at, index];
+      if (item.item) {
+        add(item['auth'], [...path, 0]);
+        walk(item.item, path);
+      } else if (typeof item.request === 'object') add(item.request['auth'], path);
+    });
+  walk(collection.item, []);
+  return [...found.values()];
 }
 
 /** A copy of an authorization with one stored value changed (`undefined` removes it). */

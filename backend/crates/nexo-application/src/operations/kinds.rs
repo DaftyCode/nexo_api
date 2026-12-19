@@ -74,6 +74,14 @@ impl Operation {
                     | Self::SharedKey
             )
     }
+    /// Exports with the values of variables and secrets (C-03), which the application
+    /// builds; `export.seal` is the engine's, asked only by the application.
+    pub fn is_export(self) -> bool {
+        matches!(
+            self,
+            Self::ExportPlan | Self::ExportBuild | Self::ExportSeal
+        )
+    }
     /// The engine's work on a shared file, which only the application asks for.
     pub fn is_shared_file(self) -> bool {
         matches!(
@@ -195,6 +203,8 @@ impl Operation {
                 | Self::DatasetImport
                 | Self::DatasetSchema
                 | Self::DatasetDelete
+                | Self::ExportPlan
+                | Self::ExportBuild
                 | Self::CookiesList
                 | Self::CookiesClear
                 | Self::CookiesSet

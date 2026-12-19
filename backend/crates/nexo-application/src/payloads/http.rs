@@ -69,13 +69,15 @@ payload! {
     /// `import`: a collection, environment, cURL command, HAR or OpenAPI document, an
     /// export of Insomnia, Bruno, Hoppscotch or Thunder Client, the files of a Bruno
     /// collection folder (`files`, with `content` empty) or a ZIP of documents in base64
-    /// (`archive`), such as the export of a workspace.
+    /// (`archive`), such as the export of a workspace; `password` opens the secrets an export
+    /// sealed (C-03).
     closed ImportPayload {
         required { content "content": String => "string" }
         optional {
             workspace "workspace": String => "string",
             files "files": Vec<Value> => "readonly { path: string; content: string }[]",
             archive "archive": String => "string",
+            password "password": String => "string",
         }
     }
 }

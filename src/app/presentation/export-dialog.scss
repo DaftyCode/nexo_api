@@ -1,0 +1,32 @@
+/* Many documents with many values make the dialog taller than the window. */
+.export-modal {
+  max-height: 88vh;
+  overflow: auto;
+}
+.export-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nexo-space-2) var(--nexo-space-5);
+}
+.export-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nexo-space-1);
+  margin: 0;
+  padding: var(--nexo-space-2) var(--nexo-space-3);
+  border: var(--nexo-border-width) solid var(--nexo-color-border-subtle);
+  border-radius: var(--nexo-radius-md);
+}
+.export-items .check {
+  flex-wrap: wrap;
+}
+.export-label {
+  overflow-wrap: anywhere;
+}
+.export-kind {
+  font-size: var(--nexo-font-size-xs);
+  color: var(--nexo-color-text-muted);
+}
+.export-kind.secret {
+  color: var(--nexo-color-warning);
+}

@@ -36,12 +36,11 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 
 ### What's new in this version
 
-Nexo API 1.0.4 shares collections with your team in Google Drive itself, with no desktop client or copy on your computer.
+Nexo API 1.0.5 shares collections in OneDrive too, exports values and secrets sealed with a password, and gets OAuth 2.0 tokens by itself.
 
-- Paste the link of a Google Drive file or folder when you share or bring in a collection; Nexo signs in to Google in your browser and reads and writes it through Drive's API.
-- A folder brings every shared collection in it. You choose in Google's file picker what Nexo may open, or use your own Google client to reach the whole folder.
-- What you and a teammate save at the same moment is joined, never written over, and Drive is asked only when the workspace opens or on Reload.
-- The synced folder and WebDAV server ways of sharing stay as they were.
+- Paste the link of a Google Drive or OneDrive file or folder when you share or bring in a collection; Nexo signs in in your browser with its own clients, with nothing to set up. SharePoint and work or school accounts work too.
+- Export asks which values of variables and which secrets go with it, none ticked. The secrets you tick go sealed with a password you write; the import asks for it and puts them back, hidden. Your own sign-ins and tokens never go.
+- Sending a request or running a collection gets its OAuth 2.0 token when it has none or it expired, and opens the sign-in only when the flow asks for one.
 
 ### Search terms
 
@@ -98,12 +97,11 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 
 ### Novedades de esta versión
 
-Nexo API 1.0.4 comparte colecciones con tu equipo en el propio Google Drive, sin el cliente de escritorio ni una copia en tu equipo.
+Nexo API 1.0.5 comparte colecciones también en OneDrive, exporta valores y secretos sellados con una contraseña y obtiene solo los tokens de OAuth 2.0.
 
-- Pega el enlace de un archivo o una carpeta de Google Drive al compartir o traer una colección; Nexo inicia sesión en Google en tu navegador y la lee y escribe por la API de Drive.
-- Una carpeta trae cada colección compartida que tiene. Eliges en el selector de archivos de Google lo que Nexo puede abrir, o usas tu propio cliente de Google para llegar a toda la carpeta.
-- Lo que tú y un compañero guardáis a la vez se junta, nunca se pisa, y a Drive solo se le pregunta al abrir el espacio de trabajo o al pulsar Recargar.
-- Compartir por una carpeta sincronizada o un servidor WebDAV sigue como estaba.
+- Pega el enlace de un archivo o una carpeta de Google Drive u OneDrive al compartir o traer una colección; Nexo inicia sesión en tu navegador con sus propios clientes, sin configurar nada. También con SharePoint y cuentas profesionales o educativas.
+- Exportar pregunta qué valores de variables y qué secretos van, ninguno marcado. Los secretos que marques salen sellados con una contraseña que escribes; la importación la pide y los deja en su sitio, ocultos. Tus inicios de sesión y tus tokens no salen nunca.
+- Al enviar una petición o ejecutar una colección se obtiene su token de OAuth 2.0 cuando no lo tiene o caducó, y el inicio de sesión se abre solo cuando el flujo lo pide.
 
 ### Términos de búsqueda
 

@@ -15,6 +15,9 @@ fn every_operation_has_a_payload_type() {
                     | Operation::RunPause
                     | Operation::RunResume
                     | Operation::Import
+                    | Operation::ExportPlan
+                    | Operation::ExportBuild
+                    | Operation::ExportSeal
                     | Operation::ApiInspect
                     | Operation::ApiDiff
                     | Operation::RealtimeSend

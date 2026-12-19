@@ -103,10 +103,12 @@ export interface OAuth2SignIn {
   /** Shown in the desktop app's sign-in window instead of the system browser. */
   window?: boolean;
   /**
-   * A sign-in to Google Drive (C-02): only in the system browser, as Google refuses a
-   * sign-in in a window of an app.
+   * A sign-in to Google Drive or OneDrive (C-02): only in the system browser, as Google
+   * refuses a sign-in in a window of an app.
    */
   systemBrowser?: boolean;
+  /** The cloud of such a sign-in. */
+  provider?: 'drive' | 'onedrive';
   /** Google's file picker shows the files to give Nexo. */
   picker?: boolean;
 }
@@ -172,33 +174,41 @@ export function autoRefreshes(auth: AuthDraft): boolean {
   return value !== false && value !== 'false';
 }
 
-/** Bruno's "Auto-fetch token": off unless the authorization turns it on. */
+/** "Auto-fetch token" (Bruno's, as Insomnia does always): on unless the authorization turns it off. */
 export function autoFetches(auth: AuthDraft): boolean {
   const value = auth.values['autoFetchToken'] as unknown;
-  return value === true || value === 'true';
+  return value !== false && value !== 'false';
 }
 
-/** Whether a stored token can still be used: it does not expire within a minute, or it can be refreshed. */
-export function usableToken(token: OAuth2Token, now: number): boolean {
-  return token.expiresAt == null || token.expiresAt > now + 60_000 || token.hasRefreshToken;
-}
+/** What sending needs first: nothing, renewing a stored token, or a browser sign-in. */
+export type TokenStep =
+  { kind: 'none' } | { kind: 'refresh'; tokenId: string } | { kind: 'signIn' };
 
 /**
- * Whether sending needs a browser sign-in first: the OAuth 2.0 authorization fetches its token
- * automatically, signs in through a browser, and neither its selected token nor one with its
- * name can be used. Other grants are fetched by the engine itself.
+ * What an OAuth 2.0 authorization that signs in through a browser needs before sending when
+ * it fetches its token automatically: its selected token or the newest one with its name
+ * while it lasts, renewed when it is about to expire and can be, or a new sign-in. Other
+ * grants are fetched and renewed by the engine itself.
  */
-export function needsSignIn(
+export function tokenStep(
   auth: AuthDraft | undefined,
   tokens: readonly OAuth2Token[],
   now: number,
-): boolean {
-  if (auth?.type !== 'oauth2' || !autoFetches(auth) || !oauth2UsesBrowser(auth)) return false;
+): TokenStep {
+  const none: TokenStep = { kind: 'none' };
+  if (auth?.type !== 'oauth2' || !autoFetches(auth) || !oauth2UsesBrowser(auth)) return none;
+  // Nothing to sign in with yet.
+  if (!String(auth.values['authUrl'] ?? '').trim()) return none;
   const selected = String(auth.values['oauth2TokenId'] ?? '');
   // A token typed in ("Custom token") is the user's choice.
-  if (!selected && String(auth.values['accessToken'] ?? '')) return false;
+  if (!selected && String(auth.values['accessToken'] ?? '')) return none;
   const name = String(auth.values['tokenName'] ?? '').trim() || 'Token';
-  return !tokens.some(
-    (token) => (token.id === selected || token.name === name) && usableToken(token, now),
-  );
+  const candidates = [
+    ...tokens.filter((token) => token.id === selected),
+    ...tokens.filter((token) => token.id !== selected && token.name === name),
+  ];
+  if (candidates.some((token) => token.expiresAt == null || token.expiresAt > now + 60_000))
+    return none;
+  const renewable = autoRefreshes(auth) && candidates.find((token) => token.hasRefreshToken);
+  return renewable ? { kind: 'refresh', tokenId: renewable.id } : { kind: 'signIn' };
 }

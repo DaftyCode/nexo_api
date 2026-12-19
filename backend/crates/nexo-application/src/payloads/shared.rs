@@ -1,4 +1,5 @@
-//! Payloads of the collections shared by the team (C-01, and in Google Drive C-02). The team
+//! Payloads of the collections shared by the team (C-01, and in Google Drive and OneDrive
+//! C-02). The team
 //! key is never in them: the application reads it from the vault. `shared.read`,
 //! `shared.write`, `shared.stat`, `shared.key.new`, `shared.list` and `shared.drive.signin`
 //! are the application's own calls to the engine.
@@ -6,10 +7,12 @@ use super::*;
 
 payload! {
     /// Where the file of a shared collection is: a synced folder or a network drive
-    /// (`path`), a server (`url`, signed in with the vault secret `auth` names), or Google
-    /// Drive (its `file`, or a new file `name` in a `folder`, reached with `client`).
+    /// (`path`), a server (`url`, signed in with the vault secret `auth` names), Google Drive
+    /// (its `file`, or a new file `name` in a `folder`, reached with `client`) or OneDrive
+    /// (the same in its `drive`, or the `link` a person pasted before Graph says what it is,
+    /// with the `address` Graph gives).
     closed SharedLocation {
-        required { kind "kind": String => "'folder' | 'url' | 'drive'" }
+        required { kind "kind": String => "'folder' | 'url' | 'drive' | 'onedrive'" }
         optional {
             path "path": String => "string",
             url "url": String => "string",
@@ -18,17 +21,24 @@ payload! {
             folder "folder": String => "string",
             name "name": String => "string",
             resource_key "resourceKey": String => "string",
+            drive "drive": String => "string",
+            link "link": String => "string",
+            address "address": String => "string",
             client "client": SharedCloudClient => "SharedCloudClient",
         }
     }
 }
 
 payload! {
-    /// The person's own OAuth client of Google, to reach every file of their Drive; its
-    /// secret is in the vault under `secretName`.
+    /// The person's own OAuth client: of Google, to reach every file of their Drive (its
+    /// secret is in the vault under `secretName`), or of Microsoft, registered in the
+    /// directory (`tenant`) of their organization.
     closed SharedCloudClient {
         required { id "id": String => "string" }
-        optional { secret_name "secretName": String => "string" }
+        optional {
+            secret_name "secretName": String => "string",
+            tenant "tenant": String => "string",
+        }
     }
 }
 
@@ -66,7 +76,8 @@ payload! {
 }
 
 payload! {
-    /// `shared.list`: the shared collections of a folder of Google Drive.
+    /// `shared.list`: the shared collections of a folder of Google Drive, or what a link of
+    /// OneDrive names (with the shared collections of a folder).
     closed SharedListPayload {
         required { location "location": SharedLocation => "SharedLocation" }
         optional { workspace "workspace": String => "string" }
@@ -74,25 +85,27 @@ payload! {
 }
 
 payload! {
-    /// `shared.drive.signin`: the sign-in to Google Drive in the system browser, with
-    /// Google's file picker on the files or the folder to `pick`.
+    /// `shared.drive.signin`: the sign-in to Google Drive (or to OneDrive, its `provider`)
+    /// in the system browser, with Google's file picker on the files or the folder to `pick`.
     closed SharedDriveSignInPayload {
         required { pick "pick": Vec<String> => "readonly string[]" }
         optional {
             workspace "workspace": String => "string",
             folder "folder": bool => "boolean",
+            provider "provider": String => "'drive' | 'onedrive'",
             open_browser "openBrowser": bool => "boolean",
         }
     }
 }
 
 payload! {
-    /// `shared.signin`: signs in to Google Drive for the link of a file or a folder
-    /// (`drive`) or for a collection already shared there.
+    /// `shared.signin`: signs in to Google Drive or OneDrive for the link of a file or a
+    /// folder (`drive`, `onedrive`) or for a collection already shared there.
     closed SharedSignInPayload {
         required { workspace "workspace": String => "string" }
         optional {
             drive "drive": String => "string",
+            onedrive "onedrive": String => "string",
             collection "collection": String => "string",
             client "client": SharedCloudClient => "SharedCloudClient",
             open_browser "openBrowser": bool => "boolean",
@@ -111,8 +124,8 @@ payload! {
 payload! {
     /// `shared.share`: writes a collection, and the environments chosen, to a new file that
     /// the team will keep in sync, in a folder (`path`), on a server (`url`) or in a folder of
-    /// Google Drive (`drive`, its link); sealed with a new team key when `encrypt` is not
-    /// `false`.
+    /// Google Drive or OneDrive (`drive`, `onedrive`: its link); sealed with a new team key
+    /// when `encrypt` is not `false`.
     closed SharedSharePayload {
         required {
             workspace "workspace": String => "string",
@@ -123,6 +136,7 @@ payload! {
             url "url": String => "string",
             credential "credential": SharedCredential => "SharedCredential",
             drive "drive": String => "string",
+            onedrive "onedrive": String => "string",
             client "client": SharedCloudClient => "SharedCloudClient",
             picked "picked": Vec<String> => "readonly string[]",
             encrypt "encrypt": bool => "boolean",
@@ -133,9 +147,9 @@ payload! {
 
 payload! {
     /// `shared.link`: brings a shared collection into the workspace from a folder (`path`),
-    /// a server (`url`) or Google Drive (`drive`, the link of a file or of a folder whose
-    /// collections all come in, with the files `picked` in Google's file picker), opened with
-    /// the team `key` pasted when it is sealed.
+    /// a server (`url`), Google Drive (`drive`, the link of a file or of a folder whose
+    /// collections all come in, with the files `picked` in Google's file picker) or OneDrive
+    /// (`onedrive`, the same), opened with the team `key` pasted when it is sealed.
     closed SharedLinkPayload {
         required { workspace "workspace": String => "string" }
         optional {
@@ -143,6 +157,7 @@ payload! {
             url "url": String => "string",
             credential "credential": SharedCredential => "SharedCredential",
             drive "drive": String => "string",
+            onedrive "onedrive": String => "string",
             client "client": SharedCloudClient => "SharedCloudClient",
             picked "picked": Vec<String> => "readonly string[]",
             key "key": String => "string",

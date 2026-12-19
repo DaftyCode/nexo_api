@@ -1,4 +1,5 @@
 import { ApiPort, FilePort } from '../ports';
+import { WRONG_PASSWORD } from '../../domain/export-choice';
 import {
   BRUNO_MAX_FILES,
   brunoFile,
@@ -7,8 +8,8 @@ import {
 } from '../../domain/import-report';
 import { WorkspaceDocument } from '../../domain/models';
 import { toVariableRows } from '../../domain/variables';
-import { ARCHIVE_MAX, fileName, workspaceArchive } from '../../domain/workspace-archive';
-import { zipArchive } from '../../domain/zip';
+import { ARCHIVE_MAX } from '../../domain/workspace-archive';
+import { ImportPasswords } from './import-passwords';
 import { createDocument } from './types';
 import { VariableCases } from './variables';
 
@@ -25,6 +26,10 @@ interface Imported {
 interface ImportResult extends Imported {
   more?: Imported[];
   report?: unknown;
+  /** The file seals secrets that came without the password. */
+  sealedSecrets?: boolean;
+  /** Secrets of the vault the file brought that the vault has with another value. */
+  secretsKept?: string[];
 }
 /** What is imported: pasted content, the files of a Bruno folder or a ZIP in base64. */
 export interface ImportInput {
@@ -33,31 +38,62 @@ export interface ImportInput {
   archive?: string;
 }
 
+function wrongPassword(error: unknown) {
+  return error instanceof Error && error.message === WRONG_PASSWORD;
+}
+
 /**
- * Imports and exports: what other tools and Nexo export, a Bruno collection folder, a ZIP
- * of documents and the export of a whole workspace.
+ * Imports: what other tools and Nexo export, a Bruno collection folder and a ZIP of
+ * documents, such as the export of a whole workspace.
  */
 export class ImportCases {
   constructor(
     private readonly api: ApiPort,
     private readonly files: FilePort,
     private readonly variables: VariableCases,
+    readonly passwords = new ImportPasswords(),
   ) {}
 
   /**
    * Imports a collection, environment or definition, the export of another API client
    * with the environments that came with it, or every document of a ZIP; returns the first
-   * document and, when the engine gives one, the report of what came and what did not.
+   * document and, when the engine gives one, the report of what came and what did not. The
+   * secrets a Nexo export seals come with the password the person gives (`unsealed` says
+   * whether they stayed out), and those the vault already has with another value stay as
+   * they were (`secretsKept`).
    */
   async import(workspace: string, input: ImportInput) {
-    const result = await this.api.execute<ImportResult>('import', {
+    const { result, unsealed } = await this.opened(input);
+    const document = await this.place(workspace, result);
+    for (const more of result.more ?? []) await this.place(workspace, more);
+    return {
+      document,
+      report: readImportReport(result.report),
+      unsealed,
+      secretsKept: result.secretsKept ?? [],
+    };
+  }
+  /** What the engine read, with the secrets it sealed opened when the person can. */
+  private async opened(input: ImportInput) {
+    const result = await this.read(input);
+    if (!result.sealedSecrets) return { result, unsealed: false };
+    for (let wrong = false; ; wrong = true) {
+      const password = await this.passwords.ask(wrong);
+      if (password === undefined) return { result, unsealed: true };
+      try {
+        return { result: await this.read(input, password), unsealed: false };
+      } catch (error) {
+        if (!wrongPassword(error)) throw error;
+      }
+    }
+  }
+  private read(input: ImportInput, password?: string) {
+    return this.api.execute<ImportResult>('import', {
       content: input.content ?? '',
       ...(input.files ? { files: input.files } : {}),
       ...(input.archive ? { archive: input.archive } : {}),
+      ...(password === undefined ? {} : { password }),
     });
-    const document = await this.place(workspace, result);
-    for (const more of result.more ?? []) await this.place(workspace, more);
-    return { document, report: readImportReport(result.report) };
   }
   /**
    * Imported globals join the workspace's, whose variables with the same key they replace;
@@ -111,25 +147,5 @@ export class ImportCases {
     return document.value === null || document.value === undefined
       ? this.api.document(document.id)
       : Promise.resolve(document);
-  }
-  /** Downloads a collection or environment as JSON; returns the name of the file. */
-  export(document: WorkspaceDocument) {
-    const name = `${document.name.replace(/[^\w .-]/g, '_')}.${document.kind === 'environment' ? 'environment' : 'collection'}.json`;
-    this.files.download(name, JSON.stringify(document.value, null, 2));
-    return name;
-  }
-  /**
-   * Downloads every collection and environment of a workspace, and its globals, as one ZIP
-   * named after it; returns the name of the file.
-   */
-  async exportWorkspace(workspace: string, name: string) {
-    const listed = (await this.api.documents(workspace)).filter((document) =>
-      ['collection', 'environment', 'globals'].includes(document.kind),
-    );
-    const files = workspaceArchive(await Promise.all(listed.map((d) => this.loaded(d))));
-    if (!files.length) throw new Error('This workspace has no collections or environments');
-    const file = `${fileName(name)}.zip`;
-    this.files.download(file, new Blob([zipArchive(files)], { type: 'application/zip' }));
-    return file;
   }
 }

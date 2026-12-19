@@ -1,20 +1,14 @@
 @if (state.oauth2SignIn(); as signIn) {
+  @let title =
+    signIn.provider === 'onedrive'
+      ? 'Sign in to OneDrive'
+      : signIn.systemBrowser
+        ? 'Sign in to Google Drive'
+        : 'Sign in with OAuth 2.0';
   <div class="modal-backdrop">
-    <section
-      class="modal"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="
-        (signIn.systemBrowser ? 'Sign in to Google Drive' : 'Sign in with OAuth 2.0') | transloco
-      "
-    >
+    <section class="modal" role="dialog" aria-modal="true" [attr.aria-label]="title | transloco">
       <div class="modal-heading">
-        <h2>
-          {{
-            (signIn.systemBrowser ? 'Sign in to Google Drive' : 'Sign in with OAuth 2.0')
-              | transloco
-          }}
-        </h2>
+        <h2>{{ title | transloco }}</h2>
       </div>
       <p role="status">
         @if (signIn.window) {

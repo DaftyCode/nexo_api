@@ -1,5 +1,14 @@
 import { CollectionItem } from './models';
-import { driveLink, isSharedFile, itemAt, pathOf, sharedFileName, sharedPath } from './shared';
+import {
+  cloudLink,
+  driveLink,
+  isSharedFile,
+  itemAt,
+  oneDriveLink,
+  pathOf,
+  sharedFileName,
+  sharedPath,
+} from './shared';
 
 describe('the collections shared by the team', () => {
   it('names the file of a collection and keeps to its extension', () => {
@@ -43,5 +52,46 @@ describe('the collections shared by the team', () => {
     expect(driveLink('https://drive.google.com/open')).toBeUndefined();
     expect(driveLink(`https://drive.google.com/drive/my-drive`)).toBeUndefined();
     expect(driveLink('not a link')).toBeUndefined();
+  });
+
+  it('reads the links of OneDrive and SharePoint as the backend does', () => {
+    for (const [link, target] of [
+      ['https://1drv.ms/f/s!AmB2c3D4e5F6g7H8', 'folder'],
+      ['https://1drv.ms/u/c/0123456789abcdef/EaBcDeF', 'file'],
+      ['https://contoso-my.sharepoint.com/:f:/g/personal/ana_contoso_com/EaBc?e=x1Y2z3', 'folder'],
+      ['https://contoso.sharepoint.com/:u:/s/Team/EaBcDeF?e=4Gh', 'file'],
+      ['https://onedrive.live.com/?id=ABC%21123&cid=ABC', undefined],
+      [
+        'https://contoso.sharepoint.com/sites/Team/Shared%20Documents/api.nexo-collection',
+        undefined,
+      ],
+    ] as const)
+      expect(oneDriveLink(` ${link} `), link).toEqual(
+        target ? { url: link, target } : { url: link },
+      );
+    for (const text of [
+      '',
+      'http://1drv.ms/f/s!AmB2c3D4e5F6g7H8',
+      '1drv.ms/f/s!AmB2c3D4e5F6g7H8',
+      'https://1drv.ms.evil.test/f/s!Am',
+      'https://evil.test/1drv.ms/f/s!Am',
+      'https://sharepoint.com/:f:/s/Team/x',
+      'https://a.b.sharepoint.com/:f:/s/Team/x',
+      'https://user@contoso.sharepoint.com/:f:/s/Team/x',
+      'https://contoso.sharepoint.com:443/:f:/s/Team/x',
+      'https://onedrive.live.com/',
+      'https://onedrive.live.com',
+      'https://1drv.ms/f/s!Am B2',
+      'https://drive.google.com/drive/folders/138LlbKjus1nS5Yw2pgRG3av5XHhwXq7l',
+      `https://1drv.ms/f/${'a'.repeat(2048)}`,
+    ])
+      expect(oneDriveLink(text), text).toBeUndefined();
+  });
+
+  it('reads the link of the cloud chosen', () => {
+    const folder = 'https://drive.google.com/drive/folders/138LlbKjus1nS5Yw2pgRG3av5XHhwXq7l';
+    expect(cloudLink('drive', folder)?.target).toBe('folder');
+    expect(cloudLink('onedrive', folder)).toBeUndefined();
+    expect(cloudLink('onedrive', 'https://1drv.ms/f/s!Am')?.target).toBe('folder');
   });
 });

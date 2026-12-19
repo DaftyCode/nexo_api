@@ -1,0 +1,79 @@
+@let drive = cloud() === 'drive';
+<label class="field"
+  >{{
+    (drive
+      ? sharing()
+        ? 'Link of the folder in Google Drive'
+        : 'Link of the file or folder in Google Drive'
+      : sharing()
+        ? 'Link of the folder in OneDrive'
+        : 'Link of the file or folder in OneDrive'
+    ) | transloco
+  }}<input
+    [formField]="fields().cloud"
+    spellcheck="false"
+    autocomplete="off"
+    [placeholder]="example()"
+/></label>
+@if (fields().cloud().value().trim() && !link()) {
+  <p class="muted" role="status">
+    {{
+      (drive
+        ? 'Paste the link of a file or a folder of Google Drive (Share → Copy link)'
+        : 'Paste the link of a file or a folder of OneDrive or SharePoint (Share → Copy link)'
+      ) | transloco
+    }}
+  </p>
+} @else if (sharing() && link()?.target === 'file') {
+  <p class="muted" role="status">
+    {{
+      (drive
+        ? 'Share in a folder of Google Drive: paste the link of the folder'
+        : 'Share in a folder of OneDrive: paste the link of the folder'
+      ) | transloco
+    }}
+  </p>
+}
+<p class="muted">
+  {{
+    (drive
+      ? ownClient()
+        ? 'shared.drive.hint.own'
+        : 'shared.drive.hint'
+      : ownClient()
+        ? 'shared.onedrive.hint.own'
+        : 'shared.onedrive.hint'
+    ) | transloco
+  }}
+</p>
+@if (error(); as error) {
+  <p class="global-alert" role="alert">{{ error | transloco }}</p>
+}
+<details class="shared-guide">
+  <summary>
+    {{ (drive ? 'Your own Google client' : 'Your own Microsoft client') | transloco }}
+  </summary>
+  <p class="muted">{{ (drive ? 'shared.drive.own' : 'shared.onedrive.own') | transloco }}</p>
+  <label class="field"
+    >{{ 'Client ID' | transloco
+    }}<input [formField]="fields().clientId" spellcheck="false" autocomplete="off"
+  /></label>
+  @if (drive) {
+    <label class="field"
+      >{{ 'Client secret' | transloco
+      }}<input type="password" [formField]="fields().clientSecret" autocomplete="off"
+    /></label>
+  } @else {
+    <label class="field"
+      >{{ 'Directory (tenant)' | transloco
+      }}<input
+        [formField]="fields().tenant"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="common"
+    /></label>
+  }
+  <button type="button" class="button small" (click)="saveClient()">
+    {{ 'Save the client' | transloco }}
+  </button>
+</details>

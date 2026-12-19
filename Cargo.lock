@@ -4155,7 +4155,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nexo-application"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4170,7 +4170,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-desktop"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "nexo-domain",
  "nexo-server",
@@ -4187,7 +4187,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-domain"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -4196,7 +4196,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-cassandra"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4209,7 +4209,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-drill"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "nexo-driver-sdk",
@@ -4219,7 +4219,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-elastic"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4232,7 +4232,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-files"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "calamine",
@@ -4245,7 +4245,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-hive"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4256,7 +4256,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-ignite"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "nexo-driver-sdk",
@@ -4268,7 +4268,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-mongodb"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4285,7 +4285,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-mssql"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4303,7 +4303,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-mysql"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4315,7 +4315,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-postgres"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4334,7 +4334,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-redis"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4347,7 +4347,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-sdk"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4366,7 +4366,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-sqlite"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "nexo-driver-sdk",
@@ -4377,7 +4377,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-driver-test"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "nexo-application",
@@ -4390,7 +4390,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-engine"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4441,7 +4441,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-http"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "axum",
  "nexo-application",
@@ -4456,7 +4456,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-infrastructure"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -4474,7 +4474,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-modules"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -4496,7 +4496,7 @@ dependencies = [
 
 [[package]]
 name = "nexo-server"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "axum",
  "base64 0.23.1",

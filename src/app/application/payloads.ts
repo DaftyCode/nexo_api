@@ -126,7 +126,7 @@ export interface AiToolResult {
 }
 
 export interface SharedLocation {
-  kind: 'folder' | 'url' | 'drive';
+  kind: 'folder' | 'url' | 'drive' | 'onedrive';
   path?: string;
   url?: string;
   auth?: {
@@ -138,6 +138,9 @@ export interface SharedLocation {
   folder?: string;
   name?: string;
   resourceKey?: string;
+  drive?: string;
+  link?: string;
+  address?: string;
   client?: SharedCloudClient;
 }
 
@@ -150,6 +153,7 @@ export interface SharedCredential {
 export interface SharedCloudClient {
   id: string;
   secretName?: string;
+  tenant?: string;
 }
 
 export interface RequestPayload {
@@ -204,6 +208,24 @@ export interface ImportPayload {
   workspace?: string;
   files?: readonly { path: string; content: string }[];
   archive?: string;
+  password?: string;
+}
+
+export interface ExportPlanPayload {
+  workspace: string;
+  documents: readonly string[];
+}
+
+export interface ExportBuildPayload {
+  workspace: string;
+  documents: readonly string[];
+  include: readonly string[];
+  password?: string;
+}
+
+export interface ExportSealPayload {
+  password: string;
+  contents: readonly unknown[];
 }
 
 export interface ApiInspectPayload {
@@ -519,6 +541,7 @@ export interface SharedDriveSignInPayload {
   pick: readonly string[];
   workspace?: string;
   folder?: boolean;
+  provider?: 'drive' | 'onedrive';
   openBrowser?: boolean;
 }
 
@@ -529,6 +552,7 @@ export interface SharedSharePayload {
   url?: string;
   credential?: SharedCredential;
   drive?: string;
+  onedrive?: string;
   client?: SharedCloudClient;
   picked?: readonly string[];
   encrypt?: boolean;
@@ -541,6 +565,7 @@ export interface SharedLinkPayload {
   url?: string;
   credential?: SharedCredential;
   drive?: string;
+  onedrive?: string;
   client?: SharedCloudClient;
   picked?: readonly string[];
   key?: string;
@@ -549,6 +574,7 @@ export interface SharedLinkPayload {
 export interface SharedSignInPayload {
   workspace: string;
   drive?: string;
+  onedrive?: string;
   collection?: string;
   client?: SharedCloudClient;
   openBrowser?: boolean;
@@ -1294,6 +1320,9 @@ export interface OperationPayloads {
   'run.pause': IdPayload;
   'run.resume': IdPayload;
   import: ImportPayload;
+  'export.plan': ExportPlanPayload;
+  'export.build': ExportBuildPayload;
+  'export.seal': ExportSealPayload;
   'api.inspect': ApiInspectPayload;
   'api.diff': ApiDiffPayload;
   codegen: CodegenPayload;

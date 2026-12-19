@@ -10,43 +10,12 @@ import {
 } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import { NATIVE_FILES } from '../composition/providers';
-import { SharedPlace, driveLink, sharedFileName, sharedPath } from '../domain/shared';
+import { SharedPlace, cloudLink, sharedFileName, sharedPath } from '../domain/shared';
+import { SharedCloud } from './shared-cloud';
+import { emptySharedForm } from './shared-form';
 import { SharedState } from './shared-state';
 import { WorkspaceState, success } from './workspace-state';
 import { MessagePipe } from './message-pipe';
-
-/** What the dialog's fields hold. */
-interface SharedForm {
-  /** A file in a synced folder or on a network drive, on a server, or in Google Drive. */
-  where: 'folder' | 'url' | 'drive';
-  path: string;
-  url: string;
-  /** The link of a file or a folder of Google Drive. */
-  drive: string;
-  /** The person's own Google client. */
-  clientId: string;
-  clientSecret: string;
-  scheme: 'none' | 'basic' | 'bearer';
-  user: string;
-  secret: string;
-  key: string;
-  encrypt: boolean;
-  environments: string[];
-}
-const empty = (): SharedForm => ({
-  where: 'folder',
-  path: '',
-  url: '',
-  drive: '',
-  clientId: '',
-  clientSecret: '',
-  scheme: 'none',
-  user: '',
-  secret: '',
-  key: '',
-  encrypt: true,
-  environments: [],
-});
 
 /**
  * The dialog of the collections shared by the team (C-01): bringing one in from its file
@@ -56,7 +25,7 @@ const empty = (): SharedForm => ({
  * mode says how sharing works.
  */
 @Component({
-  imports: [MessagePipe, TranslocoPipe, FormField],
+  imports: [MessagePipe, TranslocoPipe, FormField, SharedCloud],
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-shared-dialog',
   templateUrl: './shared-dialog.html',
@@ -67,17 +36,13 @@ export class SharedDialog {
   protected readonly state = inject(WorkspaceState);
   private readonly files = inject(NATIVE_FILES, { optional: true });
   protected readonly chooses = !!this.files?.available;
-  protected readonly model = signal<SharedForm>(empty());
+  protected readonly model = signal(emptySharedForm());
   protected readonly fields = form(this.model);
   protected readonly error = signal('');
   /** The team key of a collection just shared, or asked for again. */
   protected readonly key = signal('');
-  /** The collections of a folder of Google Drive that could not come in. */
+  /** The collections of a folder of a cloud that could not come in. */
   protected readonly skipped = signal<string[]>([]);
-  /** Whether the person's own Google client is the one Nexo signs in with. */
-  protected readonly ownClient = signal(false);
-  /** What the link of Google Drive names, when it is one. */
-  protected readonly drive = computed(() => driveLink(this.model().drive));
   protected readonly collection = computed(() => {
     const dialog = this.shared.dialog();
     const id = dialog && 'collection' in dialog ? dialog.collection : '';
@@ -86,21 +51,22 @@ export class SharedDialog {
   protected readonly link = computed(() =>
     this.shared.byCollection().get(this.collection()?.id ?? ''),
   );
-  /** The file, the server or the link of Drive (a folder, to share) is said. */
+  /** The file, the server or the link of a cloud (a folder, to share) is said. */
   protected readonly ready = computed(() => {
     const model = this.model();
-    if (model.where === 'drive') {
-      const link = this.drive();
-      return !!link && (this.shared.dialog()?.mode !== 'share' || link.target === 'folder');
+    if (model.where === 'drive' || model.where === 'onedrive') {
+      const link = cloudLink(model.where, model.cloud);
+      return !!link && (this.shared.dialog()?.mode !== 'share' || link.target !== 'file');
     }
     return !!(model.where === 'url' ? model.url : model.path).trim();
   });
 
   /** Where the file is, with how Nexo signs in to its server. */
   private place(): SharedPlace {
-    const { where, path, url, drive, scheme, user, secret } = this.model();
+    const { where, path, url, cloud, scheme, user, secret } = this.model();
     if (where === 'folder') return { path: sharedPath(path) };
-    if (where === 'drive') return { drive: drive.trim() };
+    if (where === 'drive') return { drive: cloud.trim() };
+    if (where === 'onedrive') return { onedrive: cloud.trim() };
     return {
       url: url.trim(),
       ...(scheme === 'none' ? {} : { credential: { scheme, user: user.trim(), secret } }),
@@ -115,12 +81,9 @@ export class SharedDialog {
         this.key.set('');
         this.skipped.set([]);
         const name = this.collection()?.name;
-        const client = this.shared.googleClient();
-        this.ownClient.set(!!client);
         this.model.set({
-          ...empty(),
+          ...emptySharedForm(),
           path: dialog?.mode === 'share' && name ? sharedFileName(name) : '',
-          clientId: client?.id ?? '',
         });
       });
     });
@@ -171,20 +134,7 @@ export class SharedDialog {
     });
   }
 
-  /** Keeps the person's own Google client (its secret in the vault), or forgets it. */
-  protected saveClient() {
-    return this.attempt(async () => {
-      const { clientId, clientSecret } = this.model();
-      await this.shared.saveGoogleClient(clientId, clientSecret);
-      this.ownClient.set(!!clientId.trim());
-      this.model.update((model) => ({ ...model, clientSecret: '' }));
-      this.state.tell(
-        success(clientId.trim() ? 'Your Google client is saved' : "Nexo's Google client is used"),
-      );
-    });
-  }
-
-  /** Signs in to Google Drive again for the collection, then reloads it. */
+  /** Signs in to its cloud again for the collection, then reloads it. */
   protected signIn() {
     return this.attempt(async () => {
       await this.shared.signIn(this.collection()!.id);
