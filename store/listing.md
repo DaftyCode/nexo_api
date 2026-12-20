@@ -12,7 +12,7 @@ Nexo API is a fast, open source workspace for building, organizing and testing A
 
 Send HTTP and GraphQL requests, organize them in collections and folders, switch between environments and keep your secrets encrypted on your device. Write pre-request and test scripts, run whole collections with data files and check every assertion. Connect to WebSocket, Socket.IO, MQTT, Kafka and gRPC services, browse and edit MongoDB databases, work with PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch and more in a SQL editor, ask an AI assistant about your requests and queries, spin up local mock servers and query JSON or CSV datasets with SQL.
 
-Nexo API has no accounts, no cloud of its own and no telemetry: your collections, environments and history stay on your computer. Requests go only where you send them, and a collection leaves it only when you share it with your team, through your own synced folder, WebDAV server or Google Drive.
+Nexo API has no accounts, no cloud of its own and no telemetry: your collections, environments and history stay on your computer. Requests go only where you send them, and a collection leaves it only when you share it with your team, through your own synced folder, WebDAV server, Google Drive or OneDrive.
 
 It is built with Rust and Tauri, so it starts quickly and uses little memory, and it is free and open source under the MIT license.
 
@@ -29,18 +29,18 @@ It is built with Rust and Tauri, so it starts quickly and uses little memory, an
 - MongoDB: explorer, aggregations, schema, indexes, shell, SQL, import/export and compare, signing in with SCRAM, X.509 or OIDC
 - PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch, Drill, Hive, Ignite and files with DuckDB: navigator, SQL editor, data grid, structure editor, data transfer, compare and sync, ER diagrams, session and lock managers and server dashboards
 - AI assistant run inside Nexo on your GPU, or with your own key for Anthropic, OpenAI, Google or compatible servers
-- Collections shared with your team through a synced folder, a WebDAV server or Google Drive, encrypted with a team key
+- Collections shared with your team through a synced folder, a WebDAV server, Google Drive or OneDrive, encrypted with a team key
 - Local mock servers and SQL queries over JSON/CSV datasets
 - Import cURL, OpenAPI/Swagger, HAR, portable collections, Insomnia, Bruno, Hoppscotch and Thunder Client; export a whole workspace as a ZIP; generate code in 8 languages
 - Works offline, without an account; English and Spanish; four visual themes
 
 ### What's new in this version
 
-Nexo API 1.0.5 shares collections in OneDrive too, exports values and secrets sealed with a password, and gets OAuth 2.0 tokens by itself.
+Nexo API 1.0.6 brings your Postman collections from a Google Drive or OneDrive folder and shares them with your team as Nexo collections.
 
-- Paste the link of a Google Drive or OneDrive file or folder when you share or bring in a collection; Nexo signs in in your browser with its own clients, with nothing to set up. SharePoint and work or school accounts work too.
-- Export asks which values of variables and which secrets go with it, none ticked. The secrets you tick go sealed with a password you write; the import asks for it and puts them back, hidden. Your own sign-ins and tokens never go.
-- Sending a request or running a collection gets its OAuth 2.0 token when it has none or it expired, and opens the sign-in only when the flow asks for one.
+- A Google Drive or OneDrive folder brings its Postman collections too: each is shared as a Nexo collection next to it, masked and sealed with the team key. The Postman file is left as it was.
+- When Nexo makes a new team key for them, it shows it once so you can give it to your team. Your teammates then bring in the Nexo collections, never the Postman files again.
+- In Google Drive, the collections you pick inside a folder come in by their names, and each one that cannot come in says why, such as the team key it needs.
 
 ### Search terms
 
@@ -73,7 +73,7 @@ Nexo API es un espacio de trabajo rápido y de código abierto para crear, organ
 
 Envía peticiones HTTP y GraphQL, organízalas en colecciones y carpetas, cambia de entorno con un clic y guarda tus secretos cifrados en tu dispositivo. Escribe scripts previos y de pruebas, ejecuta colecciones completas con archivos de datos y comprueba cada aserción. Conéctate a servicios WebSocket, Socket.IO, MQTT, Kafka y gRPC, explora y edita bases de datos MongoDB, trabaja con PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch y más en un editor SQL, pregunta a un asistente de IA por tus peticiones y consultas, arranca servidores mock locales y consulta datasets JSON o CSV con SQL.
 
-Nexo API no tiene cuentas, ni nube propia, ni telemetría: tus colecciones, entornos e historial se quedan en tu equipo. Las peticiones solo van adonde tú las envías, y una colección solo sale cuando la compartes con tu equipo, por tu propia carpeta sincronizada, tu servidor WebDAV o tu Google Drive.
+Nexo API no tiene cuentas, ni nube propia, ni telemetría: tus colecciones, entornos e historial se quedan en tu equipo. Las peticiones solo van adonde tú las envías, y una colección solo sale cuando la compartes con tu equipo, por tu propia carpeta sincronizada, tu servidor WebDAV, tu Google Drive o tu OneDrive.
 
 Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y es gratuito y de código abierto con licencia MIT.
 
@@ -90,18 +90,18 @@ Está hecho con Rust y Tauri, así que arranca rápido y consume poca memoria, y
 - MongoDB: explorador, agregaciones, esquema, índices, shell, SQL, importar/exportar y comparar, con inicio de sesión SCRAM, X.509 u OIDC
 - PostgreSQL, SQL Server, MySQL, MariaDB, SQLite, Cassandra, Redis, Elasticsearch, Drill, Hive, Ignite y ficheros con DuckDB: navegador, editor SQL, rejilla de datos, editor de estructura, transferencia de datos, comparar y sincronizar, diagramas ER, gestores de sesiones y bloqueos y paneles del servidor
 - Asistente de IA que funciona dentro de Nexo en tu GPU, o con tu propia clave de Anthropic, OpenAI, Google o servidores compatibles
-- Colecciones compartidas con tu equipo por una carpeta sincronizada, un servidor WebDAV o Google Drive, cifradas con una clave de equipo
+- Colecciones compartidas con tu equipo por una carpeta sincronizada, un servidor WebDAV, Google Drive u OneDrive, cifradas con una clave de equipo
 - Servidores mock locales y consultas SQL sobre datasets JSON/CSV
 - Importa cURL, OpenAPI/Swagger, HAR, colecciones portables, Insomnia, Bruno, Hoppscotch y Thunder Client; exporta un workspace entero en un ZIP; genera código en 8 lenguajes
 - Funciona sin conexión y sin cuenta; en español e inglés; cuatro temas visuales
 
 ### Novedades de esta versión
 
-Nexo API 1.0.5 comparte colecciones también en OneDrive, exporta valores y secretos sellados con una contraseña y obtiene solo los tokens de OAuth 2.0.
+Nexo API 1.0.6 trae tus colecciones de Postman desde una carpeta de Google Drive u OneDrive y las comparte con tu equipo como colecciones de Nexo.
 
-- Pega el enlace de un archivo o una carpeta de Google Drive u OneDrive al compartir o traer una colección; Nexo inicia sesión en tu navegador con sus propios clientes, sin configurar nada. También con SharePoint y cuentas profesionales o educativas.
-- Exportar pregunta qué valores de variables y qué secretos van, ninguno marcado. Los secretos que marques salen sellados con una contraseña que escribes; la importación la pide y los deja en su sitio, ocultos. Tus inicios de sesión y tus tokens no salen nunca.
-- Al enviar una petición o ejecutar una colección se obtiene su token de OAuth 2.0 cuando no lo tiene o caducó, y el inicio de sesión se abre solo cuando el flujo lo pide.
+- Una carpeta de Google Drive u OneDrive trae también sus colecciones de Postman: cada una se comparte como colección de Nexo a su lado, sellada con la clave de equipo. El archivo de Postman no cambia.
+- Cuando Nexo crea una clave de equipo nueva para ellas, te la enseña una vez para dársela a tu equipo. Tus compañeros traen después las colecciones de Nexo, nunca otra vez los archivos de Postman.
+- En Google Drive, las colecciones que eliges dentro de una carpeta llegan con su nombre, y cada una que no puede llegar dice por qué, como la clave de equipo que necesita.
 
 ### Términos de búsqueda
 
