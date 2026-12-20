@@ -211,3 +211,36 @@ async fn sharing_in_a_folder_creates_its_file_once() {
     wrong["location"]["name"] = json!("Shop.json");
     assert!(engine.onedrive_write(&wrong).await.is_err());
 }
+
+#[tokio::test]
+async fn a_collection_of_postman_is_listed_and_read_with_its_name_and_folder() {
+    let (engine, _data, graph) = signed_in(3_600_000).await;
+    let exported = json!({"info": {"name": "Europha",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"}, "item": []});
+    {
+        let mut graph = graph.lock().unwrap();
+        graph.folder(FOLDER);
+        graph.put(FILE, "Team.nexo-collection", FOLDER, &plain("/a"));
+        let bytes = serde_json::to_vec(&exported).unwrap();
+        graph.put("file-2", "Europha.postman_collection.json", FOLDER, &bytes);
+    }
+    let folder = json!({"location": {"kind": "onedrive", "drive": DRIVE, "folder": FOLDER},
+                        "resolvedClient": client()});
+    let listed = engine.onedrive_list(&folder).await.unwrap();
+    let names: Vec<&str> = listed["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| file["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert!(names.contains(&"Europha.postman_collection.json"));
+    let read = engine.onedrive_read(&at("file-2")).await.unwrap();
+    assert_eq!(read["converted"], true);
+    assert_eq!(read["content"]["collection"]["info"]["name"], "Europha");
+    assert_eq!(read["name"], "Europha.postman_collection.json");
+    assert_eq!(
+        (read["parent"].clone(), read["drive"].clone()),
+        (json!(FOLDER), json!(DRIVE))
+    );
+}

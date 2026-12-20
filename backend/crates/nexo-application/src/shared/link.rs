@@ -1,7 +1,10 @@
 //! Bringing a shared collection into a workspace (from a folder, a server, Google Drive or
 //! OneDrive, and every collection of a folder of either), and keeping one side of what both
 //! people changed.
-use super::{content::locked, drive, location, new_id, onedrive, place, share::given_auth, text};
+use super::{
+    content::locked, convert::Keys, drive, location, new_id, onedrive, place, share::given_auth,
+    text,
+};
 use crate::{Application, operations::Operation};
 use nexo_domain::{Document, DocumentId, DocumentKind, Error, Result, WorkspaceId, shared};
 use serde_json::{Map, Value, json};
@@ -66,20 +69,24 @@ impl Application {
                 "This shared collection is already in this workspace"
             )));
         }
-        let key = given_key(payload)?;
-        let collection = self.link_one(workspace, payload, where_from, &key).await?;
-        Ok(json!({"collection": collection}))
+        let mut keys = Keys::new(given_key(payload)?, true);
+        let collection = self
+            .link_one(workspace, payload, where_from, &mut keys)
+            .await?;
+        Ok(json!({"collection": collection, "key": keys.made, "converted": keys.converted}))
     }
 
     /// Reads the shared collection at `where_from` and keeps it in the workspace, with its
-    /// team key and the credential of its server in the vault.
+    /// team key and the credential of its server in the vault. A collection of another
+    /// client is shared next to it, sealed with `keys`.
     pub(super) async fn link_one(
         &self,
         workspace: &WorkspaceId,
         payload: &Map<String, Value>,
         mut where_from: Value,
-        key: &Option<String>,
+        keys: &mut Keys,
     ) -> Result<String> {
+        let key = &keys.opens;
         let read = self
             .executor
             .execute(
@@ -98,6 +105,10 @@ impl Application {
         if read["locked"] == true {
             return Err(locked());
         }
+        if read["converted"] == true {
+            return self.convert(workspace, &where_from, &read, keys).await;
+        }
+        let key = &keys.opens;
         let content = read["content"].clone();
         let id = new_id()?;
         let name = content["collection"]["info"]["name"]

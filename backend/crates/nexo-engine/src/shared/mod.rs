@@ -2,7 +2,8 @@
 //! a folder (folder.rs), at the URL of a server (remote.rs), in Google Drive (drive/) or in
 //! OneDrive and SharePoint (onedrive/), read in the clear or opened with the team key, and
 //! written only when nobody changed it since the version the application read. Only
-//! `.nexo-collection` files are read or written.
+//! `.nexo-collection` files are written; a collection of another client in a cloud is read
+//! for the application to share it as one (`converted`).
 mod cloud;
 mod drive;
 mod folder;
@@ -61,10 +62,14 @@ fn seal(key: &str, content: &Value) -> Result<Value> {
     Ok(shared::sealed(&hex::encode(nonce), &hex::encode(data)))
 }
 
-/// What a file holds, opened with `resolvedKey` when it is sealed (`locked` without it).
+/// What a file holds, opened with `resolvedKey` when it is sealed (`locked` without it). A
+/// collection of another client (the export of Postman, or any file Nexo imports as a
+/// collection) comes `converted`, for the application to share it as a `.nexo-collection`.
 fn decode(bytes: &[u8], payload: &Value) -> Result<Value> {
-    let file: Value = serde_json::from_slice(bytes)
-        .map_err(|_| Error::Validation(text!("This file is not a collection shared by Nexo")))?;
+    let file = serde_json::from_slice::<Value>(bytes).ok();
+    let Some(file) = file.filter(|file| file.get("nexo").is_some()) else {
+        return converted(bytes);
+    };
     let mut answer = json!({"found": true});
     match shared::read(&file)? {
         Envelope::Plain(content) => {
@@ -80,6 +85,23 @@ fn decode(bytes: &[u8], payload: &Value) -> Result<Value> {
         }
     }
     Ok(answer)
+}
+
+/// The collection of another client a file holds, read as importing it reads it.
+fn converted(bytes: &[u8]) -> Result<Value> {
+    let not_one = || {
+        Error::Validation(text!(
+            "This file is not a collection that Nexo can bring in"
+        ))
+    };
+    let content = std::str::from_utf8(bytes).map_err(|_| not_one())?;
+    let imported =
+        crate::interchange::import(&json!({"content": content})).map_err(|_| not_one())?;
+    if imported["kind"] != "collection" || !imported["value"].is_object() {
+        return Err(not_one());
+    }
+    Ok(json!({"found": true, "encrypted": false, "converted": true,
+              "content": {"collection": imported["value"], "environments": []}}))
 }
 
 /// The bytes of the file of `content`: sealed with `resolvedKey` when there is one.

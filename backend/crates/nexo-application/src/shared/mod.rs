@@ -6,8 +6,9 @@
 //! (`shared.poll`, which only looks at its size and time), both are brought in step (sync.rs).
 //! What both people changed differently waits for the person (`shared.resolve`). The file
 //! may also be in Google Drive (drive/) or in OneDrive and SharePoint (onedrive.rs), reached
-//! through their APIs (C-02).
+//! through their APIs (C-02), where a collection of Postman is shared next to it (convert.rs).
 mod content;
+mod convert;
 mod drive;
 mod join;
 mod link;

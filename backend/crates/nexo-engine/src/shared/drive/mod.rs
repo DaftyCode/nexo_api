@@ -5,8 +5,9 @@
 //! conditional write, so the version is checked just before writing and the revision before
 //! the one written just after: a teammate's change written in between comes back
 //! (`overwritten`) for the application to join, and is never lost. A folder lists its
-//! `.nexo-collection` files (and those picked in it, picked.rs), and sharing in one creates
-//! a file there.
+//! `.nexo-collection` files and the collections of Postman (and those picked in it,
+//! picked.rs), and sharing in one creates a file there. A collection of another client comes
+//! with its name and folder, where the application shares it.
 mod files;
 mod google;
 mod picked;
@@ -73,7 +74,34 @@ impl Engine {
         let mut answer = super::decode(&bytes, payload)?;
         answer["version"] = json!(version);
         answer["file"] = json!(file);
+        if answer["converted"] == true {
+            let (name, parent) = self.drive_origin(&client, &file, key).await?;
+            answer["name"] = json!(name);
+            answer["parent"] = json!(parent);
+        }
         Ok(answer)
+    }
+
+    /// The name of a file and its folder, when Drive tells Nexo: where the shared collection
+    /// made from a collection of another client goes.
+    async fn drive_origin(
+        &self,
+        client: &Client,
+        file: &str,
+        key: Option<&str>,
+    ) -> Result<(String, Option<String>)> {
+        let url = files::address(
+            &format!("/drive/v3/files/{file}"),
+            &[("fields", "name,parents")],
+        )?;
+        let response = self
+            .cloud_call(client, &url, |http, _| {
+                files::with_key(http.get(url.clone()), file, key)
+            })
+            .await?;
+        let item = files::json_of(response).await?;
+        let parent = item["parents"][0].as_str().map(String::from);
+        Ok((item["name"].as_str().unwrap_or_default().to_owned(), parent))
     }
 
     /// `shared.write` in Drive: over the `file` still at version `expected`, or as a new file

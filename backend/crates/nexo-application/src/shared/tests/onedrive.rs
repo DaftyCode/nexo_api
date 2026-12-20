@@ -248,3 +248,24 @@ async fn a_file_no_longer_in_onedrive_is_not_written_again() {
     );
     assert!(executed(&fake, "shared.write").is_empty());
 }
+
+#[tokio::test]
+async fn a_collection_of_postman_in_a_folder_is_shared_next_to_it() {
+    let (application, fake) = shop();
+    links(&fake, FOLDER_LINK, "folder-1", true);
+    let postman = json!({"postman": {"info": {"name": "Europha"}, "item": [request("e1", "/e")]}});
+    let name = "Europha.postman_collection.json";
+    fake.cloud_file("onedrive", "folder-1", "file-1", name, postman);
+    let link = json!({"workspace": "local", "onedrive": FOLDER_LINK});
+    let linked = run(&application, Operation::SharedLink, link)
+        .await
+        .unwrap();
+    assert_eq!(linked["converted"], 1);
+    let shared = fake.shared.lock().unwrap();
+    let files = &shared.folders["folder-1"];
+    let (id, _) = files
+        .iter()
+        .find(|(_, name)| name == "Europha.nexo-collection")
+        .unwrap();
+    assert!(shared.files.contains_key(&format!("onedrive:{id}")));
+}

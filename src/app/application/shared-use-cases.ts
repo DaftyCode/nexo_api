@@ -9,11 +9,17 @@ export interface SharedPoll {
   links: SharedLink[];
 }
 
-/** What bringing in gave: the collection, and for a folder of Drive every one and those not. */
+/**
+ * What bringing in gave: the collection, and for a folder of a cloud every one and those not;
+ * how many collections of Postman were shared as Nexo's next to them, and the new team key
+ * they were sealed with, to give to the team.
+ */
 export interface SharedLinked {
   collection?: string | null;
   collections?: string[];
   skipped?: { name: string; error?: string; errorText?: Message }[];
+  converted?: number;
+  key?: string | null;
 }
 
 /** The preference with the person's own Google client on this device. */
@@ -84,7 +90,9 @@ export class SharedUseCases {
   /**
    * Runs `call`; when Google Drive or OneDrive asks the person to sign in, signs in (picking
    * in Google's file picker the file of the link, or in its folder the collections, or the
-   * folder itself when `sharing` there) and runs it once more with what was picked.
+   * folder itself when `sharing` there) and runs it once more with what was picked. Google
+   * Drive asking again, after the collections were picked, wants the folder: the picker then
+   * lets the person pick it, to add there the collections Nexo shares for those of Postman.
    */
   private async signedIn<T>(
     workspace: string,
@@ -92,23 +100,32 @@ export class SharedUseCases {
     call: (place: SharedPlace) => Promise<T>,
     sharing = false,
   ): Promise<T> {
-    try {
-      return await call(place);
-    } catch (error) {
-      if (failureCode(error) !== 'signin' || !('drive' in place || 'onedrive' in place))
-        throw error;
-      const where = 'drive' in place ? { drive: place.drive } : { onedrive: place.onedrive };
-      const signedIn = await this.signIns.signIn((openBrowser) =>
-        this.api.execute('shared.signin', {
-          workspace,
-          ...where,
-          ...(place.client ? { client: place.client } : {}),
-          ...(sharing ? { sharing } : {}),
-          openBrowser,
-        }),
-      );
-      if (!signedIn) throw error;
-      return call('drive' in place ? { ...place, picked: signedIn.picked } : place);
+    let picked: string[] = [];
+    for (let signIns = 0; ; signIns++) {
+      try {
+        return await call(picked.length ? { ...place, picked } : place);
+      } catch (error) {
+        if (
+          signIns === 2 ||
+          failureCode(error) !== 'signin' ||
+          !('drive' in place || 'onedrive' in place)
+        )
+          throw error;
+        // OneDrive has no file picker: it is asked once.
+        if (signIns && !('drive' in place)) throw error;
+        const where = 'drive' in place ? { drive: place.drive } : { onedrive: place.onedrive };
+        const signedIn = await this.signIns.signIn((openBrowser) =>
+          this.api.execute('shared.signin', {
+            workspace,
+            ...where,
+            ...(place.client ? { client: place.client } : {}),
+            ...(sharing || signIns ? { sharing: true } : {}),
+            openBrowser,
+          }),
+        );
+        if (!signedIn) throw error;
+        if ('drive' in place) picked = [...picked, ...(signedIn.picked ?? [])];
+      }
     }
   }
 

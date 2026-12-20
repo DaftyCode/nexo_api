@@ -184,6 +184,19 @@ pub fn refused(status: u16, body: &str) -> Error {
     }
 }
 
+/// Why Drive refused a new file in a folder: with Nexo's own client, Drive does not let Nexo
+/// see the folder until the person picks it.
+pub fn refused_in_folder(status: u16, body: &str) -> Error {
+    match (status, reason(body).as_str()) {
+        (404, _) | (403, "appNotAuthorizedToFile" | "appNotAuthorizedToChild") => {
+            Error::SignIn(text!(
+                "Google Drive does not let Nexo add files to this folder yet: sign in and pick the folder"
+            ))
+        }
+        _ => refused(status, body),
+    }
+}
+
 /// A file that is no longer where the link says.
 pub fn gone() -> Error {
     Error::Validation(text!(

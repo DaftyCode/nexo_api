@@ -5,6 +5,7 @@
 use super::*;
 
 mod folder;
+mod postman;
 
 const FILE: &str = "1ELSk6NQsZOe9nYCytcpLYhnL5MxAr2qD";
 const FOLDER: &str = "138LlbKjus1nS5Yw2pgRG3av5XHhwXq7l";

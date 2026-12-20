@@ -6,7 +6,9 @@
 //! asked with the version Nexo knows, nothing comes down when it is the same. A write goes
 //! only over the `eTag` read just before (`If-Match`), so a teammate's change written in
 //! between is a conflict the application joins, never lost. A folder lists its
-//! `.nexo-collection` files, and sharing in one creates a file there.
+//! `.nexo-collection` files and the collections of Postman, and sharing in one creates a file
+//! there. A collection of another client comes with its name and folder, where the
+//! application shares it.
 mod graph;
 mod items;
 
@@ -103,6 +105,11 @@ impl Engine {
         answer["version"] = json!(item.version);
         answer["file"] = json!(item.id);
         answer["drive"] = json!(item.drive);
+        // A collection of another client is shared next to it.
+        if answer["converted"] == true {
+            answer["name"] = json!(item.name);
+            answer["parent"] = json!(item.parent);
+        }
         Ok(answer)
     }
 

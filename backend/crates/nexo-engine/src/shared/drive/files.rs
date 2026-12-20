@@ -1,6 +1,7 @@
 //! The calls of the Drive API a shared collection needs: a file's version, its bytes (or a
 //! revision's), replacing them, a new file in a folder, the revision before one, and the
 //! shared collections of a folder. Shared drives are included.
+use super::super::cloud::refusal_of;
 use super::{MAX_ANSWER, MAX_FILE, google, token::refusal};
 use crate::{Engine, hex, transport::read_limited, vault::rand_bytes};
 use google::Client;
@@ -21,7 +22,7 @@ pub(super) fn address(path: &str, query: &[(&str, &str)]) -> Result<Url> {
 }
 
 /// The header an older link's resource key goes in.
-fn with_key(
+pub(super) fn with_key(
     request: reqwest::RequestBuilder,
     file: &str,
     key: Option<&str>,
@@ -152,6 +153,10 @@ impl Engine {
                     .body(body.clone())
             })
             .await?;
+        if !response.status().is_success() {
+            let (status, body) = refusal_of(response).await;
+            return Err(google::refused_in_folder(status, &body));
+        }
         let created = json_of(response).await?;
         let text = |field: &str| {
             created[field]
@@ -208,7 +213,8 @@ impl Engine {
             .map(|before| ids[before].clone()))
     }
 
-    /// The shared collections of a folder (`named` one only, when given).
+    /// The shared collections of a folder and the collections of Postman in it (`named` one
+    /// only, when given).
     pub(super) async fn drive_files(
         &self,
         client: &Client,
@@ -244,7 +250,7 @@ impl Engine {
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter(|file| shared::is_shared_file(file["name"].as_str().unwrap_or_default()))
+                    .filter(|file| shared::is_collection_file(file["name"].as_str().unwrap_or_default()))
                     .map(|file| json!({"id": file["id"], "name": file["name"], "version": file["headRevisionId"]})),
             );
             page = listed["nextPageToken"]

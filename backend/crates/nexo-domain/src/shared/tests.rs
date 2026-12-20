@@ -181,3 +181,21 @@ fn a_team_key_reads_back_and_every_item_gets_an_id() {
     assert_eq!(value["item"][1]["item"][0]["id"], "id2");
     assert!(!ensure_ids(&mut value, || unreachable!()));
 }
+
+#[test]
+fn a_folder_brings_the_collections_of_postman_too_named_after_their_files() {
+    assert!(is_collection_file("Shop.nexo-collection"));
+    assert!(is_collection_file(
+        "AQLARA - IMPORTS.Postman_Collection.json"
+    ));
+    assert!(!is_collection_file("data.json"));
+    assert!(!is_collection_file("Shop.postman_environment.json"));
+    assert_eq!(
+        file_stem("AQLARA - IMPORTS.postman_collection.json"),
+        "AQLARA - IMPORTS"
+    );
+    assert_eq!(file_stem("Café.JSON"), "Café");
+    assert_eq!(file_stem("api.yml"), "api");
+    assert_eq!(file_stem("api.yaml"), "api");
+    assert_eq!(file_stem("notes"), "notes");
+}

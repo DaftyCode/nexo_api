@@ -154,15 +154,27 @@ impl Application {
         };
         self.keep_credential(&mut where_to, payload, &collection.name, &id)
             .await?;
-        let mut state = json!({"collection": id.as_str(), "location": where_to, "keyName": key_name, "environments": environments, "conflicts": [], "error": null});
-        let content = self.shared_content(&state, &collection).await?;
-        let written = self.write_shared(&state, &content, &key, None).await?;
+        let state = json!({"collection": id.as_str(), "location": where_to, "keyName": key_name, "environments": environments, "conflicts": [], "error": null});
+        self.publish(workspace, &collection, state, &key).await?;
+        Ok(json!({"collection": id.as_str(), "key": key}))
+    }
+
+    /// Writes the collection of a new link (`state`) to a new file, sealed with `key`, and
+    /// keeps the link with what was written, from which later changes are joined.
+    pub(super) async fn publish(
+        &self,
+        workspace: &WorkspaceId,
+        collection: &Document,
+        mut state: Value,
+        key: &Option<String>,
+    ) -> Result<()> {
+        let content = self.shared_content(&state, collection).await?;
+        let written = self.write_shared(&state, &content, key, None).await?;
         drive::created(&mut state["location"], &written);
         onedrive::created(&mut state["location"], &written);
         state["version"] = written["version"].clone();
         state["stamp"] = stamp(&written);
         state["base"] = content;
-        self.save_link(workspace, &collection.name, state).await?;
-        Ok(json!({"collection": id.as_str(), "key": key}))
+        self.save_link(workspace, &collection.name, state).await
     }
 }

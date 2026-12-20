@@ -2,8 +2,9 @@
 //! was sealed with and its version, as `shared.read`, `shared.write` and `shared.stat` see
 //! them. A test plays a teammate by writing a file itself (`Fake::teammate_writes`). Google
 //! Drive (C-02) keeps its files as `drive:<id>`, in folders, some not visible to Nexo's own
-//! client until picked (`hidden`), and may lose a write to a teammate's (`lost`). OneDrive
-//! keeps them as `onedrive:<id>`, in the same folders, with the links that name them.
+//! client until picked (`hidden`, and folders it may not write in: `closed`), and may lose a
+//! write to a teammate's (`lost`). A collection of Postman is kept as `{"postman": …}`.
+//! OneDrive keeps them as `onedrive:<id>`, in the same folders, with the links that name them.
 use super::*;
 use nexo_domain::text;
 use std::collections::HashMap;
@@ -19,6 +20,8 @@ pub(crate) struct SharedFiles {
     pub(crate) folders: HashMap<String, Vec<(String, String)>>,
     /// Files of Drive Nexo's own client may not see yet.
     pub(crate) hidden: Vec<String>,
+    /// Folders of Drive Nexo's own client may not add files to until they are picked.
+    pub(crate) closed: Vec<String>,
     /// Drive asks the person to sign in.
     pub(crate) sign_in: bool,
     /// A teammate's content Drive took just before the next write, which wrote over it.
@@ -140,6 +143,21 @@ impl Fake {
                     }
                 }
                 read["encrypted"] = json!(sealed.is_some());
+                if let Some(postman) = content.get("postman") {
+                    let id = path.split(':').nth(1).unwrap_or_default();
+                    let (folder, name) = shared
+                        .folders
+                        .iter()
+                        .find_map(|(folder, files)| {
+                            let found = files.iter().find(|(each, _)| each == id)?;
+                            Some((folder.clone(), found.1.clone()))
+                        })
+                        .unwrap_or_default();
+                    read["converted"] = json!(true);
+                    read["content"] = json!({"collection": postman, "environments": []});
+                    (read["name"], read["parent"]) = (json!(name), json!(folder));
+                    return Ok(read);
+                }
                 match (sealed, key) {
                     (Some(_), None) => read["locked"] = json!(true),
                     (Some(sealed), Some(key)) if sealed != key => {
@@ -161,6 +179,11 @@ impl Fake {
                 if drive && current.is_none() {
                     let id = format!("new{}", shared.next + 1);
                     let folder = location["folder"].as_str().unwrap_or_default().to_owned();
+                    if payload["resolvedClient"].is_null() && shared.closed.contains(&folder) {
+                        return Err(Error::SignIn(text!(
+                            "Google Drive does not let Nexo add files to this folder yet: sign in and pick the folder"
+                        )));
+                    }
                     let name = location["name"].as_str().unwrap_or_default().to_owned();
                     shared
                         .folders
@@ -223,9 +246,11 @@ impl Fake {
                         _ => json!({"id": id, "name": name}),
                     })
                     .collect();
-                // Picking lets Nexo open a file, which then comes with its name.
+                // Picking lets Nexo open a file, which then comes with its name, or add files
+                // to the folder.
                 for id in payload["picked"].as_array().into_iter().flatten() {
                     let id = id.as_str().unwrap_or_default().to_owned();
+                    shared.closed.retain(|closed| *closed != id);
                     if id == folder || files.iter().any(|file| file["id"] == id.as_str()) {
                         continue;
                     }

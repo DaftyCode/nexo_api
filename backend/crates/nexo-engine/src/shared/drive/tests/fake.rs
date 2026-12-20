@@ -42,6 +42,8 @@ pub struct Drive {
     pub page: usize,
     /// Files the listing of their folder leaves out, as Drive does with Nexo's own client.
     pub unlisted: Vec<String>,
+    /// Folders no file may be added to: Drive does not show them to Nexo's own client.
+    pub closed: Vec<String>,
 }
 
 pub type Shared = Arc<Mutex<Drive>>;
@@ -113,7 +115,8 @@ async fn metadata(
     let mime = file.mime.clone().unwrap_or("application/json".into());
     Json(
         json!({"id": id, "name": file.name, "mimeType": mime, "headRevisionId": head,
-                "trashed": file.trashed, "shortcutDetails": {"targetId": file.target}}),
+                "trashed": file.trashed, "shortcutDetails": {"targetId": file.target},
+                "parents": [file.parent]}),
     )
     .into_response()
 }
@@ -151,6 +154,9 @@ async fn create(State(drive): State<Shared>, headers: HeaderMap, body: Bytes) ->
     let id = format!("created{}", drive.files.len() + 1);
     let name = metadata["name"].as_str().unwrap().to_owned();
     let parent = metadata["parents"][0].as_str().unwrap().to_owned();
+    if drive.closed.contains(&parent) {
+        return refused(StatusCode::NOT_FOUND, "notFound");
+    }
     drive.put(&id, &name, &parent, bytes.as_bytes());
     let head = drive.head(&id);
     Json(json!({"id": id, "headRevisionId": head})).into_response()

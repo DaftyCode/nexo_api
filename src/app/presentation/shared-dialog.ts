@@ -44,6 +44,8 @@ export class SharedDialog {
   protected readonly key = signal('');
   /** The collections of a folder of a cloud that could not come in, each with why. */
   protected readonly skipped = signal<NonNullable<SharedLinked['skipped']>>([]);
+  /** How many collections of Postman were just shared as Nexo's next to them. */
+  protected readonly converted = signal(0);
   protected readonly collection = computed(() => {
     const dialog = this.shared.dialog();
     const id = dialog && 'collection' in dialog ? dialog.collection : '';
@@ -81,6 +83,7 @@ export class SharedDialog {
         this.error.set('');
         this.key.set('');
         this.skipped.set([]);
+        this.converted.set(0);
         const name = this.collection()?.name;
         this.model.set({
           ...emptySharedForm(),
@@ -125,14 +128,19 @@ export class SharedDialog {
       const linked = await this.shared.link(this.place(), this.model().key);
       const brought = linked.collections?.length;
       // Nothing that came in is not told as brought in: what did not says why below.
-      if (brought === undefined) this.state.tell(success('Shared collection brought in'));
-      else if (brought)
-        this.state.tell(
-          success('Shared collections brought in', 'shared.brought', { v0: String(brought) }),
-        );
+      if (brought !== 0) {
+        const title =
+          brought === undefined ? 'Shared collection brought in' : 'Shared collections brought in';
+        if (linked.converted) this.state.tell(success(title, 'shared.converted.toast'));
+        else if (brought === undefined) this.state.tell(success(title));
+        else this.state.tell(success(title, 'shared.brought', { v0: String(brought) }));
+      }
       const skipped = linked.skipped ?? [];
       this.skipped.set(skipped);
-      if (!skipped.length) this.close();
+      this.converted.set(linked.converted ?? 0);
+      // A new team key seals those shared for the collections of Postman: the person gives it.
+      this.key.set(linked.key ?? '');
+      if (!skipped.length && !linked.key) this.close();
     });
   }
 

@@ -34,6 +34,8 @@ pub struct Item {
     pub folder: bool,
     /// Its address in OneDrive, as the person opens it.
     pub address: String,
+    /// The folder it is in.
+    pub parent: String,
 }
 
 impl Item {
@@ -55,6 +57,10 @@ impl Item {
             etag: text("eTag"),
             folder: value["folder"].is_object(),
             address: text("webUrl"),
+            parent: value["parentReference"]["id"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned(),
         })
     }
     /// What the application keeps of it.
@@ -206,7 +212,8 @@ impl Engine {
         Item::of(&json_of(response).await?)
     }
 
-    /// The shared collections of a folder, with their versions, page by page.
+    /// The shared collections of a folder and the collections of Postman in it, with their
+    /// versions, page by page.
     pub(super) async fn onedrive_children(
         &self,
         client: &Client,
@@ -226,7 +233,7 @@ impl Engine {
             let page = json_of(response).await?;
             for child in page["value"].as_array().into_iter().flatten() {
                 let name = child["name"].as_str().unwrap_or_default();
-                if child["file"].is_object() && shared::is_shared_file(name) {
+                if child["file"].is_object() && shared::is_collection_file(name) {
                     items.push(Item::of(child)?);
                 }
             }

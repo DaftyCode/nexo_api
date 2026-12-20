@@ -171,6 +171,48 @@ describe('SharedUseCases', () => {
     ]);
   });
 
+  it('asks Google Drive once more to pick the folder, with what was picked before', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const signIn = new ApiFailure('Sign in and pick the folder', 'signin', 400);
+    let refuse = 3;
+    const api = {
+      execute: async (operation: string, payload: Record<string, unknown>) => {
+        calls.push([operation, payload]);
+        if (operation === 'shared.signin') return { session: 's', authorizationUrl: 'https://x' };
+        if (refuse-- > 0) throw signIn;
+        return { collection: 'c1' };
+      },
+    };
+    const picks = [['p1'], ['folder']];
+    const signIns = new CloudSignIns();
+    signIns.signInWith(async (start) => {
+      await start(false);
+      return { picked: picks.shift() ?? [] };
+    });
+    const cases = new SharedUseCases(api as never, undefined, undefined, signIns);
+    // A third refusal is not asked again.
+    const drive = 'https://drive.google.com/drive/folders/f';
+    await expect(cases.link('local', { drive })).rejects.toBe(signIn);
+    expect(
+      calls.map(([operation, payload]) => [operation, payload['picked'], payload['sharing']]),
+    ).toEqual([
+      ['shared.link', undefined, undefined],
+      ['shared.signin', undefined, undefined],
+      ['shared.link', ['p1'], undefined],
+      ['shared.signin', undefined, true],
+      ['shared.link', ['p1', 'folder'], undefined],
+    ]);
+    // OneDrive has no picker: it is asked once.
+    calls.length = 0;
+    refuse = 2;
+    await expect(cases.link('local', { onedrive: 'https://1drv.ms/f/s!x' })).rejects.toBe(signIn);
+    expect(calls.map(([operation]) => operation)).toEqual([
+      'shared.link',
+      'shared.signin',
+      'shared.link',
+    ]);
+  });
+
   it('gives up when nobody signs in, and asks no sign-in for other places or failures', async () => {
     const signIn = new ApiFailure('Sign in to Google Drive', 'signin', 400);
     const other = new ApiFailure('Gone', 'not_found', 404);

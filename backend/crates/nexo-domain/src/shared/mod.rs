@@ -126,5 +126,26 @@ pub fn is_shared_file(path: &str) -> bool {
     path.to_ascii_lowercase().ends_with(EXTENSION)
 }
 
+/// The extension Postman gives the export of a collection.
+pub const POSTMAN_EXTENSION: &str = ".postman_collection.json";
+
+/// Whether a file of a folder is a collection Nexo brings in: one shared by Nexo, or the
+/// export of a collection of Postman, which Nexo shares as a `.nexo-collection` next to it.
+pub fn is_collection_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(EXTENSION) || lower.ends_with(POSTMAN_EXTENSION)
+}
+
+/// The name of a file of another client without its extension, which names the shared
+/// collection Nexo makes next to it.
+pub fn file_stem(name: &str) -> &str {
+    let lower = name.to_ascii_lowercase();
+    [POSTMAN_EXTENSION, ".json", ".yaml", ".yml"]
+        .iter()
+        .find(|extension| lower.ends_with(*extension))
+        // The extension is ASCII: its length in bytes is the same in both.
+        .map_or(name, |extension| &name[..name.len() - extension.len()])
+}
+
 #[cfg(test)]
 mod tests;

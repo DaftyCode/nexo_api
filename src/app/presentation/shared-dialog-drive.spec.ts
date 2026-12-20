@@ -107,6 +107,33 @@ describe('SharedDialog with Google Drive', () => {
     expect(shared.dialog()).toBeUndefined();
   });
 
+  it('shares the collections of Postman next to them, and gives the new team key once', async () => {
+    await open({ mode: 'link' });
+    await fill(fixture, 'Where the team keeps it', 'drive');
+    await fill(fixture, 'Link of the file or folder in Google Drive', folder);
+    const key = `nexo-team-key-${'ab'.repeat(32)}`;
+    api.responses['shared.link'] = { collection: 'c2', collections: ['c2'], converted: 1, key };
+    await clickButton(fixture, 'Bring it in');
+    expect(state.toast()).toMatchObject({
+      title: 'Shared collections brought in',
+      message: 'shared.converted.toast',
+    });
+    expect(root().querySelector('.shared-converted')?.textContent).toContain(
+      'collection of Postman',
+    );
+    expect(root().querySelector<HTMLInputElement>('input[readonly]')?.value).toBe(key);
+    expect(shared.dialog()).toEqual({ mode: 'link' });
+    // Sealed with the team key given, nothing is left to give: the dialog closes.
+    api.responses['shared.link'] = { collection: 'c3', converted: 1, key: null };
+    await fill(fixture, 'Link of the file or folder in Google Drive', file);
+    await clickButton(fixture, 'Bring it in');
+    expect(state.toast()).toMatchObject({
+      title: 'Shared collection brought in',
+      message: 'shared.converted.toast',
+    });
+    expect(shared.dialog()).toBeUndefined();
+  });
+
   it('keeps the own Google client and signs in with it', async () => {
     await open({ mode: 'link' });
     await fill(fixture, 'Where the team keeps it', 'drive');

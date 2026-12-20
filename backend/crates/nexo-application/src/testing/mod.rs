@@ -164,7 +164,8 @@ impl SecretVault for Fake {
         }
         Ok(())
     }
-    async fn remove(&self, _: &str) -> Result<()> {
+    async fn remove(&self, name: &str) -> Result<()> {
+        self.stored.lock().unwrap().remove(name);
         Ok(())
     }
     async fn resolve(&self, name: &str) -> Result<String> {

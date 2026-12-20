@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 mod fake;
 mod picked;
+mod postman;
 
 struct Data(std::path::PathBuf);
 impl Drop for Data {

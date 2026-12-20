@@ -1,10 +1,12 @@
 //! A folder of Drive or OneDrive followed by a workspace: each shared collection in it is
 //! brought, and those added later when the workspace opens or one of them is reloaded. A
-//! collection that stops being shared is not brought again; the folder stops being followed
-//! with the last.
+//! collection of Postman in it is shared next to it, and not again once its `.nexo-collection`
+//! is there. A collection that stops being shared is not brought again; the folder stops
+//! being followed with the last.
+use super::super::convert::{Keys, converted_name};
 use super::{super::link::given_key, super::onedrive, super::place, picked, text};
 use crate::{Application, operations::Operation};
-use nexo_domain::{Document, DocumentKind, Error, Result, WorkspaceId};
+use nexo_domain::{Document, DocumentKind, Error, Result, WorkspaceId, shared};
 use serde_json::{Map, Value, json};
 
 impl Application {
@@ -64,8 +66,9 @@ impl Application {
             Some(key) => Some(key.clone()),
             None => self.team_key(&followed.value).await?,
         };
+        let mut keys = Keys::new(team_key, true);
         let (brought, skipped, listed) = self
-            .bring_folder(workspace, &followed, payload, &picked, &team_key)
+            .bring_folder(workspace, &followed, payload, &picked, &mut keys)
             .await?;
         if brought.is_empty() && skipped.is_empty() {
             return Err(Error::Validation(match (listed == 0, cloud) {
@@ -83,28 +86,33 @@ impl Application {
                 ),
             }));
         }
-        // Followed from now on, with the team key of those added later, once one came in.
+        // Followed from now on, with the team key of those added later (the new one of those
+        // converted, when there was none), once one came in.
         if brought.is_empty() {
             return Ok(json!({"collection": null, "collections": [], "skipped": skipped}));
         }
-        if let Some(key) = &key {
+        if let Some(key) = key.as_ref().or(keys.made.as_ref()) {
             followed.value["keyName"] =
                 json!(self.keep_team_key(cloud.name(), &followed.id, key).await?);
         }
         self.workspaces.save(followed).await?;
-        Ok(json!({"collection": brought.first(), "collections": brought, "skipped": skipped}))
+        Ok(
+            json!({"collection": brought.first(), "collections": brought, "skipped": skipped,
+                  "key": keys.made, "converted": keys.converted}),
+        )
     }
 
     /// Brings the shared collections of a followed folder that are not in the workspace yet
-    /// (and the files `picked` in it, with their names), opened with its team `key`: those
-    /// brought, those that could not be (with why), and how many the folder has.
+    /// (and the files `picked` in it, with their names), opened with its team key (`keys`,
+    /// which seals those converted): those brought, those that could not be (with why), and
+    /// how many the folder has. Signing in is asked for all of them at once.
     pub(in crate::shared) async fn bring_folder(
         &self,
         workspace: &WorkspaceId,
         followed: &Document,
         payload: &Map<String, Value>,
         picked: &[String],
-        key: &Option<String>,
+        keys: &mut Keys,
     ) -> Result<(Vec<String>, Vec<Value>, usize)> {
         let folder = &followed.value["folder"];
         let listed = self
@@ -123,6 +131,7 @@ impl Application {
             .iter()
             .map(|link| place(&link.value["location"]))
             .collect();
+        let names: Vec<String> = files.iter().map(|file| text_of(file, "name")).collect();
         let (mut brought, mut skipped, listed) = (Vec::new(), Vec::new(), files.len());
         for listed_file in files {
             let (file, name) = (text_of(&listed_file, "id"), text_of(&listed_file, "name"));
@@ -134,11 +143,16 @@ impl Application {
             let in_ignored = ignored
                 .as_array()
                 .is_some_and(|ids| ids.contains(&json!(file)));
-            if in_ignored || known.contains(&place(&location)) {
+            // A collection of Postman whose shared collection is already next to it.
+            let converted = !name.is_empty()
+                && !shared::is_shared_file(&name)
+                && names.contains(&converted_name(&name));
+            if in_ignored || converted || known.contains(&place(&location)) {
                 continue;
             }
-            match self.link_one(workspace, payload, location, key).await {
+            match self.link_one(workspace, payload, location, keys).await {
                 Ok(collection) => brought.push(collection),
+                Err(error @ Error::SignIn(_)) => return Err(error),
                 Err(error) => {
                     // One Drive does not let Nexo see has no name: the interface says so.
                     let mut why = json!({"name": name});
@@ -158,8 +172,11 @@ impl Application {
             let Ok(key) = self.team_key(&followed.value).await else {
                 continue;
             };
+            // Those converted now are sealed with its key, in the clear without one: a new key
+            // would reach nobody in the team.
+            let mut keys = Keys::new(key, false);
             if let Ok((new, _, _)) = self
-                .bring_folder(workspace, &followed, &Map::new(), &[], &key)
+                .bring_folder(workspace, &followed, &Map::new(), &[], &mut keys)
                 .await
             {
                 brought.extend(new);
