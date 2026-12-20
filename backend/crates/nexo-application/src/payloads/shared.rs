@@ -76,11 +76,15 @@ payload! {
 }
 
 payload! {
-    /// `shared.list`: the shared collections of a folder of Google Drive, or what a link of
-    /// OneDrive names (with the shared collections of a folder).
+    /// `shared.list`: the shared collections of a folder of Google Drive (with the files
+    /// `picked` in it in Google's file picker), or what a link of OneDrive names (with the
+    /// shared collections of a folder).
     closed SharedListPayload {
         required { location "location": SharedLocation => "SharedLocation" }
-        optional { workspace "workspace": String => "string" }
+        optional {
+            workspace "workspace": String => "string",
+            picked "picked": Vec<String> => "readonly string[]",
+        }
     }
 }
 
@@ -100,7 +104,8 @@ payload! {
 
 payload! {
     /// `shared.signin`: signs in to Google Drive or OneDrive for the link of a file or a
-    /// folder (`drive`, `onedrive`) or for a collection already shared there.
+    /// folder (`drive`, `onedrive`) or for a collection already shared there. Google's file
+    /// picker lets the person pick the folder itself only when `sharing` in it.
     closed SharedSignInPayload {
         required { workspace "workspace": String => "string" }
         optional {
@@ -108,6 +113,7 @@ payload! {
             onedrive "onedrive": String => "string",
             collection "collection": String => "string",
             client "client": SharedCloudClient => "SharedCloudClient",
+            sharing "sharing": bool => "boolean",
             open_browser "openBrowser": bool => "boolean",
         }
     }

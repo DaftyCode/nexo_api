@@ -11,7 +11,7 @@ use url::Url;
 /// Pages of a folder or of revisions read at most.
 const MAX_PAGES: usize = 10;
 
-fn address(path: &str, query: &[(&str, &str)]) -> Result<Url> {
+pub(super) fn address(path: &str, query: &[(&str, &str)]) -> Result<Url> {
     let mut url =
         Url::parse(&format!("{}{path}", google::api())).map_err(|_| google::unreadable())?;
     url.query_pairs_mut()
@@ -32,7 +32,7 @@ fn with_key(
     }
 }
 
-async fn json_of(response: reqwest::Response) -> Result<Value> {
+pub(super) async fn json_of(response: reqwest::Response) -> Result<Value> {
     if !response.status().is_success() {
         return Err(refusal(response).await);
     }

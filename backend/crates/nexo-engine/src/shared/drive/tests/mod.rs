@@ -9,6 +9,7 @@ use fake::Drive;
 use std::sync::{Arc, Mutex};
 
 mod fake;
+mod picked;
 
 struct Data(std::path::PathBuf);
 impl Drop for Data {

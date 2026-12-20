@@ -4,6 +4,8 @@
 // a collection sealed with a team key in the folder; the other brings in every collection of
 // the folder; what each saves reaches the other on Reload or when the workspace opens, a save
 // never writes over a teammate's, and a collection added to the folder later comes in too.
+// The files picked in the folder come in by their names even when its listing leaves them
+// out, as Drive does with Nexo's own client, and those that cannot say why.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, startServer } from './server.mjs';
@@ -12,8 +14,18 @@ const FOLDER = '138LlbKjus1nS5Yw2pgRG3av5XHhwXq7l';
 const LINK = `https://drive.google.com/drive/folders/${FOLDER}?usp=sharing`;
 const CLIENT = { id: 'own.apps.googleusercontent.com', secretName: 'Google Drive client secret' };
 
-/** Drive's files with their revisions, the tokens it gave and what it was asked. */
-const drive = { files: new Map(), tokens: new Set(), asked: [], authorizations: [], next: 0 };
+/**
+ * Drive's files with their revisions, those its listing leaves out, the tokens it gave and
+ * what it was asked.
+ */
+const drive = {
+  files: new Map(),
+  unlisted: new Set(),
+  tokens: new Set(),
+  asked: [],
+  authorizations: [],
+  next: 0,
+};
 let google;
 let ana;
 let ben;
@@ -67,7 +79,8 @@ before(async () => {
       const [, folder] = /'([^']+)' in parents/.exec(address.searchParams.get('q'));
       const named = /name = '([^']+)'/.exec(address.searchParams.get('q'))?.[1];
       const files = [...drive.files.values()]
-        .filter((file) => file.parent === folder && (!named || file.name === named))
+        .filter((file) => file.parent === folder && !drive.unlisted.has(file.id))
+        .filter((file) => !named || file.name === named)
         .map((file) => ({ id: file.id, name: file.name, headRevisionId: head(file).id }));
       return answer(response, 200, { files });
     }
@@ -89,7 +102,13 @@ before(async () => {
       const found = revision ? file.revisions.find((each) => each.id === revision) : head(file);
       return response.writeHead(200).end(found.body);
     }
-    return answer(response, 200, { id: file.id, headRevisionId: head(file).id, trashed: false });
+    return answer(response, 200, {
+      id: file.id,
+      name: file.name,
+      mimeType: 'application/json',
+      headRevisionId: head(file).id,
+      trashed: false,
+    });
   });
   const environment = { NEXO_GOOGLE_API_URL: google.url };
   [ana, ben] = await Promise.all([startServer(environment), startServer(environment)]);
@@ -223,4 +242,37 @@ test('a collection shared in a folder of Google Drive is kept in step through it
   const opened = await ben.execute('shared.poll', { opening: true });
   const names = opened.links.map((link) => link.name).sort();
   assert.deepEqual(names, ['Billing', 'Shop']);
+});
+
+test('the files picked in a folder of Google Drive come by their names, and those that cannot say why', async () => {
+  await save(ana, collection('c3', 'Payments', [request('p1', '/pay')]));
+  await ana.execute('shared.share', {
+    collection: 'c3',
+    drive: LINK,
+    client: CLIENT,
+    encrypt: false,
+  });
+  const file = [...drive.files.values()].find((each) => each.name === 'Payments.nexo-collection');
+  drive.unlisted.add(file.id);
+  // Not listed, it does not come by itself; picked, it comes by its name.
+  const alone = await ben.api('POST', '/execute/shared.link', {
+    workspace: 'local',
+    drive: LINK,
+    client: CLIENT,
+  });
+  assert.equal(alone.status, 400, JSON.stringify(alone.body));
+  const missing = 'missingBBBBBBBBBB';
+  const linked = await ben.execute('shared.link', {
+    drive: LINK,
+    client: CLIENT,
+    picked: [file.id, missing, FOLDER],
+  });
+  assert.equal(linked.collections.length, 1);
+  assert.equal((await read(ben, linked.collection)).name, 'Payments');
+  assert.ok(drive.asked.includes(`GET /drive/v3/files/${missing}`));
+  // One Drive does not show goes without a name, never with its id, and says why.
+  assert.equal(linked.skipped.length, 1);
+  assert.equal(linked.skipped[0].name, '');
+  assert.match(linked.skipped[0].error, /Google Drive/);
+  assert.equal(typeof linked.skipped[0].errorText.template, 'string');
 });

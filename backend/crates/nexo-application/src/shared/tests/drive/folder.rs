@@ -160,13 +160,21 @@ async fn with_nexos_client_a_folder_brings_what_was_picked_in_it() {
     let link = json!({"workspace": "local", "drive": folder_link()});
     let refused = run(&application, Operation::SharedLink, link.clone()).await;
     assert!(matches!(refused, Err(Error::SignIn(_))));
+    // The picker opens on the folder to pick its collections; the folder itself only to
+    // share in it, since picking it gives none of its files.
     let started = run(&application, Operation::SharedSignIn, link.clone())
         .await
         .unwrap();
     assert_eq!(
         (started["pick"].clone(), started["folder"].clone()),
-        (json!([FOLDER]), json!(true))
+        (json!([FOLDER]), json!(false))
     );
+    let mut sharing = link.clone();
+    sharing["sharing"] = json!(true);
+    let started = run(&application, Operation::SharedSignIn, sharing)
+        .await
+        .unwrap();
+    assert_eq!(started["folder"], true);
     let mut picked = link;
     picked["picked"] = json!(["fileAAAAAAAA", FOLDER]);
     let linked = run(&application, Operation::SharedLink, picked)
@@ -174,4 +182,47 @@ async fn with_nexos_client_a_folder_brings_what_was_picked_in_it() {
         .unwrap();
     assert_eq!(linked["collections"].as_array().unwrap().len(), 1);
     assert_eq!(named(&fake, "Pay").value["item"][0]["request"]["url"], "/p");
+    let listed = executed(&fake, "shared.list");
+    assert_eq!(listed[0]["picked"], json!(["fileAAAAAAAA", FOLDER]));
+}
+
+#[tokio::test]
+async fn what_was_picked_and_did_not_come_in_says_its_name_and_why_and_nothing_is_followed() {
+    let (application, fake) = shop();
+    fake.drive_file(
+        FOLDER,
+        "fileAAAAAAAA",
+        "Pay.nexo-collection",
+        content("Pay", "p1", "/p"),
+    );
+    {
+        let mut shared = fake.shared.lock().unwrap();
+        shared.hidden.push("fileAAAAAAAA".into());
+        // Sealed with a team key the person did not paste.
+        shared.files.get_mut("drive:fileAAAAAAAA").unwrap().1 = Some("their-key".into());
+    }
+    let mut picked = json!({"workspace": "local", "drive": folder_link()});
+    picked["picked"] = json!(["fileAAAAAAAA", "goneCCCCCCCC"]);
+    let linked = run(&application, Operation::SharedLink, picked)
+        .await
+        .unwrap();
+    assert_eq!(linked["collections"], json!([]));
+    let skipped = linked["skipped"].as_array().unwrap();
+    assert_eq!(skipped[0]["name"], "Pay.nexo-collection");
+    assert!(
+        skipped[0]["error"].as_str().unwrap().contains("team key"),
+        "{skipped:?}"
+    );
+    assert!(skipped[0]["errorText"]["template"].is_string());
+    // One Drive does not let Nexo see goes without a name, never with its id.
+    assert_eq!(skipped[1]["name"], "");
+    assert!(skipped[1]["error"].is_string());
+    // Nothing came in: the folder is not followed.
+    assert!(
+        fake.documents
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|d| d.kind != DocumentKind::SharedLink)
+    );
 }

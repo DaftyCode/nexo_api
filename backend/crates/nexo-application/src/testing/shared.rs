@@ -212,7 +212,7 @@ impl Fake {
                 let visible = |id: &String| {
                     !payload["resolvedClient"].is_null() || !shared.hidden.contains(id)
                 };
-                let files: Vec<Value> = shared
+                let mut files: Vec<Value> = shared
                     .folders
                     .get(folder)
                     .into_iter()
@@ -223,6 +223,21 @@ impl Fake {
                         _ => json!({"id": id, "name": name}),
                     })
                     .collect();
+                // Picking lets Nexo open a file, which then comes with its name.
+                for id in payload["picked"].as_array().into_iter().flatten() {
+                    let id = id.as_str().unwrap_or_default().to_owned();
+                    if id == folder || files.iter().any(|file| file["id"] == id.as_str()) {
+                        continue;
+                    }
+                    shared.hidden.retain(|hidden| *hidden != id);
+                    let name = shared
+                        .folders
+                        .values()
+                        .flatten()
+                        .find(|(each, _)| *each == id);
+                    let name = name.map(|(_, name)| name.clone()).unwrap_or_default();
+                    files.push(json!({"id": id, "name": name}));
+                }
                 Ok(json!({"files": files}))
             }
             Operation::SharedDriveSignIn => Ok(

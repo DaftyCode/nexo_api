@@ -30,9 +30,17 @@
         <p class="global-alert" role="alert">{{ error | transloco }}</p>
       }
       @if (skipped().length) {
-        <p class="global-alert" role="alert">
-          {{ 'shared.skipped' | transloco: { v0: skipped().join(', ') } }}
-        </p>
+        <div class="global-alert shared-skipped" role="alert">
+          <p>{{ 'shared.skipped' | transloco }}</p>
+          <ul>
+            @for (each of skipped(); track $index) {
+              <li>
+                <strong>{{ each.name || ('A file you picked' | transloco) }}</strong>
+                <span>{{ each.error ?? '' | message: each.errorText }}</span>
+              </li>
+            }
+          </ul>
+        </div>
       }
       @if (dialog.mode === 'manage') {
         @if (link(); as link) {

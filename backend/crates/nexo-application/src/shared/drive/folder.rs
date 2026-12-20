@@ -83,7 +83,10 @@ impl Application {
                 ),
             }));
         }
-        // Followed from now on, with the team key of those added later.
+        // Followed from now on, with the team key of those added later, once one came in.
+        if brought.is_empty() {
+            return Ok(json!({"collection": null, "collections": [], "skipped": skipped}));
+        }
         if let Some(key) = &key {
             followed.value["keyName"] =
                 json!(self.keep_team_key(cloud.name(), &followed.id, key).await?);
@@ -92,9 +95,9 @@ impl Application {
         Ok(json!({"collection": brought.first(), "collections": brought, "skipped": skipped}))
     }
 
-    /// Brings the shared collections of a followed folder that are not in the workspace yet,
-    /// opened with its team `key`: those brought, those that could not be (with why), and how
-    /// many the folder has.
+    /// Brings the shared collections of a followed folder that are not in the workspace yet
+    /// (and the files `picked` in it, with their names), opened with its team `key`: those
+    /// brought, those that could not be (with why), and how many the folder has.
     pub(in crate::shared) async fn bring_folder(
         &self,
         workspace: &WorkspaceId,
@@ -108,15 +111,11 @@ impl Application {
             .executor
             .execute(
                 Operation::SharedList,
-                json!({"location": folder, "resolvedClient": self.resolved_client(folder).await?}),
+                json!({"location": folder, "resolvedClient": self.resolved_client(folder).await?,
+                       "picked": picked}),
             )
             .await?;
-        let mut files: Vec<Value> = listed["files"].as_array().cloned().unwrap_or_default();
-        for id in picked.iter().filter(|id| **id != text_of(folder, "folder")) {
-            if !files.iter().any(|file| file["id"] == id.as_str()) {
-                files.push(json!({"id": id, "name": ""}));
-            }
-        }
+        let files: Vec<Value> = listed["files"].as_array().cloned().unwrap_or_default();
         let ignored = &followed.value["ignored"];
         let known: Vec<String> = self
             .links(workspace)
@@ -141,7 +140,8 @@ impl Application {
             match self.link_one(workspace, payload, location, key).await {
                 Ok(collection) => brought.push(collection),
                 Err(error) => {
-                    let mut why = json!({"name": if name.is_empty() { file } else { name }});
+                    // One Drive does not let Nexo see has no name: the interface says so.
+                    let mut why = json!({"name": name});
                     error.text().put(&mut why, "error");
                     skipped.push(why);
                 }

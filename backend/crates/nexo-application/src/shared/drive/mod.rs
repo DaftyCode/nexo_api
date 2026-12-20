@@ -205,11 +205,14 @@ impl Application {
         }
         let folder = is_folder(&location);
         let pick = location[if folder { "folder" } else { "file" }].clone();
+        // Picking a folder gives Nexo the folder and none of its files: it is picked only to
+        // share in it; to bring in, the person opens it and picks its collections.
+        let sharing = payload.get("sharing") == Some(&json!(true));
         self.executor
             .execute(
                 Operation::SharedDriveSignIn,
                 json!({"resolvedClient": self.resolved_client(&location).await?, "pick": [pick],
-                       "folder": folder, "openBrowser": payload.get("openBrowser") != Some(&json!(false))}),
+                       "folder": folder && sharing, "openBrowser": payload.get("openBrowser") != Some(&json!(false))}),
             )
             .await
     }

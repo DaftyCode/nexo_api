@@ -59,7 +59,22 @@ describe('SharedDialog with Google Drive', () => {
     let asked = 0;
     api.responses['shared.link'] = () => {
       if (asked++ === 0) throw new ApiFailure('Pick the shared collections', 'signin', 400);
-      return { collection: 'c2', collections: ['c2', 'c3'], skipped: [{ name: 'Old' }] };
+      return {
+        collection: 'c2',
+        collections: ['c2', 'c3'],
+        skipped: [
+          {
+            name: 'Old.nexo-collection',
+            error: 'This shared collection is encrypted: paste its team key',
+            errorText: {
+              text: 'This shared collection is encrypted: paste its team key',
+              template: 'This shared collection is encrypted: paste its team key',
+              params: {},
+            },
+          },
+          { name: '', error: 'Google Drive refused the request (HTTP 400)' },
+        ],
+      };
     };
     await clickButton(fixture, 'Bring it in');
     expect(calls('shared.link').map((call) => call.payload)).toEqual([
@@ -67,9 +82,24 @@ describe('SharedDialog with Google Drive', () => {
       { workspace: 'local', drive: folder, picked: ['p1'] },
     ]);
     expect(state.toast()).toMatchObject({ title: 'Shared collections brought in' });
-    // What could not come stays said, with the dialog open.
-    expect(root().querySelector('[role="alert"]')?.textContent).toContain('Not brought in: Old');
+    // What could not come stays said, each with why, with the dialog open; never by its id.
+    const alert = root().querySelector('.shared-skipped')?.textContent ?? '';
+    expect(alert).toContain('These did not come in');
+    expect(alert).toContain('Old.nexo-collection');
+    expect(alert).toContain('paste its team key');
+    expect(alert).toContain('A file you picked');
+    expect(alert).toContain('HTTP 400');
     expect(shared.dialog()).toEqual({ mode: 'link' });
+    // Nothing came in: no toast says it was brought in.
+    state.toast.set(undefined);
+    api.responses['shared.link'] = {
+      collection: null,
+      collections: [],
+      skipped: [{ name: 'Old.nexo-collection', error: 'x' }],
+    };
+    await clickButton(fixture, 'Bring it in');
+    expect(state.toast()).toBeUndefined();
+    expect(root().querySelector('.shared-skipped')?.textContent).toContain('Old.nexo-collection');
     api.responses['shared.link'] = { collection: 'c4' };
     await fill(fixture, 'Link of the file or folder in Google Drive', file);
     await clickButton(fixture, 'Bring it in');

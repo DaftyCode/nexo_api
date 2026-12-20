@@ -35,3 +35,13 @@
   border: var(--nexo-border-width) solid var(--nexo-color-border-subtle);
   border-radius: var(--nexo-radius-md);
 }
+.shared-skipped p {
+  margin: 0;
+}
+.shared-skipped ul {
+  margin: var(--nexo-space-1) 0 0;
+  padding-inline-start: var(--nexo-space-5);
+}
+.shared-skipped li span {
+  margin-inline-start: var(--nexo-space-1);
+}

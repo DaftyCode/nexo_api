@@ -11,6 +11,7 @@ import {
 import { FormField, form } from '@angular/forms/signals';
 import { NATIVE_FILES } from '../composition/providers';
 import { SharedPlace, cloudLink, sharedFileName, sharedPath } from '../domain/shared';
+import type { SharedLinked } from '../application/shared-use-cases';
 import { SharedCloud } from './shared-cloud';
 import { emptySharedForm } from './shared-form';
 import { SharedState } from './shared-state';
@@ -41,8 +42,8 @@ export class SharedDialog {
   protected readonly error = signal('');
   /** The team key of a collection just shared, or asked for again. */
   protected readonly key = signal('');
-  /** The collections of a folder of a cloud that could not come in. */
-  protected readonly skipped = signal<string[]>([]);
+  /** The collections of a folder of a cloud that could not come in, each with why. */
+  protected readonly skipped = signal<NonNullable<SharedLinked['skipped']>>([]);
   protected readonly collection = computed(() => {
     const dialog = this.shared.dialog();
     const id = dialog && 'collection' in dialog ? dialog.collection : '';
@@ -123,12 +124,13 @@ export class SharedDialog {
     return this.attempt(async () => {
       const linked = await this.shared.link(this.place(), this.model().key);
       const brought = linked.collections?.length;
-      this.state.tell(
-        brought === undefined
-          ? success('Shared collection brought in')
-          : success('Shared collections brought in', 'shared.brought', { v0: String(brought) }),
-      );
-      const skipped = (linked.skipped ?? []).map((each) => each.name);
+      // Nothing that came in is not told as brought in: what did not says why below.
+      if (brought === undefined) this.state.tell(success('Shared collection brought in'));
+      else if (brought)
+        this.state.tell(
+          success('Shared collections brought in', 'shared.brought', { v0: String(brought) }),
+        );
+      const skipped = linked.skipped ?? [];
       this.skipped.set(skipped);
       if (!skipped.length) this.close();
     });

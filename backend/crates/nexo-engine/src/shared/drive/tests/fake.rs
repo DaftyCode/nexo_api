@@ -19,6 +19,9 @@ pub struct File {
     pub name: String,
     pub parent: String,
     pub trashed: bool,
+    /// What it is, when not a file: a folder or a shortcut, which points to `target`.
+    pub mime: Option<String>,
+    pub target: Option<String>,
     /// Its revisions, oldest first: their ids and bytes.
     pub revisions: Vec<(String, Vec<u8>)>,
 }
@@ -37,6 +40,8 @@ pub struct Drive {
     next: u64,
     /// Files listed per page.
     pub page: usize,
+    /// Files the listing of their folder leaves out, as Drive does with Nexo's own client.
+    pub unlisted: Vec<String>,
 }
 
 pub type Shared = Arc<Mutex<Drive>>;
@@ -104,8 +109,13 @@ async fn metadata(
     if media {
         return file.revisions.last().unwrap().1.clone().into_response();
     }
-    Json(json!({"id": id, "headRevisionId": file.revisions.last().unwrap().0, "trashed": file.trashed}))
-        .into_response()
+    let head = file.revisions.last().map(|revision| revision.0.clone());
+    let mime = file.mime.clone().unwrap_or("application/json".into());
+    Json(
+        json!({"id": id, "name": file.name, "mimeType": mime, "headRevisionId": head,
+                "trashed": file.trashed, "shortcutDetails": {"targetId": file.target}}),
+    )
+    .into_response()
 }
 
 async fn update(
@@ -188,6 +198,7 @@ async fn list(
         return refused(StatusCode::UNAUTHORIZED, "authError");
     }
     let parent = search.split('\'').nth(1).unwrap_or_default().to_owned();
+    let unlisted = drive.unlisted.clone();
     let named = search
         .split(" and name = '")
         .nth(1)
@@ -195,7 +206,7 @@ async fn list(
     let mut files: Vec<(&String, &File)> = drive
         .files
         .iter()
-        .filter(|(_, file)| file.parent == parent && !file.trashed)
+        .filter(|(id, file)| file.parent == parent && !file.trashed && !unlisted.contains(id))
         .filter(|(_, file)| named.is_none_or(|name| file.name == name))
         .collect();
     files.sort_by_key(|(id, _)| (*id).clone());

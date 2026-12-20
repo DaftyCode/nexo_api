@@ -535,6 +535,7 @@ export interface SharedStatPayload {
 export interface SharedListPayload {
   location: SharedLocation;
   workspace?: string;
+  picked?: readonly string[];
 }
 
 export interface SharedDriveSignInPayload {
@@ -577,6 +578,7 @@ export interface SharedSignInPayload {
   onedrive?: string;
   collection?: string;
   client?: SharedCloudClient;
+  sharing?: boolean;
   openBrowser?: boolean;
 }
 

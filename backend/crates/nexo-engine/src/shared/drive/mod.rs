@@ -5,9 +5,11 @@
 //! conditional write, so the version is checked just before writing and the revision before
 //! the one written just after: a teammate's change written in between comes back
 //! (`overwritten`) for the application to join, and is never lost. A folder lists its
-//! `.nexo-collection` files, and sharing in one creates a file there.
+//! `.nexo-collection` files (and those picked in it, picked.rs), and sharing in one creates
+//! a file there.
 mod files;
 mod google;
+mod picked;
 mod token;
 
 use crate::{Engine, oauth2_flow};
@@ -113,11 +115,14 @@ impl Engine {
         Ok(answer)
     }
 
-    /// `shared.list`: the shared collections of a folder of Drive, with their versions.
+    /// `shared.list`: the shared collections of a folder of Drive, with their versions, and
+    /// the files `picked` in it in Google's file picker.
     pub async fn drive_list(&self, payload: &Value) -> Result<Value> {
         let client = Client::of(payload)?;
         let folder = id_of(&payload["location"], "folder")?;
-        let files = self.drive_files(&client, folder, None).await?;
+        let mut files = self.drive_files(&client, folder, None).await?;
+        self.drive_picked(&client, payload, folder, &mut files)
+            .await?;
         Ok(json!({"files": files}))
     }
 

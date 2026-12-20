@@ -83,13 +83,14 @@ export class SharedUseCases {
 
   /**
    * Runs `call`; when Google Drive or OneDrive asks the person to sign in, signs in (picking
-   * in Google's file picker the file or folder of the link) and runs it once more with what
-   * was picked.
+   * in Google's file picker the file of the link, or in its folder the collections, or the
+   * folder itself when `sharing` there) and runs it once more with what was picked.
    */
   private async signedIn<T>(
     workspace: string,
     place: SharedPlace,
     call: (place: SharedPlace) => Promise<T>,
+    sharing = false,
   ): Promise<T> {
     try {
       return await call(place);
@@ -102,6 +103,7 @@ export class SharedUseCases {
           workspace,
           ...where,
           ...(place.client ? { client: place.client } : {}),
+          ...(sharing ? { sharing } : {}),
           openBrowser,
         }),
       );
@@ -136,8 +138,18 @@ export class SharedUseCases {
     encrypt: boolean,
     environments: readonly string[],
   ): Promise<{ collection: string; key?: string | null }> {
-    return this.signedIn(workspace, this.reached(place), (where) =>
-      this.api.execute('shared.share', { workspace, collection, ...where, encrypt, environments }),
+    return this.signedIn(
+      workspace,
+      this.reached(place),
+      (where) =>
+        this.api.execute('shared.share', {
+          workspace,
+          collection,
+          ...where,
+          encrypt,
+          environments,
+        }),
+      true,
     );
   }
   link(workspace: string, place: SharedPlace, key?: string): Promise<SharedLinked> {

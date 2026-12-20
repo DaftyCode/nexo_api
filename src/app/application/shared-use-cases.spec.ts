@@ -154,6 +154,21 @@ describe('SharedUseCases', () => {
     expect(calls).toEqual([
       ['shared.signin', { workspace: 'local', collection: 'c1', openBrowser: false }],
     ]);
+    // To share in a folder, the picker lets the person pick the folder itself.
+    calls.length = 0;
+    refuse = 1;
+    await cases.share(
+      'local',
+      'c1',
+      { drive: 'https://drive.google.com/drive/folders/f' },
+      false,
+      [],
+    );
+    expect(calls.map(([operation, payload]) => [operation, payload['sharing']])).toEqual([
+      ['shared.share', undefined],
+      ['shared.signin', true],
+      ['shared.share', undefined],
+    ]);
   });
 
   it('gives up when nobody signs in, and asks no sign-in for other places or failures', async () => {
