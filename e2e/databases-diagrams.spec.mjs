@@ -55,18 +55,16 @@ SELECT count(*) AS made FROM orders`,
   expect(await violations(page)).toEqual([]);
 
   // An entity moved with the keyboard stays where it was put, also after another tab.
-  const before = await orders.getAttribute('transform');
+  const [x, y] = /translate\((\S+) (\S+)\)/.exec(await orders.getAttribute('transform')).slice(1);
   await orders.focus();
   await page.keyboard.press('Shift+ArrowDown');
   await page.keyboard.press('ArrowRight');
-  await expect(orders).not.toHaveAttribute('transform', before ?? '');
-  const moved = await orders.getAttribute('transform');
+  // Shift with an arrow moves it 50, an arrow 10: both keys, not only the first one drawn.
+  const moved = `translate(${Number(x) + 10} ${Number(y) + 50})`;
+  await expect(orders).toHaveAttribute('transform', moved);
   await newScript(page);
   await page.getByRole('tab', { name: /Diagram: Tables/ }).click();
-  await expect(canvas.getByRole('button', { name: /^orders/ })).toHaveAttribute(
-    'transform',
-    moved ?? '',
-  );
+  await expect(canvas.getByRole('button', { name: /^orders/ })).toHaveAttribute('transform', moved);
 
   // Another notation: UML writes the multiplicities.
   await page.getByLabel('Notation').selectOption('uml');
